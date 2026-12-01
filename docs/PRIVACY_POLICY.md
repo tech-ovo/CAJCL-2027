@@ -66,7 +66,7 @@ The Platform is architected to reject and never request the following data eleme
 ## 5. Specific Platform Workflows and Privacy Guardrails
 
 ### 5.1 Consent-Gated Join Code Registration (`#/join`)
-1. The **Chapter Sponsor** logs into the Platform using their `SPO-` Login Token and a **one-time verification code** sent on every sign-in.
+1. The **Chapter Sponsor** logs into the Platform using their `SPO-` Login Token and a **one-time verification code** emailed when they sign in on a browser not remembered in the last 14 days.
 2. Separate from the Platform, the Chapter Sponsor distributes physical copies of the **2027 Medical Form** (all attendees) and **2027 CAJCL Student Waiver and Permission Form** (students only).
 3. **Only after a student's signed waiver and medical form are turned in**, the Chapter Sponsor distributes the chapter's **Join Code sheet** so the attendee can join on the Platform and complete their Activity Sheet.
 4. Once a student enters their **name, grade, and Latin level**, **only the Chapter Sponsor can change those details**. Sponsors can observe and edit all data students enter, approve or remove students, reset the chapter join code, and enable or disable joining at any time.
@@ -136,7 +136,7 @@ CAJCL maintains a Written Information Security Program ("**WISP**") overseen by 
 1. **Private Codebase:** All website source code — especially back-end server code — is maintained in a private repository, never open to the public.
 2. **Encryption in Transit and at Rest:** All network traffic is encrypted via TLS 1.3. Database storage volumes and Google Drive repositories are encrypted at rest using AES-256.
 3. **Zero Cleartext Credentials or IPs:** Login tokens (`PPP-XXXXX-XXXXX`) and logged client IP addresses are salted and hashed using `HMAC-SHA256` with a high-entropy secret pepper stored exclusively in isolated serverless secrets. Session bearer tokens contain 256 bits of cryptographic entropy and are stored solely as `SHA-256` digests.
-4. **Sponsor One-Time Codes (2FA):** Chapter sponsors receive a one-time verification code each time they sign in alongside their Login Token.
+4. **One-Time Codes (2FA):** Chapter sponsors and convention officers receive an emailed one-time verification code alongside their Login Token whenever they sign in on a browser not remembered in the last 14 days.
 5. **Brute-Force Rate Limiting:** Authentication endpoints enforce automatic lockouts after 5 failed attempts per login token per hour, 10 failed sign-in attempts per IP per 15 minutes, and 30 failed join-code attempts per IP per 15 minutes.
 6. **Injection & XSS Hardening:** 100% of database queries execute via pre-compiled, parameterized SQL statements (`backend/queries/*.sql`). The frontend renders dynamic content via safe DOM text nodes (`document.createTextNode`) and enforces a strict Content Security Policy (`CSP`), `X-Frame-Options: DENY`, and `X-Content-Type-Options: nosniff`.
 7. **Mandatory Transactional Audit Logging:** Database triggers reject any data mutation that does not simultaneously write an immutable attribution record to `audit_log`.

@@ -36,7 +36,7 @@ Throughout these Terms, the "**Protected Parties**" (each an intended third-part
 
 ### 2.1 Chapter Sponsor and Adult Chaperone Authority
 By signing in with a Sponsor Login Token (`SPO-XXXXX-XXXXX`) or Adult Chaperone/Volunteer Login Token (`VOL-XXXXX-XXXXX`), distributing chapter Join Codes, or managing attendee records on the Platform:
-1. **Sponsor One-Time Code (2FA):** Chapter Sponsors agree to authenticate into the Platform using both their assigned `SPO-` Login Token and the one-time verification code sent on each sign-in;
+1. **Sponsor One-Time Code (2FA):** Chapter Sponsors agree to authenticate into the Platform using both their assigned `SPO-` Login Token and the one-time verification code emailed when signing in on a browser not remembered in the last 14 days;
 2. **Institutional Authority:** Each **Chapter Sponsor** represents and warrants that they are a faculty member, employee, or officially designated representative of a registered CAJCL/NJCL member chapter ("**Participating School**") and have obtained all required internal approvals to register their chapter delegation and commit their chapter to the financial obligations set forth in Section 7; and
 3. **Consent-Gated Join Code Distribution & Paperwork Verification:** Each Chapter Sponsor covenants that they will **not** distribute the chapter's Join Code sheet to any student without first collecting the student's parent/guardian ink-signed **2027 CAJCL Student Waiver and Permission Form** and **2027 Medical Form**, and will ensure that all physical documents mailed to University High School match the chapter's website registration.
 
@@ -57,7 +57,7 @@ Online submission of an activity sheet does **not** by itself entitle any studen
 
 ### 3.1 Login Tokens (`PPP-XXXXX-XXXXX`) and Sponsor One-Time Codes
 1. **Single-Display Issuance:** Every registrant is issued a 13-character Login Token prefixed by role (`SPO-` for Chapter Sponsors, `VOL-` for Adult Chaperones/Volunteers, and `DEL-` for Student Delegates). Because the Platform stores only a salted cryptographic digest (`HMAC-SHA256`), plaintext Login Tokens are displayed **only once** at generation.
-2. **Sponsor One-Time Codes:** To secure student data, Chapter Sponsors receive a one-time code each time they sign in.
+2. **Sponsor One-Time Codes:** To secure student data, Chapter Sponsors receive an emailed one-time code when they sign in on a browser they have not chosen to remember in the last 14 days.
 3. **Confidentiality & Shared Terminals:** Your Login Token is personal to your individual registration or assigned role. You may not share, transfer, or publish your Login Token. If you access the Platform from a shared school computer, lab terminal, or Chromebook, you must click **Sign out** immediately upon finishing your session.
 4. **Lost Token Reissuance:** If a Login Token is lost or suspected of compromise, the registrant's Chapter Sponsor (or a Registration Chair) must issue a replacement code via the Platform, which atomically revokes the prior Login Token and terminates all active sessions derived from it.
 

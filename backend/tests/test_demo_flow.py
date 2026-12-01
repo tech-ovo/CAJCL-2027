@@ -21,7 +21,7 @@ import pytest
 from backend import api
 from backend.lib import codes
 
-from .helpers import Fixture
+from .helpers import Fixture, redeem_http
 
 ROSTER_PASTE = """1. Chen, Timothy Wei
 2. de la Cruz, Mary Beth
@@ -58,7 +58,7 @@ def bearer(token):
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_the_whole_demo(fx, client, capsys):
+def test_the_whole_demo(fx, client, capsys, outbox):
     admin = bearer(fx.sign_in("admin"))
     chair = bearer(fx.sign_in("chair"))
     steps = []
@@ -84,7 +84,7 @@ def test_the_whole_demo(fx, client, capsys):
     step("Created a sponsor account", sponsor_code)
 
     # -- 3. the sponsor redeems it ---------------------------------------
-    redeemed = client.post("/auth/redeem", json={"code": sponsor_code})
+    redeemed = redeem_http(client, sponsor_code, outbox)
     assert redeemed.status_code == 200, redeemed.text
     sponsor = bearer(redeemed.json()["token"])
     assert "sponsor" in redeemed.json()["person"]["scopes"]
@@ -130,7 +130,14 @@ def test_the_whole_demo(fx, client, capsys):
     assert "Vireo Canyon High School" in html
     assert "Mary Beth de la Cruz" in html          # particles survive to print
     assert "Seán O&#x27;Brien" in html or "Seán O'Brien" in html
-    assert "<svg" in html                           # a real QR, not a placeholder
+    # With the codes just minted, as the roster page sends them, each sheet
+    # carries a real QR; the preview above, without codes, prints blocks.
+    minted = [{"person_id": p["id"], "code": p["code"]}
+              for p in first.json()["created"]]
+    with_codes = client.post("/sponsor/packet", headers=sponsor,
+                             json={"codes": minted})
+    assert with_codes.status_code == 200
+    assert with_codes.text.count("<svg") == len(minted)
     assert "This sheet is your key" in html         # it says it is a credential
     assert "aequam mement" in html                  # the theme, macrons intact
     assert "Required paper forms" in html

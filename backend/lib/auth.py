@@ -57,6 +57,12 @@ ACTIVITY_SCOPES = frozenset({"activities"})
 CONVENTION_SCOPES = frozenset({"athletics", "logistics"})
 ALL_SCOPES = (ADMIN_SCOPES | IDENTITY_SCOPES | JUDGING_SCOPES | ACTIVITY_SCOPES
               | CONVENTION_SCOPES)
+# Every global scope: the accounts that can see people outside their own
+# record. These, and `sponsor`, are asked for an emailed code when signing in
+# (backend/lib/twofactor.py). queries/roster.sql `signs_in_with_email`
+# repeats this list.
+GLOBAL_SCOPES = ADMIN_SCOPES | JUDGING_SCOPES | ACTIVITY_SCOPES | CONVENTION_SCOPES
+TWO_FACTOR_SCOPES = GLOBAL_SCOPES | {"sponsor"}
 
 
 class AuthError(Exception):
@@ -323,15 +329,8 @@ def start_session(tx: Tx, person_id: int, *, ip_hash: str | None,
     return token, session_id
 
 
-def redeem(
-    db,
-    raw_code: str,
-    *,
-    ip: str | None = None,
-    user_agent: str | None = None,
-    via_magic_link: bool = False,
-) -> tuple[str, Principal]:
-    """Exchange a code for a session token. Returns (raw_token, principal).
+def check_code(db, raw_code: str, *, ip: str | None = None) -> tuple[dict, str, str]:
+    """Check a login token. Returns (person, attempted_hmac, ip_hash).
 
     Takes the Database rather than a Tx, because a FAILED attempt has to be
     recorded in its own committed transaction.
@@ -341,9 +340,6 @@ def redeem(
     limiter counts zero failures forever -- the limiter silently does nothing
     while looking entirely correct. Recording the failure separately, before
     raising, is the only shape that works.
-
-    The raw token is returned to the caller ONCE and never stored server-side --
-    only its SHA-256 hash is. The raw code is never stored on the device at all.
     """
     pepper = _pepper()
     ip_hash = hash_ip(ip)
@@ -381,25 +377,56 @@ def redeem(
         fail("That registration was cancelled. Ask your sponsor.")
     if person["school_status"] == "withdrawn":
         fail("That chapter is no longer registered. Ask your sponsor.")
+    return dict(person), attempted, ip_hash
 
-    with db.tx() as tx:
-        token, session_id = start_session(tx, person["id"], ip_hash=ip_hash,
-                                          user_agent=user_agent)
+
+def sign_in(tx: Tx, person: dict, *, ip_hash: str | None, user_agent: str | None,
+            attempted: str | None = None, via_magic_link: bool = False,
+            how: str = "") -> tuple[str, Principal]:
+    """Open a session for a person whose credentials have been checked, and
+    audit it. `how` finishes the audit sentence ("with an emailed code")."""
+    token, session_id = start_session(tx, person["id"], ip_hash=ip_hash,
+                                      user_agent=user_agent)
+    if attempted is not None:
         tx.run("auth.attempt_record",
                (attempted, person["code_prefix"], ip_hash, 1, clock.now_iso()))
 
-        principal = _principal_from_person(tx, person, session_id=session_id)
-        tx.audit(
-            "auth.magic_link" if via_magic_link else "auth.login",
-            f"{principal.display_name} signed in"
-            + (" by scanning their printed code." if via_magic_link else "."),
-            actor_person_id=person["id"],
-            actor_role_snapshot=",".join(principal.roles),
-            school_id=person["school_id"],
-            entity_type="session", entity_id=session_id,
-            ip_hash=ip_hash,
-        )
+    principal = _principal_from_person(tx, person, session_id=session_id)
+    tx.audit(
+        "auth.magic_link" if via_magic_link else "auth.login",
+        f"{principal.display_name} signed in"
+        + (" by scanning their printed code" if via_magic_link else "")
+        + (f" {how}" if how else "") + ".",
+        actor_person_id=person["id"],
+        actor_role_snapshot=",".join(principal.roles),
+        school_id=person["school_id"],
+        entity_type="session", entity_id=session_id,
+        ip_hash=ip_hash,
+    )
     return token, principal
+
+
+def redeem(
+    db,
+    raw_code: str,
+    *,
+    ip: str | None = None,
+    user_agent: str | None = None,
+    via_magic_link: bool = False,
+) -> tuple[str, Principal]:
+    """Exchange a code for a session token. Returns (raw_token, principal).
+
+    NO emailed code is asked for here: the /auth/redeem endpoint puts
+    backend/lib/twofactor.py between check_code and sign_in. This is the path
+    for scripts and the test suite.
+
+    The raw token is returned to the caller ONCE and never stored server-side --
+    only its SHA-256 hash is. The raw code is never stored on the device at all.
+    """
+    person, attempted, ip_hash = check_code(db, raw_code, ip=ip)
+    with db.tx() as tx:
+        return sign_in(tx, person, ip_hash=ip_hash, user_agent=user_agent,
+                       attempted=attempted, via_magic_link=via_magic_link)
 
 
 def _principal_from_person(tx: Tx, person: dict, *, session_id: int | None = None,

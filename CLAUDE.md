@@ -55,6 +55,26 @@ rules), then `docs/design.md` for the visual rules.
   `joinCodePanel` takes `forChair` (copy for someone who is not approving),
   `onDone` (adds its own Close, for popups) and `margin`. Dashboard popups sit
   in a wrapper with `margin-bottom: var(--space-7)`.
+- Emailed sign-in codes (migration 016, `lib/twofactor.py`, `lib/mail.py`,
+  `js/verify.js`): anyone holding `sponsor` or a global scope
+  (`auth.TWO_FACTOR_SCOPES`) gets a six-digit code by email after a correct
+  login token, unless the browser sends a `trusted` token from the last 14
+  days. `/auth/redeem` then answers `{verify: {challenge, ...}}` instead of a
+  session; `/auth/verify[/resend|/email]` finish it. `auth.redeem()` (scripts,
+  tests, `fx.sign_in`) skips codes; `auth.check_code` + `auth.sign_in` are the
+  pieces. Address: `people.login_email`, falling back to an adult's
+  `people.email`; locked on first verified code. Only a sponsor (no global
+  scope) may change it, only before it is locked (chairs get an alert email);
+  chairs set it with `POST /admin/people/{id}/login-email` (roster button
+  "Sign-in email") or `board.json` `email`. A STUDENT may have a login_email
+  only while holding a global scope, enforced in `twofactor.set_login_email`
+  (no trigger: any trigger on `people` breaks `check_query_plans`). First
+  verify by a sponsor sends the registration confirmation email. Mail goes
+  through the puppet's `send` op (`MAIL_SCRIPT_URL/KEY` if set, else
+  `APPS_SCRIPT_URL/KEY`; local dev prints to stderr; tests use the autouse
+  `outbox` fixture and `helpers.redeem_http`). Setting `auth.two_factor`
+  switches it off. Printed wording was corrected in migration 017 (login
+  token, no Drive scans, join code only after paper forms).
 - Audit log (`js/pages/audit.js`): names appear inline as "Name (#id)" linking
   to `#/roster/{school}/person/{id}`; the roster highlights that row (`.is-target`,
   `table(..., {rowId})`) and un-hides cancelled people. `audit.recent*` queries

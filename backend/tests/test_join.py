@@ -393,3 +393,16 @@ def test_organizations_never_take_joiners(fx, client):
         tx.run("schools.set_join_code", ("ORGCODE1", clock.now_iso(), fx.board_id))
         tx.audit("school.join_code", "Test planted a code.", school_id=fx.board_id)
     assert join(client, fx, code="ORGCODE1").status_code == 422
+
+
+def test_the_roster_says_when_each_person_joined(fx, client):
+    """Sponsors and chairs sort by this to spot whoever joined last."""
+    assert join(client, fx).status_code == 200
+    for who in ("uni_sponsor", "chair"):
+        headers = bearer(fx.sign_in(who))
+        path = ("/sponsor/roster" if who == "uni_sponsor"
+                else f"/sponsor/roster?school_id={fx.uni_id}")
+        people = client.get(path, headers=headers).json()["people"]
+        assert people and all(p["joined_at"] for p in people)
+        joiner = next(p for p in people if p["first_name"] == "Jo")
+        assert joiner["joined_at"] == max(p["joined_at"] for p in people)

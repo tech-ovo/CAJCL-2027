@@ -6,6 +6,14 @@
  * cannot, absent domain-wide delegation. That is the whole justification, and
  * nothing else should ever be added here.
  *
+ * `send` is the one exception, and it is small: emailed sign-in codes, a
+ * sponsor's registration confirmation, and the alert to the chairs when a
+ * sponsor changes their address on first sign-in (backend/lib/mail.py). It
+ * sends from the `state@uhsjcl.org` alias, which must be a verified "Send mail
+ * as" address of the account that deploys this script. If that is not the
+ * Drive account, deploy a second copy of this script from the account that
+ * has the alias and give its URL to Modal as MAIL_SCRIPT_URL / MAIL_SCRIPT_KEY.
+ *
  * `convert` is the same justification applied to Google Docs: reading a Doc
  * that is shared only with that account, and writing the converted copy to its
  * Drive, are things only this script can do. It reads a Doc and writes ONE
@@ -42,7 +50,7 @@ var MAX_AGE_SECONDS = 300;
 
 /** Bump when the script changes, so scripts/check_puppet.py can tell which
  *  copy a deployment is really running. */
-var VERSION = '2026-10-14-images';
+var VERSION = '2026-11-29-mail';
 
 /** Pictures embedded in a converted page. Keep in step with htmlclean.py. */
 var MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -64,6 +72,7 @@ function doPost(e) {
       case 'mkdir':  return json(mkdir(request));
       case 'trash':  return json(trash(request));
       case 'convert': return json(convert(request));
+      case 'send':   return json(send(request));
       case 'ping':   return json({ ok: true, version: VERSION });
       default:       return json({ ok: false, error: 'unknown op: ' + request.op });
     }
@@ -106,6 +115,49 @@ function verify(request) {
     mismatch |= hex.charCodeAt(i) ^ given.charCodeAt(i);
   }
   return mismatch === 0;
+}
+
+/**
+ * Send one email. The recipient travels in the signed `name` field and the
+ * SHA-256 of subject + text + html in the signed `fileId` field, so a captured
+ * request cannot be re-aimed at another address or made to say something
+ * else. backend/lib/mail.py builds both; change both or neither.
+ */
+function send(request) {
+  var subject = String(request.subject || '');
+  var text = String(request.text || '');
+  var html = String(request.html || '');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+                                       subject + '\n' + text + '\n' + html,
+                                       Utilities.Charset.UTF_8);
+  var hex = digest.map(function (byte) {
+    return ('0' + (byte & 0xFF).toString(16)).slice(-2);
+  }).join('');
+  if (hex !== String(request.fileId || '')) {
+    return { ok: false, error: 'message does not match its signature' };
+  }
+  var to = String(request.name || '');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+    return { ok: false, error: 'bad recipient' };
+  }
+  var options = { name: String(request.fromName || 'CAJCL State Convention') };
+  if (html) options.htmlBody = html;
+  // GmailApp accepts `from` only if it is one of getAliases(), and the
+  // account's own address is not among them. So: an alias goes in `from`; the
+  // account's own address needs no `from`; anything else is refused rather
+  // than sent from the wrong address.
+  var from = String(request.from || '').toLowerCase();
+  if (from) {
+    var aliases = GmailApp.getAliases().map(function (a) { return a.toLowerCase(); });
+    if (aliases.indexOf(from) >= 0) {
+      options.from = from;
+    } else if (from !== String(Session.getEffectiveUser().getEmail()).toLowerCase()) {
+      return { ok: false, error: 'Invalid argument: from (' + from + ' is not a ' +
+               'Send mail as address of this account)' };
+    }
+  }
+  GmailApp.sendEmail(to, subject, text, options);
+  return { ok: true };
 }
 
 /** Write a file. Modal sends the bytes base64-encoded and names the folder. */
@@ -267,6 +319,10 @@ function authorize() {
   DriveApp.getRootFolder();
   UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/about?fields=user',
                     { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  // Asks for the Gmail permission `send` needs, and lists the "Send mail as"
+  // addresses this account may use: state@uhsjcl.org must be among them.
+  Logger.log('Account: ' + Session.getEffectiveUser().getEmail() +
+             '. Send-as aliases: ' + GmailApp.getAliases().join(', '));
   Logger.log('Authorised. Now redeploy: Deploy > Manage deployments > New version.');
 }
 

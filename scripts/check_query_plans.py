@@ -72,6 +72,8 @@ BIG_TABLES = {
     "olympika_heats",           # a dozen events x up to forty heats
     "olympika_signups",         # up to a few per delegate
     "olympika_teams", "olympika_matches",
+    "login_challenges",         # one per sponsor or chair sign-in
+    "trusted_browsers",         # one per remembered browser
 }
 
 # Queries allowed to scan a large table, each with the reason. Keep this list

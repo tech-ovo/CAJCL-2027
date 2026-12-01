@@ -77,3 +77,13 @@ def make_person(db, school_id: int, **overrides) -> int:
     marks = ", ".join("?" * len(row))
     cur = db.execute(f"INSERT INTO people ({cols}) VALUES ({marks})", list(row.values()))
     return cur.lastrowid
+
+
+@pytest.fixture(autouse=True)
+def outbox():
+    """Every email the code under test sends, instead of sending it."""
+    from backend.lib import mail
+    box = mail.LocalMail(echo=False)
+    mail.use(box)
+    yield box.sent
+    mail.use(None)

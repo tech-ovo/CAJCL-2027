@@ -236,13 +236,7 @@ export async function rosterPage(host, params = []) {
       people.length
         ? table(columns(), people, {
             sort,
-            onSort: (key) => {
-              sort = {
-                key,
-                direction: sort.key === key && sort.direction === "asc" ? "desc" : "asc",
-              };
-              render();
-            },
+            onSort: changeSort,
             rowId: (row) => row.id,
             rowClass: (row) => [
               row.status !== "active" ? "is-inactive" : null,
@@ -288,6 +282,8 @@ export async function rosterPage(host, params = []) {
         { key: "grade", label: "Grade", render: (row) => row.grade || "—" },
         { key: "latin_level", label: "Latin",
           render: (row) => row.latin_level || "—" },
+        { key: "joined_at", label: "Joined", sortable: true,
+          render: (row) => el("span", { style: "white-space:nowrap" }, joinedText(row.joined_at)) },
         { key: "form_status", label: "Activities", render: formState },
         { key: "actions", label: "Actions",
           render: (row) => asChair
@@ -305,7 +301,7 @@ export async function rosterPage(host, params = []) {
                   variant: "btn--small btn--quiet",
                   onclick: () => regenerate(row),
                 })) },
-      ], rows, { rowId: (row) => row.id,
+      ], rows, { rowId: (row) => row.id, sort, onSort: changeSort,
                  caption: `Students waiting for approval at ${school.name}` }),
       asChair || rows.length < 2
         ? null
@@ -486,6 +482,28 @@ export async function rosterPage(host, params = []) {
           guardian_phone: phone.value.trim() || null,
         } : {}),
       });
+      await reload();
+    } catch (error) {
+      await tell({ body: error.message });
+    }
+  }
+
+  async function setLoginEmail(row) {
+    const current = row.login_email || row.email || "";
+    const value = await ask({
+      title: `Sign-in email for ${fullName(row)}`,
+      body: row.login_email_locked_at
+        ? "Their sign-in codes go to this address. They have already used it, "
+          + "so check the new one with them first."
+        : "Their sign-in codes will go to this address. The first time they "
+          + "sign in they can still choose a different one.",
+      label: "Email address",
+      value: current,
+      confirmLabel: "Save",
+    });
+    if (value === null || value === undefined) return;
+    try {
+      await api.post(`/admin/people/${row.id}/login-email`, { email: value.trim() });
       await reload();
     } catch (error) {
       await tell({ body: error.message });
@@ -1020,6 +1038,8 @@ export async function rosterPage(host, params = []) {
             personNumber(data.school, row)) },
         { key: "position", label: "Position", sortable: true,
           render: (row) => position(row) },
+        { key: "joined_at", label: "Joined", sortable: true,
+          render: (row) => el("span", { style: "white-space:nowrap" }, joinedText(row.joined_at)) },
         { key: "form_status", label: "Activities", render: formState },
         { key: "actions", label: "Actions", render: (row) => actions(row) },
       ];
@@ -1049,6 +1069,8 @@ export async function rosterPage(host, params = []) {
           : (row.adult_type || "adult").replace(/^\w/, (c) => c.toUpperCase()) },
       { key: "grade", label: "Grade", render: (row) => row.grade || "—" },
       { key: "latin_level", label: "Latin", render: (row) => row.latin_level || "—" },
+      { key: "joined_at", label: "Joined", sortable: true,
+        render: (row) => el("span", { style: "white-space:nowrap" }, joinedText(row.joined_at)) },
       // "Form" and "Paper forms" sat next to each other and neither said which
       // was which. One is the thing they fill in on this site; the other is the
       // paper that has to reach the sponsor's hands.
@@ -1242,6 +1264,14 @@ export async function rosterPage(host, params = []) {
         variant: "btn--small btn--quiet",
         onclick: () => editPerson(row),
       }));
+      // Where a sponsor's or chair's sign-in codes go. Chairs set it; the
+      // person themselves cannot once they have signed in.
+      if (hasScope("registration") && row.signs_in_with_email) {
+        add(wrap, button("Sign-in email", {
+          variant: "btn--small btn--quiet",
+          onclick: () => setLoginEmail(row),
+        }));
+      }
       // Their registration form, filled in on their behalf. For the delegate
       // who lost their sheet, or is eleven and has given up, and whose row
       // would otherwise read "Not yet" with nobody able to move it.
@@ -1317,6 +1347,20 @@ export async function rosterPage(host, params = []) {
     add(host, dialog);
   }
 
+  /* A second click reverses. "Joined" starts NEWEST first, because the
+   * question it answers is "who just joined?" -- a stranger who got hold of
+   * the join code shows up at the top. */
+  function changeSort(key) {
+    const first = key === "joined_at" ? "desc" : "asc";
+    sort = {
+      key,
+      direction: sort.key === key
+        ? (sort.direction === "asc" ? "desc" : "asc")
+        : first,
+    };
+    render();
+  }
+
   function compare(a, b) {
     const direction = sort.direction === "asc" ? 1 : -1;
     const pick = (row) => {
@@ -1386,4 +1430,16 @@ export async function openPrintView(path, body = null) {
   } catch (error) {
     target.document.body.textContent = error.message;
   }
+}
+
+/* When someone was added or joined, short enough for a table column:
+ * "Nov 29, 3:04 PM", in California time like every other time on the site. */
+function joinedText(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    timeZone: "America/Los_Angeles",
+  });
 }

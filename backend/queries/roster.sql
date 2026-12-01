@@ -24,13 +24,24 @@ SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
        p.guardian_name, p.guardian_phone,
        p.code_prefix, p.code_issued_at, p.forms_unlocked, p.school_seq,
        p.activity_sheet_waived, p.approval,
+       -- When they were added or joined: the roster sorts on it, so a sponsor
+       -- or chair can spot whoever joined last.
+       p.created_at    AS joined_at,
+       p.login_email, p.login_email_locked_at,
        fs.status       AS form_status,
        fs.submitted_at AS form_submitted_at,
        COALESCE(pf_w.received, 0) AS waiver_received,
        COALESCE(pf_m.received, 0) AS medical_received,
        EXISTS (SELECT 1 FROM person_roles pr
                JOIN roles r ON r.id = pr.role_id
-               WHERE pr.person_id = p.id AND r.key = 'chapter_leader') AS is_chapter_leader
+               WHERE pr.person_id = p.id AND r.key = 'chapter_leader') AS is_chapter_leader,
+       -- Emailed a code at sign-in (auth.TWO_FACTOR_SCOPES): a sign-in email
+       -- is theirs to have, and only theirs.
+       EXISTS (SELECT 1 FROM person_roles pr
+               JOIN role_scopes rs ON rs.role_id = pr.role_id
+               WHERE pr.person_id = p.id
+                 AND rs.scope IN ('sponsor','*','registration','academics','awards',
+                                  'judge','activities','athletics','logistics')) AS signs_in_with_email
 FROM people p
 LEFT JOIN form_submissions fs
        ON fs.person_id = p.id

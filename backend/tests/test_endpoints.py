@@ -23,7 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 from backend import api
 from backend.lib import auth
 
-from .helpers import Fixture
+from .helpers import Fixture, redeem_http
 
 
 @pytest.fixture
@@ -134,6 +134,8 @@ ROUTES = [
     ("admin.payments.record", "POST", "/admin/payments",
      {"school_id": "{school}", "amount_cents": 100}),
     ("admin.people.unlock", "POST", "/admin/people/{person}/unlock-forms", {}),
+    ("admin.people.login_email", "POST", "/admin/people/{person}/login-email",
+     {"email": "x@example.org"}),
     ("admin.audit", "GET", "/admin/audit", None),
     ("admin.logins", "GET", "/admin/logins", None),
     ("admin.school.history", "GET", "/admin/schools/{school}/history", None),
@@ -333,6 +335,8 @@ def test_no_route_is_accidentally_public():
         "/public/stats", "/public/convention", "/public/announcements",
         "/public/schedule", "/public/pages",
         "/auth/redeem", "/auth/join", "/health",
+        # The challenge token from /auth/redeem is the credential.
+        "/auth/verify", "/auth/verify/resend", "/auth/verify/email",
         # These take any valid session and check authority in the handler.
         "/auth/me", "/auth/logout", "/auth/impersonate/end",
         "/me/adult-sheet",
@@ -701,7 +705,7 @@ def test_the_overview_counts_everybody_who_is_attending(fx, client):
         "somebody registered outside a chapter is still attending")
 
 
-def test_a_chair_can_give_a_new_chapter_its_sponsor(fx, client):
+def test_a_chair_can_give_a_new_chapter_its_sponsor(fx, client, outbox):
     """The step that closes the loop on creating a chapter.
 
     A chair adds a chapter from the Chapters page, and until the roster grew an
@@ -737,7 +741,7 @@ def test_a_chair_can_give_a_new_chapter_its_sponsor(fx, client):
     assert len(sponsors) == 1 and sponsors[0]["first_name"] == "Nia"
 
     # And the code signs them in, which is the whole point of issuing it.
-    signed_in = client.post("/auth/redeem", json={"code": body["code"]})
+    signed_in = redeem_http(client, body["code"], outbox)
     assert signed_in.status_code == 200, signed_in.text
     assert (signed_in.json()["person"]["school"]["name"]
             == "Brand New High School")

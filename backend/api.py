@@ -32,9 +32,9 @@ from fastapi import Body, Depends, FastAPI, Header, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from .lib import (auth, catalog, clock, codes, contests, drive, forms, joining,
+from .lib import (auth, catalog, clock, codes, contests, drive, forms, joining, mail,
                   olympika, pages, photos, potluck, printing, roster, schedule, settings,
-                  stats)
+                  stats, twofactor)
 from .lib.db import connect
 
 # GitHub Pages plus the custom domain, and nothing else. The frontend never
@@ -238,6 +238,14 @@ async def _validation(request: Request, exc: catalog.ValidationError):
                          "kind": "validation"}, status_code=422)
 
 
+@app.exception_handler(mail.MailUnavailable)
+async def _mail_unavailable(request: Request, exc: mail.MailUnavailable):
+    return JSONResponse({
+        "error": "We could not send the email with your sign-in code. Try again "
+                 "in a few minutes, or write to state@uhsjcl.org.",
+        "kind": "mail"}, status_code=503)
+
+
 @app.exception_handler(roster.RosterError)
 async def _roster_error(request: Request, exc: roster.RosterError):
     return JSONResponse({"error": str(exc), "kind": "roster"}, status_code=409)
@@ -304,14 +312,32 @@ def redeem(request: Request, payload: dict = Body(...)):
     browser never sends to a server, and the frontend reads `location.hash` and
     posts it here before calling history.replaceState() to strip it.
     """
-    token, principal = auth.redeem(
-        database(),
-        (payload.get("code") or "").strip(),
-        ip=client_ip(request),
-        user_agent=request.headers.get("User-Agent"),
-        via_magic_link=bool(payload.get("via_magic_link")),
-    )
+    db = database()
+    person, attempted, ip_hash = auth.check_code(
+        db, (payload.get("code") or "").strip(), ip=client_ip(request))
+    user_agent = request.headers.get("User-Agent")
+    via_magic_link = bool(payload.get("via_magic_link"))
 
+    # SPONSORS AND CHAIRS are emailed a code unless this browser was trusted
+    # in the last 14 days. No session exists until it is entered: the answer
+    # is a challenge for POST /auth/verify. See backend/lib/twofactor.py.
+    with db.read() as tx:
+        needs_code = (twofactor.required(tx, person["id"])
+                      and not twofactor.is_trusted(tx, person["id"],
+                                                   payload.get("trusted")))
+    if needs_code:
+        return {"verify": twofactor.start(
+            db, person, attempted=attempted, ip_hash=ip_hash,
+            user_agent=user_agent, via_magic_link=via_magic_link)}
+
+    with db.tx() as tx:
+        token, principal = auth.sign_in(
+            tx, person, ip_hash=ip_hash, user_agent=user_agent,
+            attempted=attempted, via_magic_link=via_magic_link)
+    return _signed_in(token, principal)
+
+
+def _signed_in(token: str, principal: auth.Principal) -> dict:
     # `demo_mode` so the caller does not have to turn round and ask /auth/me
     # for it. Signing in used to cost two requests -- one to exchange the code,
     # one to find out who that was -- which on a cold container is two waits
@@ -330,6 +356,33 @@ def redeem(request: Request, payload: dict = Body(...)):
     # frame, rather than only after /auth/me is next called.
     body["registration_complete"] = _own_registration_complete(own)
     return {"token": token, "person": body}
+
+
+@app.post("/auth/verify")
+def verify_code(request: Request, payload: dict = Body(...)):
+    """Finish signing in with the emailed code. Public: the challenge token
+    from /auth/redeem is the credential. With `remember`, the answer carries
+    `trusted`, which the browser sends back to /auth/redeem for 14 days."""
+    token, principal, trusted = twofactor.verify(
+        database(), payload.get("challenge") or "", str(payload.get("code") or ""),
+        remember=bool(payload.get("remember")), ip=client_ip(request),
+        user_agent=request.headers.get("User-Agent"))
+    body = _signed_in(token, principal)
+    if trusted:
+        body["trusted"] = trusted
+    return body
+
+
+@app.post("/auth/verify/resend")
+def resend_code(payload: dict = Body(...)):
+    return twofactor.resend(database(), payload.get("challenge") or "")
+
+
+@app.post("/auth/verify/email")
+def change_code_email(payload: dict = Body(...)):
+    """A sponsor's first sign-in only: send the code somewhere else."""
+    return twofactor.change_email(database(), payload.get("challenge") or "",
+                                  payload.get("email") or "")
 
 
 @app.post("/auth/join")
@@ -636,7 +689,9 @@ def edit_person(person_id: int, request: Request, payload: dict = Body(...),
                 payload.get("adult_type_other", person["adult_type_other"]),
                 payload.get("meal", person["meal"]),
                 payload.get("cell_phone", person["cell_phone"]),
-                payload.get("email", person["email"]),
+                # A sign-in address is changed only by a chair, separately.
+                person["email"] if person.get("login_email")
+                else payload.get("email", person["email"]),
                 payload.get("latin_knowledge", person["latin_knowledge"]),
                 payload.get("availability_note", person["availability_note"]),
                 now, person_id))
@@ -3796,6 +3851,31 @@ def unlock_forms(person_id: int, request: Request, payload: dict = Body(default=
                  school_id=person["school_id"], entity_type="person",
                  entity_id=person_id, changed_fields=["forms_unlocked"])
     return {"ok": True, "unlocked": unlocked}
+
+
+@app.post("/admin/people/{person_id}/login-email")
+def set_login_email(person_id: int, request: Request, payload: dict = Body(...),
+                    principal: auth.Principal = guard("admin.people.login_email",
+                                                      "registration",
+                                                      school_rule="any", writes=True)):
+    """Where a sponsor's or chair's sign-in codes go. Only chairs set it: a
+    chair can never change their own, and a sponsor only on first sign-in."""
+    with database().tx(request_id=request_id(request)) as tx:
+        person = dict(tx.one("people.get", (person_id,)) or {})
+        if not person:
+            raise auth.ForbiddenError("no such person")
+        if person_id == principal.person_id:
+            raise auth.ForbiddenError(
+                "another Registration Chair has to change your sign-in email")
+        twofactor.set_login_email(tx, person_id, payload.get("email"))
+        name = f"{person['first_name']} {person['last_name']}".strip()
+        tx.audit("person.login_email",
+                 f"{principal.display_name} set {name}'s sign-in email.",
+                 actor_person_id=principal.person_id,
+                 impersonator_person_id=principal.impersonator_person_id,
+                 school_id=person["school_id"], entity_type="person",
+                 entity_id=person_id, changed_fields=["login_email"])
+    return {"ok": True}
 
 
 @app.get("/admin/checkin")

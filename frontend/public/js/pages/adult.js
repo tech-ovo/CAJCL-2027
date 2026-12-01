@@ -194,9 +194,13 @@ export async function adultSheetPage(host) {
         el("div", { class: "grid" },
           el("div", { class: "span-6" }, field({
             id: "email", label: "Email", required: true,
-            help: "Chairs use this to reach you about your shifts.",
+            // A sponsor's or chair's email is where their sign-in codes go.
+            help: person.email_locked
+              ? "Your sign-in codes go here. To change it, write to state@uhsjcl.org."
+              : "Chairs use this to reach you about your shifts.",
             control: input({
               type: "email", value: person.email || "",
+              readonly: person.email_locked ? true : null,
               oninput: (e) => { person.email = e.target.value; touch(); },
             }),
           })),

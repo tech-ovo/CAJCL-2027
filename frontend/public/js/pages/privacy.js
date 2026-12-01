@@ -38,6 +38,9 @@ export async function privacyPage(host) {
       + "sponsor does not approve that registration, everything entered is "
       + "deleted.",
       "Adults: name, email address, mobile phone and chaperone availability.",
+      "Sponsors and convention chairs: the email address their sign-in codes "
+      + "are sent to. For a student who is a convention chair, this is the "
+      + "only email address we hold.",
       "Optional: photos a student uploads to the convention photo contest, "
       + "with a caption, and sign-ups for Olympika events and activities. "
       + "Location and camera data are removed from each photo before it is "
@@ -48,12 +51,12 @@ export async function privacyPage(host) {
 
     el("h2", {}, "What we never collect"),
     list(
-      "Student email addresses, home street addresses, dates of birth, or "
-      + "Social Security numbers.",
+      "Student email addresses (except a student convention chair's sign-in "
+      + "address), home street addresses, dates of birth, or Social Security "
+      + "numbers.",
       "Credit or debit card numbers. Fees are paid by check.",
-      "Health records. Medical forms and signed waivers stay on paper; "
-      + "scans are kept in a private folder that only the Convention "
-      + "Presidents can open."),
+      "Health records. Medical forms and signed waivers stay on paper and "
+      + "are never scanned or uploaded."),
 
     el("h2", {}, "Who can see it"),
     list(
@@ -73,10 +76,13 @@ export async function privacyPage(host) {
       + "it is stored.",
       "Login tokens are stored only in scrambled form, and repeated wrong "
       + "guesses lock the sign-in.",
+      "Sponsors and chairs also enter a code emailed to them when they sign "
+      + "in on a new browser.",
       "Every change to a record is written to an audit log.",
       "We use these services to run the site: GitHub (the website), Modal "
-      + "(the server), a hosted database service, and Google Drive "
-      + "(uploaded files and scans). Write to us for the full list."),
+      + "(the server), a hosted database service, Google Drive (uploaded "
+      + "contest files and photos) and Gmail (sign-in codes). Write to us for "
+      + "the full list."),
 
     el("h2", {}, "We never sell or profile"),
     el("p", {},

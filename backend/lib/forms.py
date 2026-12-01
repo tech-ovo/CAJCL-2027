@@ -114,6 +114,8 @@ def adult_sheet(tx: Tx, person: dict) -> dict:
             "last_name": person["last_name"],
             "adult_type": person["adult_type"],
             "email": person["email"],
+            # Their sign-in address: shown, not editable (twofactor.py).
+            "email_locked": bool(person.get("login_email")),
             "cell_phone": person["cell_phone"],
             "meal": person["meal"],
             "latin_knowledge": person["latin_knowledge"],
@@ -221,9 +223,14 @@ def save_adult_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -> d
         tx, item_ids, person_type="adult", school_level=person["school_level"],
         latin_knowledge=latin_knowledge)
 
+    # A sponsor's or chair's email is their sign-in address, which only the
+    # Registration Chairs change (twofactor.py). It is not editable here.
+    email = (person["email"] if dict(person).get("login_email")
+             else payload.get("email"))
+
     now = clock.now_iso()
     tx.run("people.update_self_adult", (
-        payload.get("meal"), payload.get("cell_phone"), payload.get("email"),
+        payload.get("meal"), payload.get("cell_phone"), email,
         latin_knowledge, payload.get("availability_note"),
         adult_type, payload.get("adult_type_other"), now, person["id"]))
 

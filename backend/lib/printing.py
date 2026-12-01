@@ -433,6 +433,17 @@ def _person_number(school: dict, person: dict) -> str:
     return f"{chapter:02d}{within:03d}"
 
 
+def _calendar_day(text: str | None) -> str:
+    """2026-11-20 -> November 20, 2026. A cheque's date is a calendar day with
+    no zone; anything that does not parse is printed as it came."""
+    import datetime as _dt
+    try:
+        day = _dt.date.fromisoformat(str(text)[:10])
+    except ValueError:
+        return str(text or "")
+    return f"{day.strftime('%B')} {day.day}, {day.year}"
+
+
 def _field(row, key):
     """A column that may be absent. `sqlite3.Row` has no `.get`, and a caller
     passing one straight through should not take the whole page down."""
@@ -470,6 +481,12 @@ def _packet_sheet(tx: Tx, school: dict, person: dict, base_url: str,
     shown = code or (person["code_prefix"] + "-█████"
                                              "-█████")
     magic = f"{base_url}/#/enter/{shown}"
+    # A preview has no code, and a QR of the blocks would scan to a sign-in
+    # that cannot work. Leave the square out rather than print a dud.
+    qr_block = ("" if not code else f"""<div class="aside">
+      <div class="qr">{qr_svg(magic)}</div>
+      <div class="label" style="margin-top:6pt">Scan to sign in</div>
+    </div>""")
 
     return f"""
 <section class="sheet">
@@ -490,10 +507,7 @@ def _packet_sheet(tx: Tx, school: dict, person: dict, base_url: str,
            else 'What to do next'}</h2>
       {_document_body(tx, instructions)}
     </div>
-    <div class="aside">
-      <div class="qr">{qr_svg(magic)}</div>
-      <div class="label" style="margin-top:6pt">Scan to sign in</div>
-    </div>
+    {qr_block}
   </div>
 
   <div class="warn keep">
@@ -501,7 +515,7 @@ def _packet_sheet(tx: Tx, school: dict, person: dict, base_url: str,
     {_esc(person['first_name'])}. Keep it somewhere safe, and do not photograph
     it or post it. If it is lost, ask
     {'a convention chair' if kind == 'Sponsor' else 'your sponsor'}
-    for a new code &mdash; the old one stops working straight away.
+    for a new login token &mdash; the old one stops working straight away.
   </div>
 </section>"""
 
@@ -538,9 +552,8 @@ def _paper_forms_page(tx: Tx, people: list[dict]) -> str:
   hand, and return them to your sponsor.</p>
   <ul>{''.join(lines)}</ul>
   <p>Your sponsor collects {'them' if len(lines) > 1 else 'it'}, marks
-  {'them' if len(lines) > 1 else 'it'} received in the roster, scans the packet
-  into your chapter&rsquo;s Drive folder, and mails the paper with the
-  chapter&rsquo;s check.</p>
+  {'them' if len(lines) > 1 else 'it'} received in the roster, and mails the
+  paper with the chapter&rsquo;s check. Nothing is scanned or uploaded.</p>
   <p>Legibility and signatures are checked at Friday check-in, so write clearly
   and do not leave a field blank.</p>
 </section>"""
@@ -599,15 +612,17 @@ def render_join_sheet(tx: Tx, school: dict,
   </div>
 
   <div class="warn keep">
-    <strong>Paper forms.</strong> The student waiver and the student medical
-    form are <strong>not</strong> completed online. Sign them by hand, with a
-    parent or guardian signature, and return them to your sponsor.
+    <strong>Paper forms first.</strong> Your sponsor gives out this code only
+    after your signed student waiver and student medical form are turned in.
+    Those two forms are not completed online.
   </div>
 </section>"""
+    # THE CONSENT GATE (2027 Convention Book): no student data before a
+    # parent has signed. The sponsor enforces it by when they hand this out.
     note = (
         '<div class="screen-note"><strong>Print view.</strong> '
-        'Print as many copies as you expect interested students. Every copy '
-        'is the same; nothing on it is personal.</div>'
+        'Every copy is the same. Give one to a student only after their '
+        'signed waiver and medical form are in your hands.</div>'
     )
     return _document(f"Join sheet - {school['name']}", note + sheet, _footer(tx))
 
@@ -775,7 +790,7 @@ def render_invoice(tx: Tx, school: dict) -> str:
             f'<td class="num mono">-{money(ctx["discount_cents"])}</td></tr>')
 
     payment_rows = "".join(
-        f'<tr><td class="mono">{_esc(p["received_on"] or p["created_at"][:10])}</td>'
+        f'<tr><td>{_esc(_calendar_day(p["received_on"] or p["created_at"][:10]))}</td>'
         f'<td>{_esc(p["method"] or "")} {_esc(p["reference"] or "")}</td>'
         f'<td class="num mono">{money(p["amount_cents"])}</td></tr>'
         for p in ctx["payments"]) or \

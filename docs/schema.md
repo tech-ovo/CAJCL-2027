@@ -98,6 +98,11 @@ CREATE TABLE people (
   activity_sheet_waived INTEGER NOT NULL DEFAULT 0,
   school_seq            INTEGER,
   approval              TEXT NOT NULL DEFAULT 'approved' CHECK (approval IN ('approved','pending','denied')),
+  -- Migration 016. Where emailed sign-in codes go (sponsors and chairs only).
+  -- Allowed on a student only while they hold a chair role (twofactor.py).
+  login_email           TEXT,
+  login_email_locked_at TEXT,
+  registration_confirmed_at TEXT,
   CHECK (person_type = 'adult'    OR adult_type IS NULL),
   CHECK (person_type = 'delegate' OR (grade IS NULL AND latin_level IS NULL)),
   CHECK (person_type = 'adult'    OR (email IS NULL AND latin_knowledge IS NULL AND availability_note IS NULL)),
@@ -167,6 +172,41 @@ CREATE TABLE login_attempts (
 );
 CREATE INDEX idx_login_attempts_ip   ON login_attempts (ip_hash, attempted_at);
 CREATE INDEX idx_login_attempts_code ON login_attempts (attempted_code_hmac, attempted_at);
+
+-- Migration 016: emailed sign-in codes (backend/lib/twofactor.py).
+-- A correct login token for a sponsor or chair makes one of these instead of
+-- a session, unless the browser is trusted.
+CREATE TABLE login_challenges (
+  id             INTEGER PRIMARY KEY,
+  person_id      INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  token_hash     TEXT NOT NULL,
+  code_hmac      TEXT NOT NULL,
+  email          TEXT NOT NULL,
+  attempts       INTEGER NOT NULL DEFAULT 0,
+  sends          INTEGER NOT NULL DEFAULT 1,
+  email_changes  INTEGER NOT NULL DEFAULT 0,
+  via_magic_link INTEGER NOT NULL DEFAULT 0,
+  created_at     TEXT NOT NULL,
+  last_sent_at   TEXT NOT NULL,
+  expires_at     TEXT NOT NULL,
+  used_at        TEXT,
+  user_agent     TEXT,
+  ip_hash        TEXT
+);
+CREATE UNIQUE INDEX idx_login_challenges_token  ON login_challenges (token_hash);
+CREATE INDEX        idx_login_challenges_person ON login_challenges (person_id, created_at);
+
+-- "Remember this browser for 14 days".
+CREATE TABLE trusted_browsers (
+  id          INTEGER PRIMARY KEY,
+  person_id   INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  token_hash  TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  expires_at  TEXT NOT NULL,
+  user_agent  TEXT
+);
+CREATE UNIQUE INDEX idx_trusted_browsers_token  ON trusted_browsers (token_hash);
+CREATE INDEX        idx_trusted_browsers_person ON trusted_browsers (person_id);
 ```
 
 ---
@@ -784,7 +824,10 @@ The ingestion engine processes raw unstructured text from chapter sponsors via `
 ### 4.1 Authentication & Sessions
 | Method | Route | Required Scope | Summary |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/auth/redeem` | *Public* | Validates login token; returns session token and persona profile. Rate limited. |
+| `POST` | `/auth/redeem` | *Public* | Validates login token; returns session token and persona profile. Rate limited. For sponsors and chairs on an untrusted browser, returns `verify` (a challenge) instead and emails a six-digit code. Send `trusted: [tokens]` to skip the code on a remembered browser. |
+| `POST` | `/auth/verify` | *Public (challenge)* | Challenge + emailed code (+ `remember`) → session token; `trusted` token when remembered for 14 days. Locks the sign-in email; first time for a sponsor, emails the registration confirmation. |
+| `POST` | `/auth/verify/resend` | *Public (challenge)* | Emails a new code (every 30 s, 5 per challenge, 10 per hour per person). |
+| `POST` | `/auth/verify/email` | *Public (challenge)* | Sponsor's first sign-in only: send the code to a different address. Takes effect when a code sent there is entered; the chairs are then emailed. |
 | `POST` | `/auth/join` | *Public* | Chapter join code + name, grade, Latin level. Creates a **pending** delegate, signs them in, returns their login token once. Wrong codes rate limited apart from sign-in failures. |
 | `GET` | `/auth/me` | *Any Session* | Returns active identity, assigned roles, scopes, and chapter metadata. |
 | `POST` | `/auth/logout` | *Any Session* | Revokes current session token server-side. |
@@ -841,6 +884,7 @@ The ingestion engine processes raw unstructured text from chapter sponsors via `
 | `GET` | `/admin/registration`| `registration` | Retrieves executive KPI overview (delegates, completion, balances). |
 | `POST` | `/admin/payments` | `registration` | Ingests immutable financial payment transactions. |
 | `POST` | `/admin/people/{id}/unlock-forms` | `registration` | Grants temporary post-deadline form modification access. |
+| `POST` | `/admin/people/{id}/login-email` | `registration` | Sets a sponsor's or chair's sign-in email (where emailed codes go). |
 | `GET/PUT`| `/admin/settings` | `*` | Updates global convention parameters (fees, deadlines, venue). |
 | `GET` | `/admin/audit` | `*` | Queries paginated, filterable immutable system audit trail. |
 | `GET` | `/admin/photos` | `activities` | Every photo category with its count, and every photo with delegate and chapter. |

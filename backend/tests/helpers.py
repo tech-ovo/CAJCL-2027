@@ -172,3 +172,20 @@ class Fixture:
     def public_stats(self) -> dict:
         with self.db.read() as tx:
             return dict(tx.one("stats.public"))
+
+
+def latest_code(outbox: list[dict]) -> str:
+    """The six-digit code in the newest sign-in email."""
+    import re
+    return re.search(r"\b(\d{6})\b", outbox[-1]["subject"]).group(1)
+
+
+def redeem_http(client, code: str, outbox: list[dict], **extra):
+    """POST /auth/redeem, and if an emailed code is asked for, enter it.
+    Returns the final response."""
+    response = client.post("/auth/redeem", json={"code": code, **extra})
+    if response.status_code == 200 and "verify" in response.json():
+        response = client.post("/auth/verify", json={
+            "challenge": response.json()["verify"]["challenge"],
+            "code": latest_code(outbox)})
+    return response

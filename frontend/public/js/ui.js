@@ -571,10 +571,11 @@ export function tell({ title = "That did not work", body } = {}) {
  * the value is remembered by the browser.
  */
 export function ask({ title, body, label, confirmLabel = "Continue",
-                      secret = false, danger = false } = {}) {
+                      secret = false, danger = false, value = null } = {}) {
   return dialogue((form, close) => {
     const input = el("input", {
       type: secret ? "password" : "text",
+      value: secret ? null : value,
       class: secret ? "mono" : null,
       id: "ask-value",
       autocomplete: secret ? "off" : null,

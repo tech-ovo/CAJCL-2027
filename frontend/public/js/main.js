@@ -18,7 +18,8 @@ import { add, el, clear, button, unsavedWork,
 import { checkSymbolOk } from "./codes.js";
 
 import { welcomePage } from "./pages/welcome.js";
-import { signInPage } from "./pages/signin.js";
+import { signInPage, finishSignIn } from "./pages/signin.js";
+import { trustedTokens } from "./verify.js";
 import { joinPage } from "./pages/join.js";
 import { rosterPage } from "./pages/roster.js";
 import { importPage } from "./pages/import.js";
@@ -427,13 +428,11 @@ async function magicLink(host, [raw]) {
 
   try {
     const result = await api.post("/auth/redeem",
-      { code, via_magic_link: true }, { statusHost: host });
-    api.token.set(result.token);
-    adopt(result.person);
+      { code, via_magic_link: true, trusted: trustedTokens() }, { statusHost: host });
     // A scanned QR is even more purposeful than a typed code: somebody has
-    // their sheet in their hand.
-    location.hash = landingFor(result.person);
-    await route();
+    // their sheet in their hand, so it lands where a typed one does.
+    clear(host);
+    await finishSignIn(host, result);
   } catch (error) {
     clear(host);
     add(host, el("div", { class: "waking waking--failed" },
@@ -657,6 +656,9 @@ function renderNav() {
       }, "Sign out"),
       themeToggle()));
   } else {
+    // Joining is how most students register, so it is in the bar, not only
+    // behind a link on the sign-in page.
+    add(nav, link("#/join", "Join"));
     add(nav, el("span", { class: "nav__you" },
       link("#/resources", "Resources"),
       link("#/sign-in", "Sign in"),

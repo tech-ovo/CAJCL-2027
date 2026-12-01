@@ -15,7 +15,7 @@ CAJCL leadership approved the digital registration platform subject to clear ope
 1. **Explicit Parental Consent Required for All Attendees:** The CAJCL Waiver includes a parental consent clause covering online use of student data necessary to run convention. Students without a signed waiver cannot attend and **must not** be given a chapter Join Code.
 2. **Single-System Simplicity:** All registration data lives in one unified system rather than splitting IDs from names or maintaining opt-in/opt-out tracks.
 3. **Strict Data Minimization & Paper-Only Health Forms:** Collect only the PII needed to run convention (name, school, grade, Latin level, meal preference, event selections). Never collect student emails, student phones, DOBs, home addresses, or payment cards. Medical forms and signed waivers remain **exclusively on paper** (mailed with the chapter check; no scanning or uploading to Google Drive).
-4. **Tight Access Control & Private Code:** Convention hosts see everything; sponsors see only their own chapter (authenticated with Login Token + one-time code on every sign-in); logged-in students see only themselves; the public sees only schedule/map/aggregate counts (zero student names, no public awards lists, and public links not shared widely on social media). All website code — especially backend server code — must remain **private**.
+4. **Tight Access Control & Private Code:** Convention hosts see everything; sponsors see only their own chapter (authenticated with Login Token + emailed one-time code; a browser may be remembered for 14 days); logged-in students see only themselves; the public sees only schedule/map/aggregate counts (zero student names, no public awards lists, and public links not shared widely on social media). All website code — especially backend server code — must remain **private**.
 5. **Vetted Vendors, Reliable Backup & Mandatory Purge:** All tools touching student PII must not sell data or advertise to students (Modal and Turso are approved; any other tool requires adult review before use). Critical registration data and the schedule must be backed up/synced to a reliable secondary store (e.g., restricted Google Sheet). All PII is permanently deleted on **April 12, 2027** (30 days post-convention).
 
 ---
@@ -47,7 +47,7 @@ Cal. Civ. Code § 1798.81.5 requires reasonable security procedures and practice
 - Private source code repository (especially backend server code);
 - Mandatory TLS 1.3 in transit and AES-256 volume encryption at rest on Turso;
 - Zero cleartext credentials (`HMAC-SHA256` with isolated `CODE_PEPPER` for login tokens and client IP addresses; `SHA-256` for 256-bit session tokens);
-- Sponsor email one-time code (2FA) on every sign-in;
+- Sponsor and chair email one-time code (2FA), with a browser remembered for at most 14 days;
 - Strict brute-force rate limiting (5/code/hr, 10/IP/15 min, 30 join codes/IP/15 min);
 - 100% parameterized SQL queries (`backend/queries/*.sql`), safe DOM text-node rendering (`document.createTextNode`), HTML allowlist sanitization (`backend/lib/htmlclean.py`), strict HTTP security headers (`CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`);
 - Mandatory database-level `audit_log` checks on every mutation; and

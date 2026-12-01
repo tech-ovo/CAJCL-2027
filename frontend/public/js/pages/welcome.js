@@ -25,6 +25,15 @@ export async function welcomePage(host) {
     applySnapshot(state.convention);
   }
 
+  // The two ways in, for somebody not signed in. Under the introduction, so
+  // it is the next thing they read.
+  const lede = host.querySelector(".lede");
+  if (!state.me && lede) {
+    lede.after(el("div", { class: "btn-row" },
+      el("a", { class: "btn btn--primary", href: "#/join" }, "Join your chapter"),
+      el("a", { class: "btn", href: "#/sign-in" }, "Sign in")));
+  }
+
   const venueAddress = state.convention && state.convention["convention.venue_address"];
   if (venueAddress) {
     document.querySelectorAll('[data-snapshot="venue"]').forEach((node) => {

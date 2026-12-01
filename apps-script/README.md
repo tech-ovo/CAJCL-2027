@@ -10,7 +10,7 @@ the entire justification for this component. Nothing else belongs here.
 
 ## What it does
 
-Six operations — `upload`, `fetch`, `list`, `mkdir`, `trash`, `convert` — and it
+Seven operations — `upload`, `fetch`, `list`, `mkdir`, `trash`, `convert`, `send` — and it
 holds no configuration. Folder IDs, filenames, and retention rules all travel in the
 request payload from Modal. Every request carries an HMAC signature and a
 timestamp, and anything older than five minutes is rejected. The signed string
@@ -38,6 +38,13 @@ operations from the editor: they need the request the web app supplies.
 The Doc must be shared with the account that owns the script; if it is not, the
 error says which address to share it with. The site build cleans the result
 again, so this pass is a convenience, not the security boundary.
+
+`send` emails one message through GmailApp, from the `state@uhsjcl.org`
+alias: sign-in codes for sponsors and chairs, a sponsor's registration
+confirmation, and the alert to the chairs when a sponsor changes their address
+on first sign-in. Nothing else is sent automatically. The recipient is signed
+(as `name`) and so is a SHA-256 of the message (as `fileId`);
+`backend/lib/mail.py` builds both. See *Email* below.
 
 ## What it must never touch
 
@@ -213,6 +220,86 @@ calling the old one — see below. After any change, run step 4 again.
 | "SHARED_KEY is not set" | Step 2.4 was skipped, or done in a different project. |
 | "Drive did not answer (HTTP Error 401/403)" or "(Expecting value …)" | Google answered with a sign-in page instead of JSON: access is not *Anyone*, or the script needs authorising again (open the editor, run any function, accept). |
 | Uploads worked yesterday and fail today | Someone used *New deployment*. Put the new URL in the Modal secret and deploy, or go back to the old deployment. |
+
+## Email (sign-in codes)
+
+The site emails a six-digit code whenever a sponsor or chair signs in on a
+browser that has not been remembered (`backend/lib/twofactor.py`). **Until
+email works, sponsors and chairs cannot sign in**, so do this before turning
+registration on. If email breaks during registration, a Convention President
+can untick **Settings → Operations → Email sign-in codes to sponsors and
+chairs**; sign-in then needs the login token only.
+
+1. **Which account sends.** Mail goes out from `state@uhsjcl.org`, which must
+   be either the address of the account that deploys the script, or a verified
+   *Send mail as* alias of it (Gmail → Settings → Accounts → *Send mail as*).
+   Open the editor, run `authorize`, and read the log: it prints the account
+   and its aliases. Any other account is refused with "Invalid argument: from".
+   - **Same account as the Drive puppet:** nothing more to deploy. Redeploy
+     the puppet as a new version (it now asks for Gmail permission, so run
+     `authorize` first).
+   - **A different account has the alias:** make a second Apps Script project
+     *from that account* with the same `Code.gs` and `appsscript.json`, its
+     own `SHARED_KEY`, and deploy it as a web app the same way. Put its URL
+     and key in the `apps-script` Modal secret as `MAIL_SCRIPT_URL` and
+     `MAIL_SCRIPT_KEY`. The site sends mail there and keeps using
+     `APPS_SCRIPT_URL` for Drive.
+2. **Test it** from the repository root:
+
+   ```bash
+   APPS_SCRIPT_URL="https://script.google.com/macros/s/AKfycbypNSr_AqwlcpOY-t4P1TBV8APYPqtq6hbOhCtdNhond__-dCZNi1p-OOX-RBGGy9Wl/exec" APPS_SCRIPT_KEY="uXd!_8,${=0nmQbE%I*cWuIb[yYf5h;t" python scripts/check_puppet.py --send-test jiayou.carl.liu@gmail.com
+   ```
+
+   (or `MAIL_SCRIPT_URL`/`MAIL_SCRIPT_KEY` for a separate mail deployment).
+   The email should arrive from `state@uhsjcl.org`. Then deploy Modal and run
+   `modal run backend/app.py::doctor` to see the values the container has.
+3. **Test a school filter.** Send the test to a sponsor at a large district
+   (IUSD, LAUSD) before December 1; district filters are the likeliest reason
+   a code never arrives. A sponsor whose code does not arrive can give a
+   different address the first time they sign in, and the chairs are emailed
+   about it.
+4. **Limits.** Apps Script may send to 100 recipients a day from a consumer
+   Gmail account and 1,500 from a Workspace account (Google's quota page; it
+   resets 24 hours after the first send). Each sponsor or chair sign-in on a
+   new browser is one email.
+
+| Sending says | It means |
+|---|---|
+| "Invalid argument: from" | The deploying account is not `state@uhsjcl.org` and has no such alias. Step 1. |
+| "unknown op: send" | An older `Code.gs` is deployed at that URL. Publish a new version. |
+| "message does not match its signature" | `Code.gs` and `backend/lib/mail.py` disagree about the digest; deploy both from the same commit. |
+| "Service invoked too many times for one day: email" | The daily quota above. |
+
+## Deploying with clasp
+
+clasp keeps this folder and the live script in step from a terminal. One-time
+setup, signed in to the account that owns the script:
+
+1. `npm install -g @google/clasp` (clasp 3 needs Node 22 or newer).
+2. Turn on the Apps Script API: <https://script.google.com/home/usersettings>.
+3. `clasp login` (opens a browser; writes `~/.clasprc.json`, never committed).
+4. In `apps-script/`, copy `.clasp.json.example` to `.clasp.json` and paste the
+   script ID (editor → Project Settings → IDs). For a separate mail
+   deployment, keep its ID in a second checkout or swap the file; never
+   commit a `.clasp.json` holding the wrong one.
+
+Each change after that, from `apps-script/`:
+
+```bash
+clasp show-file-status             # should list only Code.gs and appsscript.json
+clasp push                         # replaces the online files with these two
+clasp list-deployments             # find the web app's deployment ID
+clasp update-deployment <deploymentId> -d "what changed"   # new version, SAME URL
+python ../scripts/check_puppet.py  # prints the VERSION now running
+```
+
+`clasp create-deployment` without `-i` makes a **new** deployment with a new
+URL, which Modal is not calling. (clasp 2's `deploy -i` is clasp 3's
+`update-deployment`.) If `appsscript.json` changed, `clasp push` asks before
+overwriting the online manifest; answer yes, or use `clasp push --force`.
+After a push adds a permission (this one adds Gmail and the account's own
+address), open the editor once, run `authorize` and accept, then deploy.
+`.claspignore` limits a push to the two files the script needs.
 
 ## The failure nobody notices
 

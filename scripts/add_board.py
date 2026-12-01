@@ -278,6 +278,15 @@ def run(db, people: list[dict], *,
             changed = _set_roles(tx, person_id, roles, now,
                                  keep=_identity_role(person_type, adult_type))
 
+            # THE SIGN-IN EMAIL, for students too: chairs are emailed a code
+            # each time they sign in (backend/lib/twofactor.py), and the
+            # database allows a student this one address only while they hold
+            # a chair role -- which is why it is set after the roles. The file
+            # wins, as with titles: chairs cannot change their own address.
+            if (entry.get("email") or "").strip():
+                from backend.lib import twofactor
+                twofactor.set_login_email(tx, person_id, entry["email"])
+
             code = None
             if not existing or new_codes:
                 prefix = auth.code_prefix_for(person_type, adult_type)

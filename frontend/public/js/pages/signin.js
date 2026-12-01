@@ -10,6 +10,24 @@ import * as api from "../api.js";
 import { add, el, clear, field, input, button, errorSummary } from "../ui.js";
 import { checkSymbolOk, formatCode } from "../codes.js";
 import { state, route, adopt, landingFor } from "../main.js";
+import { verifyStep, trustedTokens } from "../verify.js";
+
+/* Shared with the QR sign-in in main.js: a session, or for a sponsor or chair
+ * on a browser not remembered, the emailed-code step in `host` first. */
+export async function finishSignIn(host, result) {
+  if (result.verify) {
+    verifyStep(host, result.verify, (done) => finishSignIn(host, done));
+    return;
+  }
+  api.token.set(result.token);
+  // The response already says who this is, so the next page renders from it
+  // instead of asking again.
+  adopt(result.person);
+  // Not the welcome page: somebody who has just typed a code has an
+  // intention, and the welcome page answers none of them.
+  location.hash = landingFor(result.person);
+  await route();
+}
 
 export async function signInPage(host) {
   let error = null;
@@ -111,7 +129,7 @@ export async function signInPage(host) {
 
     const codeInput = el("div",
       { class: "code-boxes", role: "group",
-        "aria-label": "Your access code, thirteen characters" },
+        "aria-label": "Your login token, thirteen characters" },
       group(...boxes.slice(0, 3), dash()),
       group(...boxes.slice(3, 8), dash()),
       group(...boxes.slice(8, 13)));
@@ -126,7 +144,7 @@ export async function signInPage(host) {
         const code = codeValue();
 
         if (!checkSymbolOk(code)) {
-          error = "Check that code again. It is printed on your registration sheet.";
+          error = "Check that login token again. One character is not right.";
           render();
           return;
         }
@@ -135,16 +153,9 @@ export async function signInPage(host) {
         submit.disabled = true;
         submit.textContent = "Signing in…";
         try {
-          const result = await api.post("/auth/redeem", { code },
-                                        { statusHost: status });
-          api.token.set(result.token);
-          // The response already says who this is, so the next page renders
-          // from it instead of asking again.
-          adopt(result.person);
-          // Not the welcome page: somebody who has just typed a code has an
-          // intention, and the welcome page answers none of them.
-          location.hash = landingFor(result.person);
-          await route();
+          const result = await api.post("/auth/redeem",
+            { code, trusted: trustedTokens() }, { statusHost: status });
+          await finishSignIn(host, result);
         } catch (problem) {
           error = problem.message;
           render();
@@ -158,8 +169,9 @@ export async function signInPage(host) {
         el("p", { class: "field__label label label--ink" }, "Your login token"),
         codeInput,
         el("p", { class: "field__help" },
-          "Printed on your registration sheet. Case does not matter, and you "
-          + "can paste the whole thing into the first box.")),
+          "On your registration sheet, or shown once when you joined your "
+          + "chapter. Case does not matter, and you can paste the whole thing "
+          + "into the first box.")),
       el("div", { class: "btn-row" }, submit),
       status,
     );
@@ -185,7 +197,7 @@ export async function signInPage(host) {
         // beneath it, and the muted default made the heading fainter than the
         // content it introduces.
         el("div", { class: "rail__item" },
-          el("p", { class: "label label--ink" }, "Where codes come from"),
+          el("p", { class: "label label--ink" }, "Where login tokens come from"),
           el("div", { class: "rail-list" },
             ...[["Delegates", "Your sponsor, or the join code on their handout"],
                 ["Chaperones", "Your chapter's sponsor"],
@@ -196,8 +208,7 @@ export async function signInPage(host) {
       el("div", {},
         el("h1", {}, "Sign in"),
         el("p", { class: "lede" },
-          "Enter the code from your registration sheet. You will stay signed " +
-          "in on this device."),
+          "Enter your login token. You will stay signed in on this device."),
         form,
         el("hr", { class: "hair" }),
         // The newer, preferred way for a student to get started: no code of
@@ -207,8 +218,8 @@ export async function signInPage(host) {
           el("a", { href: "#/join" }, "Join your chapter with its join code"),
           "."),
         el("p", { class: "small muted" },
-          "Lost your code? Whoever issued it can issue another. The old one " +
-          "stops working the moment they do."),
+          "Lost your login token? Your sponsor can issue a new one. The old " +
+          "one stops working the moment they do."),
         el("p", { class: "small muted" },
           "Using a shared computer? Sign out when you are finished — the button " +
           "is in the bar at the top of every page."))));

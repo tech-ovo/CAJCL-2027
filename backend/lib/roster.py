@@ -25,7 +25,7 @@ import hmac
 import json
 import secrets
 
-from . import auth, clock, drive, olympika, potluck, settings, stats
+from . import auth, clock, drive, olympika, potluck, settings, stats, twofactor
 from .db import Tx
 from .names import parse_roster
 
@@ -586,6 +586,7 @@ def redact(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
 
     # 3d. Activities potluck: their offers to help.
     potluck.forget_person(tx, person_id)
+    twofactor.forget_person(tx, person_id)
 
     # 4. Roster imports: scrub raw text if imported from a paste
     import_id = person.get("roster_import_id")

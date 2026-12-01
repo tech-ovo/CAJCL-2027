@@ -77,9 +77,16 @@ def test_every_active_attendee_gets_a_sheet(fx):
 
 
 def test_each_sheet_carries_a_real_qr(fx):
-    html = packet_for(fx)
-    assert html.count("<svg") >= 1
+    from backend.lib import codes
+    code = codes.generate("DEL")[0]
+    html = packet_for(fx, only_person=fx.delegate_id, codes={fx.delegate_id: code})
+    assert html.count("<svg") == 1
     assert "viewBox" in html          # scalable, not a fixed-size bitmap
+
+
+def test_a_preview_without_codes_prints_no_qr(fx):
+    """A QR of the blocked-out code would scan to a sign-in that cannot work."""
+    assert "<svg" not in packet_for(fx, only_person=fx.delegate_id)
 
 
 def test_the_sheet_says_it_is_a_credential(fx):

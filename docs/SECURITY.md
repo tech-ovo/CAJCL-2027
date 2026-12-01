@@ -47,7 +47,7 @@ graph TD
 
 *Join codes:* a chapter's 8-character join code (about 39 bits) is stored as plaintext, is distributed **only after** a student's parent-signed waiver and medical form are turned in, and is *not* a bearer credential: it can only create a **pending** account in that chapter, a sponsor can close or replace it at any moment, and a chapter accepts at most 150 pending students. Once a student sets their name, grade, and Latin level, only the sponsor can change those details.
 
-*Sponsor One-Time Codes (2FA):* Per the 2027 Convention Book, chapter sponsors receive a one-time verification code each time they sign in alongside their `SPO-` login token.
+*Emailed One-Time Codes (2FA):* Sponsors and every convention chair (any global scope: `*`, `registration`, `academics`, `awards`, `judge`, `activities`, `athletics`, `logistics`) enter a six-digit code emailed from `state@uhsjcl.org` after their login token, unless the browser was remembered within the last 14 days (`backend/lib/twofactor.py`). Codes are HMAC'd with the pepper and bound to one challenge; 10-minute lifetime, 5 wrong tries per challenge, resend every 30 s up to 5 times, 10 codes per account per hour. A sponsor may redirect the code to a different address only before their first successful code (chairs are alerted); afterwards the address is locked and only a Registration Chair changes it (`POST /admin/people/{id}/login-email`). Chairs can never change their own. The `auth.two_factor` setting turns it off for an email outage.
 
 *Cryptographic Feasibility:* At the enforced rate limit of 960 attempts/day per IP, exhaustive search of 44.6 bits requires over 70 million years of continuous computation.
 
@@ -119,7 +119,7 @@ person_roles  ──>  roles  ──>  role_scopes  ──>  [Route Guard Evalua
 
 ### Open Security Roadmap Items
 1. **Session Longevity Reduction:** Current sessions persist for 180 days. A planned reduction to 72 hours for administrative accounts is scheduled alongside two-factor deployment.
-2. **Two-Factor Authentication (2FA) Implementation:** Implement email-based one-time passcodes (OTP) for every sponsor sign-in (as promised in the 2027 Convention Book) and administrative roles (`admin`, `registration`, `academics`, `awards`) prior to December 1, 2026 launch.
+2. **Two-Factor Authentication (2FA):** Built (migration 016, `backend/lib/twofactor.py`). Live once the Apps Script `send` op is deployed (`apps-script/README.md` → *Email*).
 3. **Private Repository Enforcement:** Ensure the GitHub repository housing backend server code is private, not publicly accessible, per CAJCL leadership guidelines.
 
 ---
