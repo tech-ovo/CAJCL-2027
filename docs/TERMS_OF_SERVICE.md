@@ -65,7 +65,7 @@ Online submission of an activity sheet does **not** by itself entitle any studen
 1. **Consent-Gated Join Codes:** Sponsors receive a chapter-specific Join Code sheet for students and adults (SCL, Sponsors, Chaperones) to complete activity sheets on the Platform. Join Codes may only be distributed to students after their signed waiver and medical form have been submitted. Sponsors may reset their join code or enable/disable joining at any time.
 2. **Sponsor Control Over Identity Fields:** Once a student sets their **name, grade, and Latin level**, **only the Chapter Sponsor can change those details**. Sponsors can observe and edit all student-entered data and remove students at any time.
 3. **Key Deadlines:**
-   - **December 1, 2026:** Convention Registration opens.
+   - **December 1, 2026:** Chapters may begin Convention registration on the CAJCL database; the website opens for registration in mid-December.
    - **February 7, 2027:** CARCER Registration due on CAJCL's online database (`n344.fmphost.com/fmi/webd#CAJCL-Database`).
    - **February 13, 2027:** Convention registration and activity sheets lock; registration check and all physical waivers and medical forms must be mailed.
    - **February 26, 2027:** Last day for attendee substitutions (updated paper forms may be mailed or brought to Friday check-in).

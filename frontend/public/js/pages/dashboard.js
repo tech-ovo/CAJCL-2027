@@ -12,6 +12,8 @@ import * as api from "../api.js";
 import { add, el, clear, table, button, money, field, input, select, errorSummary, loadingRows, localDate } from "../ui.js";
 import { openPrintView } from "./roster.js";
 import { joinCodePanel, formatJoinCode } from "./joincode.js";
+import { emailDraft } from "../draft.js";
+import { phoneLookup } from "../phones.js";
 
 export async function dashboardPage(host) {
   let data = null;
@@ -67,6 +69,8 @@ export async function dashboardPage(host) {
           variant: "btn--primary",
           onclick: () => { panel = { kind: "school" }; render(); },
         })),
+
+      phoneLookup(),
 
       // Room under the popup before the table starts. Every popup here ends in
       // a button row, and a button row's own bottom margin is dropped when it is
@@ -181,31 +185,61 @@ export async function dashboardPage(host) {
       });
     }
     if (panel.kind === "payment") return paymentPanel(panel.school);
+    if (panel.kind === "paid") {
+      return el("div", { class: "panel" },
+        el("h2", {}, `Payment recorded for ${panel.school.name}`),
+        el("p", {}, "The Convention Book promises sponsors an email when their "
+          + "check arrives. Here it is, ready to send."),
+        emailDraft(panel.email, { heading: "Payment received email" }),
+        el("div", { class: "btn-row" },
+          button("Done", { variant: "btn--primary",
+                           onclick: () => { panel = null; render(); } })));
+    }
     if (panel.kind === "records") return recordsPanel(panel.school);
     return schoolPanel(panel.school || null);
   }
 
-  /* A chapter has just been made. The join code exists already, and the next
-   * thing a chair does is write to the sponsor, so it is put in front of them
-   * with the sentence to send. */
+  /* A chapter has just been made, with its sponsors. Their login tokens are
+   * on this screen ONCE (only a hash is stored), so everything the chair
+   * needs to write to them is here together: the tokens, the join code, the
+   * join sheet, and a drafted email to check and send by hand. */
   function createdPanel(created) {
     const shown = formatJoinCode(created.join_code);
+    const sponsors = created.sponsors || [];
     return el("div", { class: "panel" },
       el("h2", {}, `${created.name} added`),
-      el("p", { class: "label" }, "Join code"),
-      el("p", { class: "tabula__code mono", style: "font-size:1.75rem" }, shown),
-      el("p", {},
-        "Forward this to the sponsor in your first email. Students type it to "
-        + "register themselves, and the sponsor approves them from their "
-        + "roster. It stays on this chapter's Join code button if you need it "
-        + "again."),
-      el("p", { class: "small muted" },
-        "Next: open the chapter's roster and use Add the sponsor, then send "
-        + "them their login token and this join code together."),
+      el("div", { class: "banner banner--info", style: "margin-bottom:var(--space-5)" },
+        el("span", { class: "banner__label" }, "Shown once"),
+        el("span", {}, "Copy the email below before you leave this page. The "
+          + "login tokens cannot be shown again; if they are lost, issue new "
+          + "ones from the chapter's roster.")),
+      sponsors.length
+        ? table([
+            { key: "name", label: "Sponsor",
+              render: (row) => `${row.first_name} ${row.last_name}` },
+            { key: "code", label: "Login token",
+              render: (row) => el("span", { class: "mono" }, row.code) },
+            { key: "email", label: "Sign-in codes go to" },
+          ], sponsors, { caption: "Sponsor login tokens" })
+        : el("p", { class: "muted" }, "No sponsors yet. Add them from the "
+            + "chapter's roster with Add the sponsor."),
+      el("p", {}, el("span", { class: "label" }, "Join code "),
+        el("span", { class: "mono" }, shown)),
       el("div", { class: "btn-row" },
-        el("a", { class: "btn btn--primary", href: `#/roster/${created.id}` },
-          "Open the roster"),
-        button("Done", { onclick: () => { panel = null; render(); } })));
+        button("Download the join sheet (PDF)", {
+          onclick: () => api.postFile("/sponsor/join-sheet.pdf",
+                                      { school_id: created.id },
+                                      "join-sheet.pdf"),
+        }),
+        button("Print the join sheet", {
+          variant: "btn--quiet",
+          onclick: () => openPrintView(`/sponsor/join-sheet?school_id=${created.id}`),
+        })),
+      emailDraft(created.email, { heading: "Welcome email" }),
+      el("div", { class: "btn-row" },
+        el("a", { class: "btn", href: `#/roster/${created.id}` }, "Open the roster"),
+        button("Done", { variant: "btn--primary",
+                         onclick: () => { panel = null; render(); } })));
   }
 
   function paymentPanel(school) {
@@ -252,7 +286,7 @@ export async function dashboardPage(host) {
                 return;
               }
               try {
-                await api.post("/admin/payments", {
+                const result = await api.post("/admin/payments", {
                   school_id: school.id,
                   amount_cents: Math.round(dollars * 100),
                   method: "check",
@@ -260,7 +294,8 @@ export async function dashboardPage(host) {
                   received_on: received.value || null,
                   note: note.value || null,
                 });
-                panel = null;
+                panel = result.email
+                  ? { kind: "paid", school, email: result.email } : null;
                 await reload();
               } catch (error) {
                 errors = error.errors && error.errors.length
@@ -399,84 +434,150 @@ export async function dashboardPage(host) {
     return host_;
   }
 
-  /* Adding a chapter and correcting one are the same six fields.
+  /* Adding a chapter is what the chair copies from the CAJCL database: its
+   * name and level, a city only when two chapters share a name, and each
+   * sponsor's name, email and phone. Everything else the sponsors do.
    *
-   * Written as two panels they drift: the create form gains a field, the edit
-   * form does not, and the difference is invisible until somebody cannot fix
-   * the thing they just typed wrong. `existing` is null when adding.
+   * Correcting one adds the money: a percentage discount (the Book's 75% for a
+   * new school), a fixed one, and "not billed". `existing` is null when adding.
    */
   function schoolPanel(existing) {
     const editing = existing !== null;
     let errors = [];
-    const name = input({ placeholder: "Chapter name",
+    const name = input({ id: "school-name", placeholder: "e.g. University High School",
                          value: editing ? existing.name : "" });
-    const city = input({ placeholder: "City", value: editing ? existing.city || "" : "" });
-    const level = select([["HS", "High school"], ["MS", "Middle school"]]);
-    if (editing) level.value = existing.level;
+    const city = input({ id: "school-city",
+                         value: editing ? existing.city || "" : "" });
+    const level = select([["", "Choose one"], ["HS", "High school"],
+                          ["MS", "Middle school"]], { id: "school-level" });
+    level.value = editing ? existing.level || "" : "";
+
+    // Editing only.
     const exempt = el("input", { type: "checkbox" });
     if (editing && existing.billing_exempt) exempt.checked = true;
+    const percent = input({ id: "discount-percent", inputmode: "numeric", placeholder: "0",
+      value: editing && existing.discount_percent ? String(existing.discount_percent) : "" });
     const discount = input({
-      inputmode: "decimal", placeholder: "0.00",
-      value: editing && existing.discount_cents
+      id: "discount", inputmode: "decimal", placeholder: "0.00",
+      value: editing && existing.discount_cents && !existing.discount_percent
         ? (existing.discount_cents / 100).toFixed(2) : "",
     });
-    const reason = input({ value: editing ? existing.discount_reason || "" : "" });
+    const reason = input({ id: "reason", value: editing ? existing.discount_reason || "" : "" });
+
+    // Adding only: one sponsor row to start, more with "Add a sponsor".
+    const sponsors = [];
+    function sponsorRow() {
+      const row = {
+        first: input({ autocomplete: "off" }),
+        last: input({ autocomplete: "off" }),
+        email: input({ type: "email", autocomplete: "off" }),
+        phone: input({ type: "tel", autocomplete: "off" }),
+      };
+      sponsors.push(row);
+      return row;
+    }
+    if (!editing) sponsorRow();
 
     const wrap = el("div", { class: "panel" });
 
+    function sponsorFields() {
+      return el("div", { class: "sponsor-rows" },
+        ...sponsors.map((row, index) => {
+          const id = (key) => `sponsor-${index}-${key}`;
+          row.first.id = id("first"); row.last.id = id("last");
+          row.email.id = id("email"); row.phone.id = id("phone");
+          return el("div", { class: "sponsor-row" },
+            field({ id: id("first"), label: "First name", required: true, control: row.first }),
+            field({ id: id("last"), label: "Last name", required: true, control: row.last }),
+            field({ id: id("email"), label: "Email", required: true, control: row.email }),
+            field({ id: id("phone"), label: "Phone", control: row.phone }),
+            sponsors.length > 1
+              ? button("Remove", { variant: "btn--small btn--quiet",
+                  onclick: () => { sponsors.splice(index, 1); draw(); } })
+              : el("span", {}));
+        }));
+    }
+
     function draw() {
       clear(wrap);
-      add(wrap, 
+      add(wrap,
         el("h2", {}, editing ? `Edit ${existing.name}` : "Add a chapter"),
         el("p", { class: "muted" },
           editing
             ? "Changing the name changes it everywhere, including on sheets "
               + "printed from now on. Nobody's login token is affected."
-            : "A chapter sending both middle and high school delegates "
-              + "registers twice, as two chapters with two sponsors."),
+            : "Copy these from the CAJCL database once the chapter is in good "
+              + "standing. A school with both middle and high school delegates "
+              + "registers twice."),
         errors.length ? errorSummary(errors) : null,
         el("div", { class: "grid" },
           el("div", { class: "span-5" },
-            field({ id: "school-name", label: "Name", required: true, control: name })),
-          el("div", { class: "span-4" },
-            field({ id: "school-city", label: "City", required: true,
-                    control: city })),
+            field({ id: "school-name", label: "Chapter name", required: true, control: name })),
           el("div", { class: "span-3" },
             field({ id: "school-level", label: "Level", required: true, control: level })),
           el("div", { class: "span-4" },
-            field({ id: "discount", label: "Discount",
+            field({ id: "school-city", label: "City",
+                    help: "Only if another chapter has the same name.",
+                    control: city }))),
+        editing ? null : el("h3", { class: "label label--ink" }, "Sponsors"),
+        editing ? null : el("p", { class: "small muted" },
+          "Each sponsor gets their own login token. Their sign-in codes go to "
+          + "the email you type here. The phone is for emergencies only."),
+        editing ? null : sponsorFields(),
+        editing || sponsors.length >= 4 ? null : el("div", { class: "btn-row" },
+          button("Add a sponsor", { variant: "btn--small",
+                                    onclick: () => { sponsorRow(); draw(); } })),
+        editing ? el("div", { class: "grid" },
+          el("div", { class: "span-3" },
+            field({ id: "discount-percent", label: "Discount (%)",
+                    control: el("span", { class: "input-prefix" }, percent,
+                                el("span", {}, "%")) })),
+          el("div", { class: "span-3" },
+            field({ id: "discount", label: "Discount ($)",
                     control: el("span", { class: "input-prefix" },
                                 el("span", {}, "$"), discount) })),
-          el("div", { class: "span-8" },
-            field({ id: "reason", label: "Discount reason", control: reason }))),
-        el("label", { class: "choice" }, exempt,
+          el("div", { class: "span-6" },
+            field({ id: "reason", label: "Discount reason", control: reason }))) : null,
+        editing ? el("div", { class: "btn-row" },
+          button("New school: 75% off", { variant: "btn--small btn--quiet",
+            onclick: () => { percent.value = "75";
+                             if (!reason.value) reason.value = "New school"; } })) : null,
+        editing ? el("label", { class: "choice" }, exempt,
           el("span", {},
             el("span", { class: "choice__name" }, "This chapter is not billed"),
             el("span", { class: "choice__why" },
-              "SCL only. Members at large pay like everybody else. An exempt "
-              + "chapter still needs accounts and forms."))),
+              "Rare: a chapter that attends but pays nothing at all. SCL members "
+              + "inside a chapter are never billed anyway."))) : null,
         el("div", { class: "btn-row" },
-          button(editing ? "Save changes" : "Add chapter", {
+          button(editing ? "Save changes" : "Add the chapter", {
             variant: "btn--primary",
             onclick: async () => {
               errors = [];
-              if (!name.value.trim()) { errors = ["Give the chapter a name."]; draw(); return; }
               try {
-                const dollars = Number(String(discount.value || 0)
-                  .replace(/[$,\s]/g, "")) || 0;
-                const body = {
-                  name: name.value.trim(), city: city.value.trim(),
-                  level: level.value,
-                  billing_exempt: exempt.checked,
-                  discount_cents: Math.round(dollars * 100),
-                  discount_reason: reason.value.trim() || null,
-                };
                 if (editing) {
-                  await api.patch(`/admin/schools/${existing.id}`, body);
+                  const dollars = Number(String(discount.value || 0)
+                    .replace(/[$,\s]/g, "")) || 0;
+                  await api.patch(`/admin/schools/${existing.id}`, {
+                    name: name.value.trim(), city: city.value.trim(),
+                    level: level.value,
+                    billing_exempt: exempt.checked,
+                    discount_percent: Number(percent.value || 0),
+                    discount_cents: Math.round(dollars * 100),
+                    discount_reason: reason.value.trim() || null,
+                  });
                   panel = null;
                 } else {
-                  panel = { kind: "created",
-                            created: await api.post("/admin/schools", body) };
+                  const created = await api.post("/admin/schools", {
+                    name: name.value.trim(), city: city.value.trim(),
+                    level: level.value,
+                    sponsors: sponsors.map((row) => ({
+                      first_name: row.first.value.trim(),
+                      last_name: row.last.value.trim(),
+                      email: row.email.value.trim(),
+                      phone: row.phone.value.trim() || null,
+                    })),
+                  });
+                  panel = { kind: "created", created };
                 }
                 await reload();
               } catch (error) {

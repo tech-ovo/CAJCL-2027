@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- No script at all, so the policy can say so. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>{{page_title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="icon" href="img/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="img/favicon.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/literata-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+<main class="landing">
+  <figure class="landing__art">
+    <img src="img/hero.webp" width="1400" height="986"
+         alt="The 2027 convention artwork: a red Greek amphora breaking open into a watercolor sea, where a ship with a striped red sail rides the waves under the sun.">
+    <figcaption>Artwork by Natalie Liu</figcaption>
+  </figure>
+  <div class="landing__text">
+    <p class="landing__eyebrow">{{eyebrow}}</p>
+    <h1>{{title}}</h1>
+{{body}}
+  </div>
+</main>
+<footer class="landing__footer">
+  Questions? Write to <a href="mailto:{{contact}}">{{contact}}</a>.
+</footer>
+</body>
+</html>

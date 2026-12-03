@@ -1000,6 +1000,30 @@ th[aria-sort] { color: var(--text); }
 
 .panel { background: var(--panel-bg); border: var(--border); padding: var(--space-5); }
 
+/* An email the site drafted for a chair to send by hand (js/draft.js). */
+.draft { margin-top: var(--space-5); }
+.draft__row {
+  display: grid; grid-template-columns: 5rem 1fr auto;
+  gap: var(--space-3); align-items: start;
+  padding: var(--space-2) 0; border-top: var(--border);
+}
+.draft__value { overflow-wrap: anywhere; }
+.draft__body { width: 100%; font-family: var(--font-sans); font-size: var(--size-sm); }
+@media (max-width: 40rem) {
+  .draft__row { grid-template-columns: 1fr; }
+}
+
+/* Sponsor rows in "Add a chapter". */
+.sponsor-rows { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.sponsor-row {
+  display: grid; gap: var(--space-3); align-items: end;
+  grid-template-columns: 1fr 1fr 1.4fr 1fr auto;
+}
+@media (max-width: 52rem) {
+  .sponsor-row { grid-template-columns: 1fr 1fr; }
+}
+.sponsor-row .field { margin: 0; }
+
 /* The term is small uppercase sans and the value is body serif, so they have
  * different line boxes. Left to stretch, each sits at the top of its own box
  * and the pair reads as very slightly out of true. Aligning on the baseline is
@@ -1136,14 +1160,6 @@ details > summary {
 .dialog ul { margin: 0 0 var(--space-3); padding-left: var(--space-5); }
 .dialog li { margin-bottom: var(--space-1); }
 .dialog .btn-row { margin-top: var(--space-5); }
-
-/* A short list of term-and-answer pairs in the rail. Not a <dl>: at rail width
- * the value column wraps three words onto two lines, and small capitals for
- * both halves leaves neither leading the other. */
-.rail-list p { margin: 0 0 var(--space-3); max-width: none; }
-.rail-list strong + br + * { margin-top: 0; }
-.rail-list p:last-child { margin-bottom: 0; }
-.rail-list strong { font-family: var(--font-sans); font-weight: var(--weight-semi); }
 
 /* The note beside a form's save button. Quiet by default, because "saved" is
  * the expected state and does not need announcing. */

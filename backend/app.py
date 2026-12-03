@@ -355,20 +355,6 @@ def board(file: str = "board.json", new_codes: bool = False,
     print("also written to board-codes.txt")
 
 
-@app.function(image=slim_image, secrets=secrets, timeout=900)
-def reissue_retired_prefix(old_prefix: str = "ADM") -> dict:
-    import sys
-    sys.path.insert(0, "/root/cajcl")
-    import scripts.add_board as add_board
-    from backend.lib.db import connect
-
-    db = connect()
-    try:
-        return add_board.retire_prefix(db, old_prefix)
-    finally:
-        db.close()
-
-
 @app.function(image=slim_image, secrets=secrets, timeout=300)
 def export_board() -> list:
     import sys
@@ -410,37 +396,6 @@ def recover_board(file: str = "board.json"):
     for entry in people:
         print(f"  {entry['first']} {entry['last']} - {entry['title']}"
               f" - {', '.join(entry['roles'])}")
-
-
-@app.local_entrypoint()
-def retire_adm_codes():
-    """Reissue for everyone still holding an ADM code.
-
-        modal run backend/app.py::retire_adm_codes
-
-    `ADM` no longer exists, so those codes no longer sign anybody in. The
-    prefix is part of the hashed string, so there is no way to convert one --
-    each person gets a new code and needs a new sheet.
-    """
-    import pathlib
-    import sys
-
-    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-    import scripts.add_board as add_board
-
-    result = reissue_retired_prefix.remote("ADM")
-    if not result["people"]:
-        print("Nobody is holding an ADM code. Nothing to do.")
-        return
-
-    text = add_board.report(result)
-    print(text)
-    pathlib.Path("board-codes.txt").write_text(
-        "Login tokens reissued when the ADM prefix was retired.\n"
-        "REAL PEOPLE. Do not commit this file; it is gitignored.\n"
-        "Each code is shown once. Everyone here needs a new sheet.\n\n" + text,
-        encoding="utf-8")
-    print(f"{len(result['people'])} code(s) also written to board-codes.txt")
 
 
 @app.local_entrypoint()

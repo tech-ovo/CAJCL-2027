@@ -31,13 +31,15 @@ export async function privacyPage(host) {
     el("h2", {}, "What we collect"),
     list(
       "Student: legal name, grade (6–12), chapter, Latin level, the "
-      + "activities, tests and contests chosen, meal preference, and a parent "
-      + "or guardian's name and phone number. Your school's Latin teacher (the "
+      + "activities, tests and contests chosen, and meal preference. No "
+      + "contact details of any kind. Your school's Latin teacher (the "
       + "sponsor) enters these, or the student enters their own name, grade "
       + "and Latin level with the join code on the sponsor's handout. If the "
       + "sponsor does not approve that registration, everything entered is "
       + "deleted.",
-      "Adults: name, email address, mobile phone and chaperone availability.",
+      "Adults: name, email address, phone number and chaperone availability. "
+      + "Phone numbers are seen only by their own sponsor and the convention's "
+      + "Registration and Logistics Chairs.",
       "Sponsors and convention chairs: the email address their sign-in codes "
       + "are sent to. For a student who is a convention chair, this is the "
       + "only email address we hold.",
@@ -80,9 +82,9 @@ export async function privacyPage(host) {
       + "in on a new browser.",
       "Every change to a record is written to an audit log.",
       "We use these services to run the site: GitHub (the website), Modal "
-      + "(the server), a hosted database service, Google Drive (uploaded "
-      + "contest files and photos) and Gmail (sign-in codes). Write to us for "
-      + "the full list."),
+      + "(the server), a hosted database service and Gmail (sign-in codes). The "
+      + "website's code is public; it contains no personal information or "
+      + "passwords. Write to us for the full list."),
 
     el("h2", {}, "We never sell or profile"),
     el("p", {},

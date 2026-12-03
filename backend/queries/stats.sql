@@ -30,7 +30,8 @@
 -- the invoice, while someone who withdrew before payment does not.
 SELECT
   SUM(CASE WHEN p.approval = 'approved' AND p.person_type = 'delegate' AND p.status = 'active'         THEN 1 ELSE 0 END) AS delegates_active,
-  SUM(CASE WHEN p.approval = 'pending'  AND p.person_type = 'delegate' AND p.status = 'active'         THEN 1 ELSE 0 END) AS delegates_pending,
+  -- Students AND adults who joined and wait for their sponsor.
+  SUM(CASE WHEN p.approval = 'pending'  AND p.status = 'active' THEN 1 ELSE 0 END) AS delegates_pending,
   SUM(CASE WHEN p.approval = 'approved' AND p.person_type = 'delegate' AND p.status = 'cancelled'      THEN 1 ELSE 0 END) AS delegates_cancelled,
   SUM(CASE WHEN p.approval = 'approved' AND p.person_type = 'delegate' AND p.status = 'cancelled_paid' THEN 1 ELSE 0 END) AS delegates_cancelled_paid,
   SUM(CASE WHEN p.approval = 'approved' AND p.person_type = 'adult'    AND p.status = 'active'         THEN 1 ELSE 0 END) AS adults_active,
@@ -72,7 +73,9 @@ SELECT
            THEN 1 ELSE 0 END) AS meal_none,
 
   SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.adult_type = 'sponsor'   THEN 1 ELSE 0 END) AS adults_sponsors,
-  SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.adult_type = 'chaperone' THEN 1 ELSE 0 END) AS adults_chaperones
+  SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.adult_type = 'chaperone' THEN 1 ELSE 0 END) AS adults_chaperones,
+  SUM(CASE WHEN p.approval = 'approved' AND p.status IN ('active', 'cancelled_paid')
+            AND p.adult_type = 'scl' THEN 1 ELSE 0 END) AS adults_scl
 FROM people p
 LEFT JOIN form_submissions fs
        ON fs.person_id = p.id
@@ -99,9 +102,9 @@ INSERT INTO school_stats (
   adults_active, adults_cancelled, adults_cancelled_paid,
   delegates_complete, adults_complete,
   meal_regular, meal_vegetarian, meal_gluten_free, meal_unanswered, meal_none,
-  adults_sponsors, adults_chaperones, delegates_pending,
+  adults_sponsors, adults_chaperones, adults_scl, delegates_pending,
   discount_cents, amount_owed_cents, amount_paid_cents, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (school_id) DO UPDATE SET
   delegates_active         = excluded.delegates_active,
   delegates_cancelled      = excluded.delegates_cancelled,
@@ -118,6 +121,7 @@ ON CONFLICT (school_id) DO UPDATE SET
   meal_none                = excluded.meal_none,
   adults_sponsors          = excluded.adults_sponsors,
   adults_chaperones        = excluded.adults_chaperones,
+  adults_scl               = excluded.adults_scl,
   delegates_pending        = excluded.delegates_pending,
   discount_cents           = excluded.discount_cents,
   amount_owed_cents        = excluded.amount_owed_cents,
@@ -172,8 +176,8 @@ SELECT * FROM school_stats WHERE school_id = ?;
 -- Scans school_stats (~50 rows) joined to schools by primary key. Organizations
 -- are excluded -- the state board is not a chapter and has no roster to track.
 SELECT s.id, s.name, s.level, s.city, s.status, s.billing_exempt,
-       s.discount_cents, s.discount_reason, s.notes,
-       s.join_code, s.join_open,
+       s.discount_cents, s.discount_percent, s.discount_reason, s.notes,
+       s.number, s.join_code, s.join_open,
        ss.delegates_active, ss.delegates_cancelled, ss.delegates_cancelled_paid,
        ss.adults_active, ss.adults_cancelled, ss.adults_cancelled_paid,
        ss.delegates_complete, ss.adults_complete, ss.delegates_pending,

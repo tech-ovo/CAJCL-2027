@@ -206,8 +206,9 @@ def _post_dispatch() -> None:
     if not cfg["token"]:
         raise RebuildUnavailable(
             "The site rebuild is not switched on yet: no GitHub token is set. "
-            "Your pages were converted, but the site has not changed. Please "
-            "tell state@uhsjcl.org.")
+            "Your changes are saved, but the public site has not changed yet "
+            "(the daily rebuild will pick them up). Please tell the Technology "
+            "Chairs.")
     url = (f"https://api.github.com/repos/{cfg['repo']}/actions/workflows/"
            f"{cfg['workflow']}/dispatches")
     # site_only: rebuild and publish the site; skip the API redeploy.

@@ -9,16 +9,33 @@ rules), then `docs/design.md` for the visual rules.
   is the design system (`.masthead`, `.nav`, `.btn`, `.field`, `.table`,
   `.tabula`, `.stats`, `.dialog`, `.empty`, `.waking`, …). Light/dark via
   `data-theme` on `<html>` + `localStorage["theme"]`.
-- `frontend/landing/` — temporary static landing page (`index.html` and `img/`).
-  `.github/workflows/deploy.yml` publishes `frontend/landing/` instead of
-  `frontend/public/` whenever `frontend/.showlanding` exists.
+- Site modes (`lib/site.py`, setting `site.mode`: `coming_soon` | `open` |
+  `next_year`, edited on Settings → Site, scope `*`, `GET/PUT /admin/site`).
+  `scripts/build_site.py` (last build step in `deploy.yml`, which also runs
+  daily at 14:00 UTC site-only; `snapshot.yml` is gone) reads the mode FROM
+  TURSO and assembles `_site/`: coming_soon/next_year → landing page at `/`
+  (`frontend/landing.template.html` + `frontend/public/landing.css`, no script,
+  one typeface, text from documents `landing_coming_soon`/`landing_next_year`)
+  and the full app at `/_admin/` (noindex); open → app at `/`, `/_admin/`
+  redirects to `/#/admin`. The app must use RELATIVE paths (it is served from
+  a subfolder). Saving the Site tab dispatches the rebuild (`pages.request_rebuild`).
+- President sign-in (`#/president`, `POST /auth/president`): emails a code to
+  `site.PRESIDENT_EMAIL` (conventionpresident@cajcl.org, a constant on purpose)
+  and, through the normal `/auth/verify`, opens the system account
+  "Convention Presidents" (board_title, CAJCL State Board org, role `admin`),
+  created on first use by `site.president_account`. It is the yearly way in,
+  not break-glass. `POST /admin/board` adds a board member who is on no roster
+  (roles + login email + token once); `board.json`/`add_board.py` still work.
 - `backend/` — FastAPI (`api.py`), Modal wrapper (`app.py`), SQL in `queries/`.
   `app.py` attaches two Modal secrets: `cajcl-2027` (database, pepper, …) and
   `apps-script` (only `APPS_SCRIPT_URL`/`APPS_SCRIPT_KEY`); a missing one fails
   the deploy. `modal run backend/app.py::doctor` shows what the container sees.
   Every route needs a `guard(...)` AND a row in `tests/test_endpoints.py`
   `ROUTES`; every named query needs a Python caller; a new migration needs
-  `python scripts/checksum_migrations.py`; a new table needs a block in
+  `python scripts/checksum_migrations.py` (migrations were squashed on 3 Dec
+  2026 into `001_schema.sql` + `002_defaults.sql`, recorded with `--accept`;
+  until the live database first runs them they may still be edited, then
+  `--accept` again; after that, forward-only); a new table needs a block in
   `docs/schema.md` and a size entry in `scripts/check_query_plans.py`.
 - Join codes and pending delegates (migration 011): the PREFERRED way a student
   registers. Each chapter has `schools.join_code` (8 chars of the access-code
@@ -38,8 +55,15 @@ rules), then `docs/design.md` for the visual rules.
   pending person is a denial. Same name already in the chapter is refused.
   Limits: 150 pending per chapter, 30 wrong join codes per IP per 15 min (stored
   in `login_attempts` with a leading `j`, so sign-in limits don't see them).
+  ADULTS JOIN TOO: `kind: "adult"` + `adult_type` chaperone|scl (never
+  sponsor; `joining.ADULT_JOIN_TYPES`); `delegates_pending` counts pending
+  adults as well. A pending person may delete themselves (`POST /me/withdraw`,
+  Account page → same tombstone as a denial). Once set, a delegate's grade and
+  Latin level are changed only by the sponsor/chair (`forms._locked_basics` on
+  `/me/activity-sheet`; sponsor Edit dialog sends grade/latin_level, validated
+  by `forms._check_delegate_basics`). Convention Book wins over old decisions.
   Pasting a roster still works and yields approved people. Printed prose is the
-  `join_instructions` document. CI `migrate-from-scratch` asserts 184 approved
+  `join_instructions` document. CI `migrate-from-scratch` checks the approved
   attendees (`public_stats_cache`) and 3 pending delegates seeded at Uni. Per the
   **2027 CAJCL Convention Book** and CAJCL leadership's decision, the prior ID-only
   proposal is superseded: parental consent for online attendee data use is added
@@ -48,6 +72,23 @@ rules), then `docs/design.md` for the visual rules.
   waivers or medical forms to Google Drive). Open product/policy ambiguities
   between the Convention Book, Mr. Muth's email, and current code are tracked in
   `docs/QUESTIONS.md`.
+- Chapter creation (`POST /admin/schools`): name, level (MS|HS, required),
+  city (OPTIONAL, `printing._level_and_city`), `sponsors: [{first_name,
+  last_name, email (required), phone}]` created in one tx; returns each token
+  ONCE plus `email` = a draft from `lib/drafts.py` (document
+  `sponsor_welcome_email`, `{placeholders}` via `drafts.fill`). Drafts are
+  shown with copy buttons (`js/draft.js`) and SENT BY HAND; the site's only
+  automatic mail is sign-in codes and the email-change alert (the old automatic
+  "registration confirmed" email was removed). `POST /admin/payments` returns a
+  `payment_received_email` draft. `POST /sponsor/join-sheet.pdf` (Modal
+  renderer, `document="join_sheet"`). Discounts: `schools.discount_percent`
+  (new school 75%) then `discount_cents`, `stats.percent_off`. SCL adults
+  (`adult_type='scl'`) are never billed and outside the 1:10 ratio
+  (`school_stats.adults_scl`). Phone lookup: `GET /admin/phones?q=` (scopes
+  registration, logistics; adults only, digits match any punctuation; audited),
+  `js/phones.js` on Overview, Chapters and the schedule editor. Students have NO
+  contact data: guardian_name/guardian_phone removed, and a CHECK keeps
+  `cell_phone` NULL for delegates.
 - Terminology: a **join code** is the chapter's `XXXX-XXXX`; a **login token**
   is a person's own sign-in `ABC-XXXXX-XXXXX` (previously "access code" in the
   UI, docs and printed sheets; code identifiers, the `access_code` field names
@@ -66,10 +107,10 @@ rules), then `docs/design.md` for the visual rules.
   `people.email`; locked on first verified code. Only a sponsor (no global
   scope) may change it, only before it is locked (chairs get an alert email);
   chairs set it with `POST /admin/people/{id}/login-email` (roster button
-  "Sign-in email") or `board.json` `email`. A STUDENT may have a login_email
+  "Sign-in email"), `POST /admin/board`, or `board.json` `email`. A STUDENT may have a login_email
   only while holding a global scope, enforced in `twofactor.set_login_email`
-  (no trigger: any trigger on `people` breaks `check_query_plans`). First
-  verify by a sponsor sends the registration confirmation email. Mail goes
+  (no trigger: any trigger on `people` breaks `check_query_plans`). A first-time
+  address change emails an alert to `convention.contact_email`. Mail goes
   through the puppet's `send` op (`MAIL_SCRIPT_URL/KEY` if set, else
   `APPS_SCRIPT_URL/KEY`; local dev prints to stderr; tests use the autouse
   `outbox` fixture and `helpers.redeem_http`). Setting `auth.two_factor`
@@ -254,8 +295,8 @@ rules), then `docs/design.md` for the visual rules.
   standard), `schema.md` (DDL & API spec), `stack.md` (architecture blueprint),
   `structure.md` (PRD & functional spec), `PAGES.md` (Google Docs text pages
   guide). Working notes, Q&A, and the active working tracker live in
-  `docs/carl/` (`notes.md`, `questions.md`, `todo.md`).
-- `apps-script/`, `scripts/`, `docs/`. `scripts/seed.py` seeds demo data (`--reset` to wipe/re-migrate); seeds entries for Slogans & Publicity and a submitted ballot by Rosalind Achebe for English slogans (`contest_ballots`). Bulk question import: `python scripts/import_certamen_questions.py --file <path.json|path.csv>`.
+  `docs/carl/` (`launch-plan.md`, `notes.md`, `questions.md`, `todo.md`).
+- `apps-script/`, `scripts/`, `docs/`. `scripts/render_samples.py` renders sample PDFs and the welcome email. `scripts/seed.py` seeds demo data (`--reset` to wipe/re-migrate); seeds entries for Slogans & Publicity and a submitted ballot by Rosalind Achebe for English slogans (`contest_ballots`). Bulk question import: `python scripts/import_certamen_questions.py --file <path.json|path.csv>`.
 
 ## Checks
 - `python -m pytest backend/tests -q` (on this machine the installed starlette
@@ -271,12 +312,16 @@ rules), then `docs/design.md` for the visual rules.
 - `cd certamen-bot && npm run lint && npm run build`.
 
 ## Known loose ends
-- Contest file uploads wait on deploying `apps-script/Code.gs` (now with a
-  `fetch` op; the HMAC string is `ts.op.folderId.name.fileId`) — see
-  `docs/TODO.md` §2.
-- Certamen routes are unauthenticated: `sync-user` overwrites any PIN, PINs
-  are plaintext and returned by `login`, `questions/batch?replace` wipes the
-  bank. Documented only (`SECURITY.md` §8), by the commissioners' choice.
-- Per-person redaction built (migration 010, `lib/roster.py:redact`, `POST /sponsor/people/{id}/redact`); archive/deletion script and durable backup remain — `PRIVACY.md` §8.
-- `certamen-bot/bun.lock` is stale (still lists tailwind and lucide-react);
-  npm's `package-lock.json` is current.
+- Google Drive is NOT used for the December 2026 launch: the Apps Script
+  (state.uhsjcl@gmail.com, deployed by `.github/workflows/apps-script.yml`)
+  only sends mail. Contest/photo storage must be chosen before entries open;
+  the Drive ops stay in code and tests.
+- Certamen is to be rebuilt as a normal site page in the main database
+  (`docs/carl/launch-plan.md` F1). Until then its routes are unauthenticated:
+  `sync-user` overwrites any PIN, PINs are plaintext and returned by `login`,
+  `questions/batch?replace` wipes the bank (`SECURITY.md` §8). `certamen-bot/bun.lock`
+  is stale.
+- Post-convention purge/archive ("Close the convention" panel) is not built
+  yet; per-person redaction is (`lib/roster.py:redact`) — `PRIVACY.md` §8.
+- `scripts/render_samples.py` writes every PDF/email from a throwaway seeded
+  database (Chromium-printed; production uses WeasyPrint).

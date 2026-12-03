@@ -13,6 +13,7 @@
  */
 
 import * as api from "../api.js";
+import { phoneLookup } from "../phones.js";
 import { add, el, clear, table, money, loadingRows, emptyState } from "../ui.js";
 
 export async function overviewPage(host) {
@@ -33,6 +34,7 @@ export async function overviewPage(host) {
         "Where every chapter has got to. Figures come from the counters, which "
         + "move with the roster, so this is what is true now."),
 
+      phoneLookup(),
       headline(t),
       meals(t),
       chapters());

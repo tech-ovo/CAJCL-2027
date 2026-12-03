@@ -57,7 +57,7 @@ DELETE FROM trusted_browsers WHERE person_id = ?;
 -- name: twofactor.account
 -- What decides whether a person gets a code, and where it goes.
 SELECT p.id, p.person_type, p.email, p.login_email, p.login_email_locked_at,
-       p.registration_confirmed_at, p.first_name, p.last_name, p.school_id,
+       p.first_name, p.last_name, p.school_id,
        s.name AS school_name, s.join_code
 FROM people p
 JOIN schools s ON s.id = p.school_id
@@ -79,9 +79,6 @@ SET login_email = ?,
     login_email_locked_at = COALESCE(login_email_locked_at, ?),
     updated_at = ?
 WHERE id = ?;
-
--- name: twofactor.mark_confirmed
-UPDATE people SET registration_confirmed_at = ? WHERE id = ?;
 
 -- name: twofactor.clear_login_email
 UPDATE people

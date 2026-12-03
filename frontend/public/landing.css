@@ -1,0 +1,139 @@
+/* landing.css — the one-page site shown while registration is not open
+ * (Coming soon) and after the convention (See you next year).
+ *
+ * Built by scripts/build_site.py from frontend/landing.template.html and the
+ * text a President edits on Settings -> Site. ONE typeface, Literata, in two
+ * weights and its italic; every colour from tokens.css, so light and dark
+ * follow the visitor's system exactly as the full site does.
+ */
+
+@font-face {
+  font-family: "Literata"; font-style: normal; font-weight: 400;
+  src: url("fonts/literata-400.woff2") format("woff2"); font-display: swap;
+}
+@font-face {
+  font-family: "Literata"; font-style: normal; font-weight: 600;
+  src: url("fonts/literata-600.woff2") format("woff2"); font-display: swap;
+}
+@font-face {
+  font-family: "Literata"; font-style: italic; font-weight: 400;
+  src: url("fonts/literata-italic-400.woff2") format("woff2"); font-display: swap;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+}
+
+a { color: var(--link); text-underline-offset: 0.18em; }
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.landing {
+  flex: 1;
+  width: 100%;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-4) var(--space-6);
+  display: grid;
+  gap: var(--space-6);
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 56rem) {
+  .landing {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--space-8);
+    padding-top: var(--space-8);
+  }
+}
+
+.landing__art {
+  margin: 0;
+  border: 1px solid var(--rule);
+  background: var(--panel-bg);
+  padding: var(--space-2);
+}
+.landing__art img { display: block; width: 100%; height: auto; }
+.landing__art figcaption {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+.landing__text { min-width: 0; }
+
+.landing__eyebrow {
+  margin: 0 0 var(--space-3);
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.landing h1 {
+  margin: 0 0 var(--space-5);
+  font-weight: 600;
+  font-size: clamp(2rem, 5.5vw, 3.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.landing h1::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 3px;
+  margin-top: var(--space-4);
+  background: var(--accent);
+}
+
+.landing p { margin: 0 0 var(--space-4); max-width: 36rem; }
+.landing em { font-style: italic; }
+
+.landing__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing__buttons a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--rule-strong);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.landing__buttons li:first-child a {
+  background: var(--link);
+  border-color: var(--link);
+  color: var(--on-link);
+}
+.landing__buttons a:hover { border-color: var(--link); }
+
+.landing__footer {
+  border-top: 1px solid var(--rule);
+  padding: var(--space-4);
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}

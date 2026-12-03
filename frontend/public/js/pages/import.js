@@ -222,21 +222,9 @@ export async function importPage(host, params = []) {
         render: (row) => row.person_type === "delegate"
           ? selectFor(row, "latin_level", [["", "—"], ...levels.map((l) => [l, l])])
           : el("span", { class: "muted" }, "—") },
-      /* NO MEAL COLUMN, AND NO GUARDIAN PHONE.
-       *
-       * Eleven editable columns is a table nobody can read on a laptop, and
-       * these two earned their width least. The PARSER never filled either of
-       * them — it reads names, grades, Latin levels and a phone into
-       * `cell_phone` — so both were empty boxes waiting for a sponsor to type
-       * into, at the one moment they are checking thirty names.
-       *
-       * The meal belongs on the delegate's own form, which asks for it and is
-       * where they would change it anyway. The guardian's phone has no other
-       * screen yet; see docs/TODO.md. */
-      { key: "guardian_name", label: "Parent/guardian",
-        render: (row) => row.person_type === "delegate"
-          ? textFor(row, "guardian_name")
-          : el("span", { class: "muted" }, "—") },
+      /* No meal column: it belongs on each person's own form, which asks for
+       * it. No contact details for students at all; emergency contacts are
+       * on the paper medical form. */
       { key: "warnings", label: "Check", render: (row) => warningsFor(row) },
       /* REMOVE A ROW HERE, rather than going back and editing the paste.
        *

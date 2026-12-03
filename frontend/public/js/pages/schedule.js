@@ -22,6 +22,7 @@ import * as api from "../api.js";
 import { add, el, clear, field, input, button, errorSummary, emptyState,
          loadingRows, table, check, tell } from "../ui.js";
 import { hasScope } from "../main.js";
+import { phoneLookup } from "../phones.js";
 import { dayText, rangeText, isHappening } from "../when.js";
 
 /* ------------------------------------------------------------------------ */
@@ -168,6 +169,7 @@ export async function scheduleEditorPage(host) {
         + "change those on the Athletics page."),
       el("div", { class: "btn-row" },
         el("a", { class: "btn btn--quiet", href: "#/schedule" }, "See it as delegates do")),
+      phoneLookup(),
       list(),
       form());
   }

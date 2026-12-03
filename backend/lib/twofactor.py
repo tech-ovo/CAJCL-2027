@@ -33,7 +33,6 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import hmac
-import html as _html
 import re
 import secrets
 import sys
@@ -51,7 +50,6 @@ TRUST_DAYS = 14
 MAX_TRUSTED_TOKENS = 10
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-SITE_URL = "https://state.uhsjcl.org"
 
 
 class ChallengeGone(auth.AuthError):
@@ -352,8 +350,6 @@ def verify(db, raw: str, code: str, *, remember: bool, ip: str | None,
 
     if changed and first_time:
         _alert_chairs(db, account, previous, challenge["email"])
-    if "sponsor" in principal.scopes and not account["registration_confirmed_at"]:
-        _confirm_registration(db, account, challenge["email"])
     return token, principal, trusted_raw
 
 
@@ -378,38 +374,8 @@ def _alert_chairs(db, account: dict, before: str, after: str) -> None:
             "there. Please confirm the change with them. If it is wrong, a "
             "Registration Chair can set the right address on the chapter's "
             "roster.\n")
-    _send_quietly(to, f"Sponsor email changed: {name}, {account['school_name']}", text)
-
-
-def _confirm_registration(db, account: dict, email: str) -> None:
-    name = f"{account['first_name']} {account['last_name']}"
-    school = account["school_name"]
-    join = account["join_code"] or ""
-    join_line = (f"Your chapter's join code is {join}. Give it to a student only "
-                 "after their signed waiver and medical form are turned in.\n\n"
-                 if join else "")
-    text = (f"Dear {name},\n\n"
-            f"{school} is registered for the CAJCL State Convention, and this "
-            "email address is now the one your sign-in codes go to.\n\n"
-            + join_line +
-            f"Sign in at {SITE_URL} to see your roster and invoice.\n\n"
-            "Questions: state@uhsjcl.org\n")
-    esc = _html.escape
-    html = (f"<p>Dear {esc(name)},</p>"
-            f"<p>{esc(school)} is registered for the CAJCL State Convention, and "
-            "this email address is now the one your sign-in codes go to.</p>"
-            + (f"<p>Your chapter's join code is <strong>{esc(join)}</strong>. Give "
-               "it to a student only after their signed waiver and medical form "
-               "are turned in.</p>" if join else "")
-            + f"<p>Sign in at <a href=\"{SITE_URL}\">{SITE_URL}</a> to see your "
-            "roster and invoice.</p><p>Questions: state@uhsjcl.org</p>")
-    if _send_quietly(email, f"Registration confirmed: {school}", text, html):
-        with db.tx() as tx:
-            tx.run("twofactor.mark_confirmed", (clock.now_iso(), account["id"]))
-            tx.audit("mail.registration_confirmed",
-                     f"{name} was emailed their registration confirmation.",
-                     actor_person_id=account["id"], school_id=account["school_id"],
-                     entity_type="person", entity_id=account["id"])
+    _send_quietly(to, f"Sponsor changed their sign-in email, please confirm: "
+                      f"{name}, {account['school_name']}", text)
 
 
 # ---------------------------------------------------------------------------

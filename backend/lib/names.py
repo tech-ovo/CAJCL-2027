@@ -104,8 +104,6 @@ class ParsedRow:
     meal: str | None = None
     email: str | None = None
     cell_phone: str | None = None
-    guardian_name: str | None = None
-    guardian_phone: str | None = None
     warnings: list[str] = field(default_factory=list)
 
     def warn(self, code: str) -> None:
@@ -131,8 +129,6 @@ class ParsedRow:
             "meal": self.meal,
             "email": self.email,
             "cell_phone": self.cell_phone,
-            "guardian_name": self.guardian_name,
-            "guardian_phone": self.guardian_phone,
             "warnings": list(self.warnings),
         }
 
@@ -575,20 +571,6 @@ def _dedupe_key(first: str, last: str) -> str:
     return f"{norm(first)}|{norm(last)}"
 
 
-def _guardians_differ(a: ParsedRow | dict, b: ParsedRow | dict) -> bool:
-    """Two same-named delegates are different people if their guardians differ.
-
-    Only a positive difference counts. Two blank guardians are not evidence of
-    anything, so they stay flagged as a possible duplicate.
-    """
-    get = lambda r, k: (r.get(k) if isinstance(r, dict) else getattr(r, k, None)) or ""
-    for key in ("guardian_phone", "guardian_name"):
-        x, y = get(a, key).strip().casefold(), get(b, key).strip().casefold()
-        if x and y and x != y:
-            return True
-    return False
-
-
 def _flag_duplicates(rows: list[ParsedRow], existing: list[dict] | None) -> None:
     seen: dict[str, list[ParsedRow]] = {}
     for row in rows:
@@ -596,9 +578,8 @@ def _flag_duplicates(rows: list[ParsedRow], existing: list[dict] | None) -> None
             continue
         key = _dedupe_key(row.first_name, row.last_name)
         for prior in seen.get(key, []):
-            if not _guardians_differ(prior, row):
-                prior.warn("duplicate_in_paste")
-                row.warn("duplicate_in_paste")
+            prior.warn("duplicate_in_paste")
+            row.warn("duplicate_in_paste")
         seen.setdefault(key, []).append(row)
 
     if not existing:
@@ -614,10 +595,8 @@ def _flag_duplicates(rows: list[ParsedRow], existing: list[dict] | None) -> None
 
     for row in rows:
         key = _dedupe_key(row.first_name, row.last_name)
-        for person in index.get(key, []):
-            if not _guardians_differ(person, row):
-                row.warn("duplicate_in_roster")
-                break
+        if index.get(key):
+            row.warn("duplicate_in_roster")
 
 
 # ---------------------------------------------------------------------------

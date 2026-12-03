@@ -55,6 +55,10 @@ export async function activitySheetPage(host, params = []) {
   let level = sheet.person.latin_level || "";
   let grade = sheet.person.grade || "";
   let meal = sheet.person.meal || "";
+  // Convention Book, Step 3: once set, a student's grade and Latin level are
+  // changed only by their sponsor (who opens this same page on their behalf).
+  const gradeLocked = !onBehalf && !!sheet.person.grade;
+  const levelLocked = !onBehalf && !!sheet.person.latin_level;
   let errors = [];
   let warnings = [];
   let saved = false;
@@ -179,8 +183,10 @@ export async function activitySheetPage(host, params = []) {
         el("div", { class: "grid" },
           el("div", { class: "span-4" }, field({
             id: "grade", label: "Grade", required: true,
+            help: gradeLocked ? "Only your sponsor can change this." : null,
             control: select([["", "Choose one"], ...grades.map((g) => [g, g, g == grade])],
-              { onchange: (e) => { grade = e.target.value; touch(); } }),
+              { disabled: gradeLocked || null,
+                onchange: (e) => { grade = e.target.value; touch(); } }),
           })),
           el("div", { class: "span-4" }, field({
             // No help text. It said "this decides which tests you may take",
@@ -188,9 +194,11 @@ export async function activitySheetPage(host, params = []) {
             // problem -- and a third field with a line under it threw the row
             // of three out of alignment.
             id: "latin", label: "Latin level", required: true,
+            help: levelLocked ? "Only your sponsor can change this." : null,
             control: select([["", "Choose one"],
                              ...levels.map((l) => [l, l, l === level])],
-              { onchange: (e) => { level = e.target.value; touch(); regate(); } }),
+              { disabled: levelLocked || null,
+                onchange: (e) => { level = e.target.value; touch(); regate(); } }),
           })),
           el("div", { class: "span-4" }, field({
             id: "meal", label: "Meal preference", required: true,

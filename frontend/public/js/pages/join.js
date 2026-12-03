@@ -1,10 +1,13 @@
 /* Join a chapter with its join code.
  *
  * WHO THIS IS FOR
- *   A student holding a handout from their sponsor. No account, no code of
- *   their own yet: they type the chapter's join code with their name, grade
- *   and Latin level, and are signed in and given a login token of their own.
- *   The QR on the handout opens this page with the join code filled in.
+ *   A student or an adult (chaperone, SCL member) holding the handout from
+ *   their sponsor, given out once their paper forms are in. No account yet:
+ *   a student types the chapter's join code with their name, grade and Latin
+ *   level; an adult with their name and role. Both are signed in and given a
+ *   login token of their own. The QR on the handout opens this page with the
+ *   join code filled in. Sponsors never join this way: a Registration Chair
+ *   creates their accounts.
  *
  * THE LOGIN TOKEN IS SHOWN ONCE
  *   It is stored scrambled and nothing can read it back, so the screen that
@@ -54,6 +57,14 @@ export async function joinPage(host, params = []) {
     ...LEVELS.map(([group, options]) => el("optgroup", { label: group },
       ...options.map(([value, text]) => el("option", { value }, text)))));
 
+  // Student, or adult. An adult who picks the wrong one deletes their pending
+  // account from Account and joins again.
+  let kind = "student";
+  const adultType = el("select", {},
+    el("option", { value: "" }, "Choose one"),
+    el("option", { value: "chaperone" }, "Chaperone"),
+    el("option", { value: "scl" }, "SCL member"));
+
   const submit = button("Join", {
     variant: "btn--primary", type: "submit",
   });
@@ -68,18 +79,27 @@ export async function joinPage(host, params = []) {
         if (!code.value.trim()) errors.push("Enter your chapter's join code.");
         if (!first.value.trim()) errors.push("Enter your first name.");
         if (!last.value.trim()) errors.push("Enter your last name.");
-        if (!grade.value) errors.push("Choose your grade.");
-        if (!level.value) errors.push("Choose your Latin level.");
+        if (kind === "student") {
+          if (!grade.value) errors.push("Choose your grade.");
+          if (!level.value) errors.push("Choose your Latin level.");
+        } else if (!adultType.value) {
+          errors.push("Choose chaperone or SCL member.");
+        }
         if (errors.length) { render(); return; }
 
         submit.disabled = true;
         try {
-          const result = await api.post("/auth/join", {
+          const result = await api.post("/auth/join", kind === "student" ? {
             join_code: code.value,
             first_name: first.value,
             last_name: last.value,
             grade: Number(grade.value),
             latin_level: level.value,
+          } : {
+            join_code: code.value, kind: "adult",
+            first_name: first.value,
+            last_name: last.value,
+            adult_type: adultType.value,
           });
           api.token.set(result.token);
           adopt(result.person);
@@ -93,10 +113,20 @@ export async function joinPage(host, params = []) {
       },
     });
 
+    const who = (value, label) => el("label", { class: "choice" },
+      el("input", { type: "radio", name: "join-kind", value,
+                    checked: kind === value || null,
+                    onchange: () => { kind = value; render(); } }),
+      el("span", {}, el("span", { class: "choice__name" }, label)));
+
     add(form,
       errors.length ? errorSummary(errors) : null,
       field({ id: "join-code", label: "Join code", required: true, control: code,
               help: "On the handout from your sponsor.", wide: true }),
+      el("fieldset", {},
+        el("legend", { class: "label" }, "I am"),
+        who("student", "A student"),
+        who("adult", "An adult (chaperone or SCL member)")),
       el("div", { class: "grid" },
         el("div", { class: "span-6" },
           field({ id: "join-first", label: "First name", required: true,
@@ -104,12 +134,15 @@ export async function joinPage(host, params = []) {
         el("div", { class: "span-6" },
           field({ id: "join-last", label: "Last name", required: true,
                   control: last })),
-        el("div", { class: "span-6" },
+        kind === "student" ? el("div", { class: "span-6" },
           field({ id: "join-grade", label: "Grade", required: true,
-                  control: grade })),
-        el("div", { class: "span-6" },
+                  control: grade })) : null,
+        kind === "student" ? el("div", { class: "span-6" },
           field({ id: "join-level", label: "Latin level", required: true,
-                  control: level }))),
+                  control: level })) : null,
+        kind === "adult" ? el("div", { class: "span-6" },
+          field({ id: "join-adult-type", label: "Role", required: true,
+                  control: adultType })) : null),
       el("div", { class: "btn-row" }, submit));
 
     add(host, el("section", { class: "with-rail" },
@@ -122,8 +155,8 @@ export async function joinPage(host, params = []) {
         el("div", { class: "rail__item" },
           el("p", { class: "label label--ink" }, "Your information"),
           el("p", { class: "small muted" },
-            "We ask only for your name, grade and Latin level, and delete "
-            + "them after the convention. ",
+            "A student gives only their name, grade and Latin level. We "
+            + "delete them after the convention. ",
             el("a", { href: "#/privacy" }, "Read the privacy notice"), ".")),
         el("div", { class: "rail__item" },
           el("p", { class: "label label--ink" }, "Already registered?"),
@@ -133,8 +166,8 @@ export async function joinPage(host, params = []) {
       el("div", {},
         el("h1", {}, "Join your chapter"),
         el("p", { class: "lede" },
-          "Type the join code from your sponsor's handout, then tell us who "
-          + "you are."),
+          "Your sponsor gives you the join code once your signed paper forms "
+          + "are turned in. Type it here, then tell us who you are."),
         form)));
   }
 
@@ -146,7 +179,8 @@ export async function joinPage(host, params = []) {
       variant: "btn--primary",
       disabled: true,
       onclick: async () => {
-        location.hash = "#/activity-sheet";
+        location.hash = result.person.person_type === "adult"
+          ? "#/adult-sheet" : "#/activity-sheet";
         await route();
       },
     });

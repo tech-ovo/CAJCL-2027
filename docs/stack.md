@@ -99,7 +99,7 @@ Exceeding Turso read limits yields an unrecoverable `BLOCKED` status. To guarant
 Google Apps Script acts as an isolated puppet for convention Google Drive interactions:
 - **Operations Supported:** `upload`, `fetch`, `list`, `mkdir`, `trash`.
 - **Cryptographic Request Signing:** Every RPC call from Modal transmits an HMAC signature over `timestamp.operation.folderId.name.fileId`, validated against a shared secret in Script Properties. Requests older than 5 minutes are rejected.
-- **Physical Document Isolation (Paper Only):** Contest creative files, photo contest images, and restricted operational backup Sheets reside in Google Drive folders managed under convention authority. Signed medical records and liability waivers remain **strictly on paper**, mailed with the chapter's registration check to University High School c/o Mark Michalak (or brought at check-in for substitutions) — they are **not** scanned or uploaded to Google Drive and never enter the codebase or database.
+- **Physical Document Isolation (Paper Only):** Where contest files and photo contest images will be stored is undecided (Drive is not used for the December launch). Signed medical records and liability waivers remain **strictly on paper**, mailed with the chapter's registration check to University High School c/o Mark Michalak (or brought at check-in for substitutions) — they are **not** scanned or uploaded to Google Drive and never enter the codebase or database.
 
 ---
 

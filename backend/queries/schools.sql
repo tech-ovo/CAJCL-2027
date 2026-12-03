@@ -5,23 +5,23 @@
 -- real chapter owes nothing. Never key either off a school's name.
 
 -- name: schools.get
-SELECT id, name, level, kind, city, drive_folder_id, billing_exempt,
-       discount_cents, discount_reason, status, notes, number,
+SELECT id, name, level, kind, city, billing_exempt,
+       discount_cents, discount_percent, discount_reason, status, notes, number,
        join_code, join_open, created_at, updated_at
 FROM schools WHERE id = ?;
+
+-- name: schools.by_name_level
+-- A chapter is (name, level); the UNIQUE constraint would refuse a second one
+-- anyway, but with an error nobody can act on.
+SELECT id FROM schools WHERE name = ? COLLATE NOCASE AND level IS ?;
 
 -- name: schools.all_ids
 SELECT id FROM schools;
 
 -- name: schools.list
 -- Chapters only, for the admin school list. Uses idx_schools_kind_status_level.
---
--- drive_folder_id IS selected here, and stripped by _school_public() in api.py
--- for anyone without scope '*'. Redacting in one serializer beats redacting in
--- every query: the previous version simply omitted the column, and the admin
--- branch then raised KeyError trying to read it back.
-SELECT id, name, level, city, billing_exempt, discount_cents, discount_reason,
-       drive_folder_id, status, notes, join_code, join_open
+SELECT id, name, level, city, number, billing_exempt, discount_cents,
+       discount_percent, discount_reason, status, notes, join_code, join_open
 FROM schools
 WHERE kind = 'chapter'
 ORDER BY name;
@@ -36,16 +36,16 @@ ORDER BY name;
 -- the next one created -- two chapters would then share an identifier on two
 -- stacks of paper printed a month apart.
 INSERT INTO schools (name, level, kind, city, billing_exempt,
-                     discount_cents, discount_reason, notes, created_at, updated_at,
-                     number)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                     discount_cents, discount_percent, discount_reason, notes,
+                     created_at, updated_at, number)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         (SELECT COALESCE(MAX(number), 0) + 1 FROM schools));
 
 -- name: schools.update
 UPDATE schools
 SET name = ?, level = ?, city = ?, billing_exempt = ?,
-    discount_cents = ?, discount_reason = ?, status = ?,
-    notes = ?, drive_folder_id = ?, updated_at = ?
+    discount_cents = ?, discount_percent = ?, discount_reason = ?, status = ?,
+    notes = ?, updated_at = ?
 WHERE id = ?;
 
 -- name: schools.stats_init
@@ -62,7 +62,7 @@ ON CONFLICT (school_id) DO NOTHING;
 --
 -- Fifty rows at most, and it is not on any request path.
 SELECT id, name, level, kind, city, billing_exempt, discount_cents,
-       discount_reason, drive_folder_id, status, notes
+       discount_percent, discount_reason, status, notes
 FROM schools
 ORDER BY name;
 

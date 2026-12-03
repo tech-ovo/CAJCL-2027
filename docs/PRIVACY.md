@@ -7,6 +7,24 @@
 
 ---
 
+## 0. What is true at launch (3 December 2026)
+
+Where a later section describes something differently, **this section wins**
+until that section is rewritten.
+
+| Change | Detail |
+|---|---|
+| **Students: no contact data at all** | `guardian_name` and `guardian_phone` were removed from the schema. A delegate row cannot hold an email or a phone number (database `CHECK`). Emergency contacts are on the paper Medical Form only. |
+| **Adults' phone numbers** | Collected for sponsors (by the Registration Chair at chapter creation) and other adults (their own form). Visible to their own chapter's sponsor and, through the audited **Phone lookup**, to the Registration and Logistics Chairs and `*`. |
+| **Google Drive is not used** | No contest files, photos, or backups go to Drive for the December launch. The Apps Script runs on state.uhsjcl@gmail.com and only **sends email**. Where contest entries and photos will be stored is decided before they open (February). Rows below that mention Drive describe the planned design, not the current state. |
+| **Automatic email** | Only the six-digit sign-in code and the "sponsor changed their sign-in address" alert to state@uhsjcl.org. The welcome email (login tokens, join code) and the "check arrived" email are drafted by the site and sent by a chair by hand. There is no automatic registration-confirmation email. |
+| **Adults join with the join code** | As chaperone or SCL, pending until the sponsor approves, like students. A pending person may delete their own account. |
+| **Public code** | The repository is public (open source). No secret or personal data is ever committed; secrets live in Modal and GitHub Actions. Confirmed by CAJCL on 3 December 2026. |
+| **President sign-in** | A six-digit code to conventionpresident@cajcl.org (a constant in `backend/lib/site.py`) opens the `*` "Convention Presidents" account at `/_admin/`. |
+| **Public site mode** | While registration is closed the public sees a static landing page with no script; the full site is at `/_admin/` (noindex). |
+
+---
+
 ## 1. Executive Summary & Governance Scope
 
 This document defines the data privacy safeguards, architectural security boundaries, and regulatory compliance posture for the CAJCL State Convention digital platform under the **Parental-Consent-Gated Single-System Architecture** approved by CAJCL leadership (superseded prior ID-only proposals).
@@ -59,7 +77,7 @@ graph LR
 1. **Public Browsing:** Anonymous visitors access pre-rendered HTML/CSS from GitHub Pages CDN. Public pages expose **only** the convention schedule, map, informational pages, and pre-aggregated integer counts (`/public/stats`) — **never** student names or public awards lists. Public links are distributed via physical QR codes or emails to registered attendees, not widely on social media.
 2. **Authentication & Sponsor One-Time Codes:** Attendees enter their login token (`PPP-XXXXX-XXXXX`). Modal validates against `HMAC-SHA256(pepper, code)` in Turso. To secure student data, **sponsors and every convention chair (any global scope) are emailed a six-digit one-time code** from `state@uhsjcl.org` (Apps Script / GmailApp) when they sign in on a browser not remembered in the last 14 days (`backend/lib/twofactor.py`, migration 016). Delegates and ordinary adults never receive one. On success, a 256-bit cryptographically secure session token is issued; only its SHA-256 hash is retained.
 3. **Consent-Gated Join Code Registration:** Sponsors first distribute and collect signed paper **Medical Forms** (all attendees) and **CAJCL Waivers** (students only, containing parental consent for online data use). **Only after a student's waiver and medical form are submitted** does the sponsor distribute the chapter Join Code sheet (also specified in the Convention Book for adults: SCL, Sponsors, and Chaperones). Students enter their name, grade, and Latin level; once set, **only the sponsor can change those details**. Sponsors can observe and edit all student-entered data, approve/remove students, reset their join code, and enable/disable joining.
-4. **Digital Activity Sheets & Deadlines:** Registration opens **December 1, 2026**. Activity sheets lock after **February 13, 2027**. Substitutions are permitted through **February 26, 2027** (with updated paper forms mailed or brought to Friday check-in).
+4. **Digital Activity Sheets & Deadlines:** Registration opens in **mid-December 2026** (chapters start on the CAJCL database from December 1). Activity sheets lock after **February 13, 2027**. Substitutions are permitted through **February 26, 2027** (with updated paper forms mailed or brought to Friday check-in).
 5. **Digital Contest Uploads:** Pre-convention creative submissions (Digital Art/Poster, Latin Slogan, English Slogan, Modern Myth, Original Poetry), Scrapbook Pictures, and Publicity Portfolio are due **March 6, 2027** on the website (Digital Scrapbook due **March 13 at 10:00 AM**). Files transmit via Modal to Google Drive via an authenticated webhook puppet.
 5a. **At-Convention Photo Contest:** During convention, delegates may upload one photo per open category (`#/photos`), with an optional caption, from their phone. The browser (`frontend/public/js/pages/photos.js`) re-draws each photo onto an HTML5 canvas (≤2400 px JPEG + 480 px thumbnail), removing location, camera, and time metadata; the server (`backend/lib/photos.py`) verifies magic bytes and strips JPEG `APP1` (EXIF/XMP), `APP13` (IPTC), and `COM` segments as well as PNG `eXIf`, `tEXt`, `iTXt`, `zTXt`, and `tIME` chunks. Only the Activities Chair (`activities` scope) and Convention Presidents see photos inside the portal. A photo is deleted (Drive trash) when withdrawn, taken down, when its category is deleted, or when the student is redacted.
 5b. **Olympika Sign-Ups and the Convention Schedule:** Delegates sign up for Olympika events (`#/olympika`). The master convention schedule (`#/schedule`) is public and contains no personal data: Olympika appears on it only as event, heat or round, time, and place.
@@ -77,7 +95,7 @@ graph LR
 | **Student Delegate Records** | Legal Name, Chapter & Division (MS/HS), Academic Grade (6–12), Latin Level, Meal Preference, Attendance Status (`active`, `cancelled`, `cancelled_paid`) | Student Delegates (Grades 6–12) | Consent-gated Join Code (`#/join`) or Sponsor Roster Import (`#/roster`) after paper waiver & medical form submission | Operational PII purged **April 12, 2027** (rolling backups expire in 10 days); de-identified archive retained |
 | **Academic & Event Data** | Testing Categories, Creative/Graphic Arts, Olympika Sign-Ups, Ludi Sign-Ups, Contest Submissions, Potluck Picks | Student Delegates | Delegate or Sponsor Form | Purged **April 12, 2027** (De-identified counts & placements archived) |
 | **Photo Contest Entries** | Photograph (all EXIF/XMP/IPTC/GPS metadata stripped in browser and server), Optional Caption, Category | Student Delegates | Student's own upload at convention | Purged **April 12, 2027** (Drive `Photo Contest` folder deleted); removed at once on withdrawal, takedown, or redaction |
-| **Adult Contact Info** | Full Legal Name, Role (`SPO`, `VOL`, SCL, Board), Email Address (for Sponsor 2FA & check notifications), Mobile Phone, Latin Competency, Meal Preference, Volunteer Availability | Sponsors, Chaperones, SCL, Board Advisors | Sponsor Provisioning / Adult Sheet | Purged **April 12, 2027** |
+| **Adult Contact Info** | Full Legal Name, Role (`SPO`, `VOL`, SCL, Board), Email Address (for sign-in codes), Phone (visible to own sponsor and, audited, to Registration/Logistics Chairs), Latin Competency, Meal Preference, Volunteer Availability | Sponsors, Chaperones, SCL, Board Advisors | Sponsor Provisioning / Adult Sheet | Purged **April 12, 2027** |
 | **Cryptographic Auth** | Code HMAC, emailed one-time code HMAC (`login_challenges`), trusted-browser token SHA-256 hash (`trusted_browsers`, 14 days), Session Token SHA-256 Hash, Hashed IP, User-Agent | All Registrants | Automated / System Generated | Purged **April 12, 2027** |
 | **Chair Sign-In Email** | `people.login_email` for a STUDENT convention chair (board member) only: the one address their sign-in codes go to. Set by the Registration Chairs, never by the student. Not shown on any roster or export to other chapters. | Student board members holding a chair role | `board.json` / Registration Chair | Removed when the chair role ends or by redaction; purged **April 12, 2027** |
 | **Public Information Pages** | Text written in Google Docs and published on the site (hotel list, white book, instructions). Contains NO registrant data; embedded images have metadata stripped via `photos.strip_metadata` | Board members (authors) | Administrator pastes Doc link; Apps Script converts it | Kept until the page is removed; not personal data |
@@ -100,7 +118,7 @@ Per CAJCL leadership guidelines, **all websites and tools with access to student
 | :--- | :--- | :--- | :--- | :--- |
 | **Modal Labs, Inc.** | Serverless Compute Backend, Asynchronous Workers | SOC 2 Type II, TLS 1.3, Encrypted at Rest | **Approved by CAJCL leadership** (no data selling / no ads) | Ephemeral compute payloads, API execution context |
 | **Turso (ChiselStrike)** | Distributed libSQL (SQLite) Relational Database | SOC 2 Type II, AES-256 Volume Encryption | **Approved by CAJCL leadership** (no data selling / no ads) | Operational attendee rows, chapter invoices, authentication HMACs, `audit_log` |
-| **GitHub, Inc.** | Private Source Repo, Static Frontend Hosting (Pages), CI/CD (Actions) | SOC 1/2/3, ISO 27001 | Static frontend only (zero attendee PII); repo must be **private** | Static HTML/CSS/JS assets, public schedule/counts, private source code |
+| **GitHub, Inc.** | Public (open-source) code repository, Static Frontend Hosting (Pages), CI/CD (Actions) | SOC 1/2/3, ISO 27001 | Static frontend only (zero attendee PII); no secrets in the repository | Static HTML/CSS/JS assets, public schedule/counts |
 | **Google LLC** | Google Drive / Sheets / Apps Script (Contests, Photos, 2FA, Reliable Backups) | ISO 27001/27018, SOC 2/3 (Workspace infrastructure) | Confirm official `cajcl.org` Workspace & adult sign-off | Contest digital files, photo contest images, sponsor 2FA emails, restricted backup Sheets (NO medical/waiver scans) |
 
 ---
@@ -108,7 +126,7 @@ Per CAJCL leadership guidelines, **all websites and tools with access to student
 ## 5. Technical & Organizational Safeguards (TOMs)
 
 ### Authentication, Access Control & Code Privacy
-- **Private Code Repository:** All website source code — especially back-end server code — must be stored in a **private** repository, not open to the public.
+- **Open-Source Code, No Secrets in It:** The website's code is **public (open source)**; that is safe because no secret, password, or attendee information is ever in the repository (secrets live in Modal and GitHub Actions secrets). CAJCL confirmed on 3 December 2026 that the code stays public.
 - **Zero Cleartext Credentials:** Login tokens are salted and hashed using `HMAC-SHA256(CODE_PEPPER, code)`. The pepper resides exclusively in Modal Secrets.
 - **Emailed One-Time Code (2FA):** Sponsors and convention chairs enter a six-digit code emailed to their sign-in address after their login token, unless the browser was remembered in the last 14 days. A code lasts 10 minutes and 5 wrong tries; at most 10 codes per account per hour. A sponsor may give a different address on their FIRST sign-in only (the chairs are emailed to confirm it); after that the address is locked and only a Registration Chair can change it. Chairs can never change their own.
 - **Strict Role-Based Access Control:**

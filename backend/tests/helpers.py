@@ -55,7 +55,7 @@ class Fixture:
                 discount_cents=0, discount_reason=None) -> int:
         school_id = tx.insert("schools.create", (
             name, level, kind, "Irvine", exempt,
-            discount_cents, discount_reason, None,
+            discount_cents, 0, discount_reason, None,
             clock.now_iso(), clock.now_iso()))
         tx.run("schools.stats_init", (school_id, clock.now_iso()))
         if kind == "chapter":
@@ -69,9 +69,9 @@ class Fixture:
         person_id = tx.insert("people.create", (
             school_id, person_type, adult_type, None,
             first, extra.get("middle"), last, None, None,
-            extra.get("grade"), extra.get("latin_level"), extra.get("meal"), None,
+            extra.get("grade"), extra.get("latin_level"), extra.get("meal"),
+            extra.get("cell_phone"),
             extra.get("email"), extra.get("latin_knowledge"), None,
-            extra.get("guardian_name"), extra.get("guardian_phone"),
             f"placeholder-{key}", "DEL", 1, clock.now_iso(),
             clock.now_iso(), clock.now_iso(), None, school_id))
 
@@ -116,15 +116,15 @@ class Fixture:
                 # not submitted one -- so a meal here would be a state the
                 # application cannot produce, in the fixture that most of the
                 # suite reasons about.
-                role="delegate", grade=10, latin_level="HS-2",
-                guardian_name="Guardian One", guardian_phone="555-0101")
+                role="delegate", grade=10, latin_level="HS-2")
             self.other_delegate_id = self._person(
                 tx, "other_delegate", self.other_id, first="Rory", last="Rival",
                 role="delegate", grade=9, latin_level="HS-1")
             self.chaperone_id = self._person(
                 tx, "chaperone", self.uni_id, person_type="adult",
                 adult_type="chaperone", first="Chris", last="Chaperone",
-                role="delegate", email="chap@example.edu", latin_knowledge="none")
+                role="delegate", email="chap@example.edu", latin_knowledge="none",
+                cell_phone="(949) 555-0199")
 
             tx.audit("school.create", "Test fixture built four schools and seven people.")
 

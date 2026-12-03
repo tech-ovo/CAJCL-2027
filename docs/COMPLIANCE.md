@@ -15,7 +15,7 @@ CAJCL leadership approved the digital registration platform subject to clear ope
 1. **Explicit Parental Consent Required for All Attendees:** The CAJCL Waiver includes a parental consent clause covering online use of student data necessary to run convention. Students without a signed waiver cannot attend and **must not** be given a chapter Join Code.
 2. **Single-System Simplicity:** All registration data lives in one unified system rather than splitting IDs from names or maintaining opt-in/opt-out tracks.
 3. **Strict Data Minimization & Paper-Only Health Forms:** Collect only the PII needed to run convention (name, school, grade, Latin level, meal preference, event selections). Never collect student emails, student phones, DOBs, home addresses, or payment cards. Medical forms and signed waivers remain **exclusively on paper** (mailed with the chapter check; no scanning or uploading to Google Drive).
-4. **Tight Access Control & Private Code:** Convention hosts see everything; sponsors see only their own chapter (authenticated with Login Token + emailed one-time code; a browser may be remembered for 14 days); logged-in students see only themselves; the public sees only schedule/map/aggregate counts (zero student names, no public awards lists, and public links not shared widely on social media). All website code — especially backend server code — must remain **private**.
+4. **Tight Access Control:** Convention hosts see everything; sponsors see only their own chapter (authenticated with Login Token + emailed one-time code; a browser may be remembered for 14 days); logged-in students see only themselves; the public sees only schedule/map/aggregate counts (zero student names, no public awards lists, and public links not shared widely on social media). The website's code is **public (open source)**; that is safe because no secret, password, or attendee information is ever in the repository (secrets live in Modal and GitHub Actions secrets).
 5. **Vetted Vendors, Reliable Backup & Mandatory Purge:** All tools touching student PII must not sell data or advertise to students (Modal and Turso are approved; any other tool requires adult review before use). Critical registration data and the schedule must be backed up/synced to a reliable secondary store (e.g., restricted Google Sheet). All PII is permanently deleted on **April 12, 2027** (30 days post-convention).
 
 ---
@@ -32,7 +32,7 @@ Although 501(c)(3) non-profit organizations are generally exempt from COPPA unde
 ### SOPIPA *(Cal. Bus. & Prof. Code § 22584 — Student Online Personal Information Protection Act)*
 SOPIPA applies mandatorily to online platforms designed and used primarily for K–12 school purposes, with no exemption for 501(c)(3) non-profits.
 - **No Selling, Ads, or Profiling (§ 22584(b)):** The platform carries zero advertisements, zero tracking pixels, zero commercial analytics, and self-hosts all fonts and scripts. All vendors with access to student PII must not sell data or advertise to students (Modal and Turso reviewed and approved; any other tool requires adult sign-off before use).
-- **Security & Deletion (§ 22584(d)):** Reasonable security procedures (TLS 1.3, AES-256 at rest, HMAC-hashed credentials, sponsor 2FA, private codebase, immutable audit logging) and guaranteed deletion on **April 12, 2027** (or earlier upon sponsor/parent request).
+- **Security & Deletion (§ 22584(d)):** Reasonable security procedures (TLS 1.3, AES-256 at rest, HMAC-hashed credentials, sponsor 2FA, no secrets in the public codebase, immutable audit logging) and guaranteed deletion on **April 12, 2027** (or earlier upon sponsor/parent request).
 
 ### FERPA *(20 U.S.C. § 1232g and 34 C.F.R. Part 99)* & *Cal. Educ. Code § 49073*
 FERPA and California Education Code § 49073 govern disclosure of student education records held by schools.
@@ -44,7 +44,7 @@ AB 1584 governs contracts between California public school districts (LEAs) and 
 
 ### California Reasonable Security Law *(Cal. Civ. Code § 1798.81.5)*
 Cal. Civ. Code § 1798.81.5 requires reasonable security procedures and practices for California residents' personal information. We protect student and adult records through:
-- Private source code repository (especially backend server code);
+- Open-source code with no secrets or attendee data in the repository;
 - Mandatory TLS 1.3 in transit and AES-256 volume encryption at rest on Turso;
 - Zero cleartext credentials (`HMAC-SHA256` with isolated `CODE_PEPPER` for login tokens and client IP addresses; `SHA-256` for 256-bit session tokens);
 - Sponsor and chair email one-time code (2FA), with a browser remembered for at most 14 days;
@@ -69,3 +69,45 @@ CAJCL is a non-profit educational organization running an internal convention ph
 
 ### Non-Profit Financial Recordkeeping *(IRC § 501(c)(3) & Cal. Corp. Code § 6320)*
 Our append-only financial ledger (`payments` and `schools` tables) records only chapter-level institutional check numbers, payment amounts, discounts, and aggregate headcounts — zero student PII — allowing retention for the full seven-year tax audit window without impacting student privacy.
+
+---
+
+## 3. Questions stakeholders ask
+
+Short answers, for a parent, a school district, a sponsor, or CAJCL leadership.
+
+**"What does the website know about my child?"** Name, chapter, grade, Latin
+level, meal choice, and the events they picked. No email, phone, address,
+birth date or medical information. Deleted April 12, 2027.
+
+**"Who can see it?"** Their sponsor (their own chapter only), the convention's
+Registration Chairs and Presidents, and each event's chair for that event.
+Judges see contest entries by number, not name. The public sees only totals.
+
+**"Was my child's information entered before I signed anything?"** It should
+not be: sponsors give out the join code only after the signed waiver and medical
+form are turned in, and that rule is printed on every join sheet. A sponsor can
+deny and fully erase anyone who joined without forms.
+
+**"Are the medical forms online?"** No. They are paper, mailed with the
+chapter's check, and never scanned.
+
+**"Is the code public? Isn't that a risk?"** The code is public (open source).
+No password, key, or personal information is in it, so reading it does not
+help anyone get in. Security rests on the login tokens, emailed sign-in codes
+for sponsors and chairs, and keys held only by the hosting services. CAJCL
+confirmed in December 2026 that the code stays public.
+
+**"Our district needs an AB 1584 agreement."** Section 10 of the earlier policy
+draft has the clauses; the plain-language policy for families is
+`docs/PRIVACY_POLICY.md`. Ask state@uhsjcl.org.
+
+**"A sponsor's sign-in code never arrives."** District filters. The sponsor may
+change the address once on first sign-in; the chairs are alerted and confirm.
+After that, only a Registration Chair can change it.
+
+**"What happens after the convention?"** Names and contact details are deleted
+on April 12, 2027. An anonymous record (person number, chapter, grade, level,
+placements) is kept for CAJCL's history. The public site switches to "See you
+next year".
+

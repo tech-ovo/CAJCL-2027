@@ -106,6 +106,14 @@
 
 *Tracked here so nothing is forgotten; out of active scope for now.*
 
+- **[LATER — promised in the 2027 Convention Book, approved as feasible]** Not needed for the mid-December launch (see `launch-plan.md`):
+  - Assign chapter leaders (sponsor delegates contest/team management to a student).
+  - Sponsors grade pre-convention contests (if applicable).
+  - Input scores / judge certain events; view student test scores after convention.
+  - View candidate statements (everyone).
+  - Feedback form link. (No lost-and-found link.)
+  - Event sign-ups: Open Certamen, Pandora's Breakout Box, That's Entertainment auditions; live brackets for Open Certamen.
+
 - **[DEFERRED] Additional Automated Emails (Pre-Deadline Reminder & Sponsor Email Copy)**
   - Right now automated emails are scoped strictly to **registration confirmation and 2FA** (Phase 1.2). Additional email features are deferred/low priority (confirm exact contents with Registration Chairs before drafting).
   - *Saved notes:* Single manually-approved template sent ~2 weeks before 2/13 from `state@uhsjcl.org` via GmailApp (`clasp`): remind sponsors to get attendees to join (or create accounts & print login tokens), list delegates with incomplete activity sheets, remind to lock join code, include live delegate/adult counts & total cost, remind of 2/13 payment deadline. Plus a quick way to copy sponsor email addresses for a school.

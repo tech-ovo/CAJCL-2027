@@ -121,7 +121,7 @@ def test_a_ninety_character_name_stays_inside_the_tabula(fx):
     with fx.db.tx() as tx:
         tx.run("people.update_details", (
             "Hubert", None, long_last, None, 10, "HS-2", "regular", None,
-            None, None, clock.now_iso(), fx.delegate_id))
+            clock.now_iso(), fx.delegate_id))
         tx.audit("person.update", "Test set a very long name.",
                  school_id=fx.uni_id, entity_type="person",
                  entity_id=fx.delegate_id, changed_fields=["last_name"])
@@ -142,9 +142,10 @@ def test_a_single_attendee_reprint(fx):
 
 def test_the_packet_lists_the_paper_forms(fx):
     html = packet_for(fx)
-    assert "Student Waiver" in html
-    assert "Student Medical Form" in html
-    assert "Adult Medical Form" in html
+    # The Convention Book's names: the CAJCL Waiver and one Medical Form.
+    assert "CAJCL Waiver" in html
+    assert "Medical Form" in html
+    assert "Student Waiver" not in html and "Adult Medical Form" not in html
 
 
 def test_the_theme_appears_once_with_its_macrons(fx):
@@ -238,7 +239,7 @@ def test_the_invoice_shows_a_discount_with_its_reason(fx):
         school = dict(tx.one("schools.get", (fx.uni_id,)))
         tx.run("schools.update", (
             school["name"], school["level"], school["city"], 0,
-            5000, "New chapter, first year at state", "active", None, None,
+            5000, 0, "New chapter, first year at state", "active", None,
             clock.now_iso(), fx.uni_id))
         tx.audit("school.update", "Chair applied a discount.", school_id=fx.uni_id)
         from backend.lib import settings, stats
@@ -324,12 +325,11 @@ def test_the_anonymised_export_carries_no_attendee_data(fx, tmp_path):
         text = exporter.export_sql(conn, tmp_path, True).read_text(encoding="utf-8")
         identities = set()
         for row in conn.execute(
-                "SELECT first_name, last_name, guardian_name, guardian_phone, "
-                "email FROM people"):
-            first, last, guardian, phone, email = row
+                "SELECT first_name, last_name, cell_phone, email FROM people"):
+            first, last, phone, email = row
             if first and last:
                 identities.add(f"{first} {last}")
-            for value in (guardian, phone, email):
+            for value in (phone, email):
                 if value:
                     identities.add(str(value))
     finally:
@@ -403,7 +403,7 @@ def _person_with_name(fx, first, middle, last, suffix):
         person_id = tx.insert("people.create", (
             fx.uni_id, "delegate", None, None,
             first, middle, last, suffix, None,
-            11, "HS-3", None, None, None, None, None, None, None,
+            11, "HS-3", None, None, None, None, None,
             f"fixture-{last}-{clock.now_iso()}", "DEL", 1,
             clock.now_iso(), clock.now_iso(), clock.now_iso(), None,
             fx.uni_id))
@@ -523,15 +523,14 @@ def test_the_paper_forms_page_lists_only_the_forms_that_apply(fx):
         both = printing._paper_forms_page(
             tx, [{"person_type": "delegate"}, {"person_type": "adult"}])
 
-    assert "Student Waiver" in delegates_only
-    assert "Adult Medical Form" not in delegates_only
+    assert "CAJCL Waiver" in delegates_only
     assert "These two forms are" in delegates_only
 
-    assert "Adult Medical Form" in adults_only
-    assert "Student Waiver" not in adults_only
+    assert "Medical Form" in adults_only
+    assert "CAJCL Waiver" not in adults_only
     assert "This form is" in adults_only
 
-    assert "These three forms are" in both
+    assert "These two forms are" in both
 
 
 # ---------------------------------------------------------------------------

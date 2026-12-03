@@ -511,7 +511,7 @@ def test_the_build_writes_each_page_and_the_navigation_list(builder, tmp_path):
     assert "White Book" not in hotels, "a page hidden from the menu is not in it"
     assert "{{" not in hotels
     assert json.loads((tmp_path / "pages.json").read_text()) == entries
-    assert entries[0]["path"] == "/p/hotel-list.html" and entries[1]["show_in_nav"] is False
+    assert entries[0]["path"] == "p/hotel-list.html" and entries[1]["show_in_nav"] is False
 
 
 def test_each_page_allows_exactly_its_own_theme_script(builder, tmp_path):

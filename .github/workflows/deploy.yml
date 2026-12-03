@@ -15,6 +15,12 @@ name: Deploy
 on:
   push:
     branches: [main]
+  # Every morning: re-bake the welcome page's statistics. Site only. (This used
+  # to be a separate snapshot.yml that published frontend/public without
+  # looking at the site's mode, so the dashboard replaced the Coming soon page
+  # every day at 6am. One workflow, one build script, one answer.)
+  schedule:
+    - cron: "0 14 * * *"     # 6am California in winter, 7am in summer
   workflow_dispatch:
     inputs:
       # The admin screen's "Publish" button (Site pages) runs this with
@@ -37,7 +43,7 @@ permissions:
 
 jobs:
   migrate-and-deploy-api:
-    if: ${{ !inputs.site_only }}
+    if: ${{ github.event_name != 'schedule' && !inputs.site_only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,25 +106,19 @@ jobs:
       - name: Build the text pages
         run: python scripts/build_pages.py
 
-      # CNAME is optional. A commissioner with no custom domain deletes it and
-      # uses the github.io address; without this guard, doing so would fail the
-      # build here rather than anywhere that explains why.
-      # Use landing/ when the marker file exists; otherwise publish public/.
-      - name: Assemble the site
-        run: |
-          if [ -f frontend/.showlanding ]; then
-            SITE_DIR=frontend/landing
-          else
-            SITE_DIR=frontend/public
-          fi
-
-          if [ -f frontend/CNAME ]; then cp frontend/CNAME "$SITE_DIR/CNAME"; fi
-          touch "$SITE_DIR/.nojekyll"
-          echo "SITE_DIR=$SITE_DIR" >> "$GITHUB_ENV"
+      # What the public sees is decided by the database (Settings -> Site):
+      # Coming soon / See you next year put the landing page at / and the full
+      # site at /_admin/; Open puts the full site at /. FAILS if it cannot read
+      # the mode, so the full site is never published by accident.
+      - name: Assemble the site for its mode
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: python scripts/build_site.py --out _site
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ${{ env.SITE_DIR }}
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4

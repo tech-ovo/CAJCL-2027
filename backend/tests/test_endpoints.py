@@ -114,16 +114,19 @@ ROUTES = [
      {"school_id": "{school}",
       "codes": [{"person_id": "{person}", "code": "DEL-K7M2N-9PQ4T"}]}),
     ("sponsor.invoice.html", "GET", "/sponsor/invoice.html?school_id={school}", None),
+    ("sponsor.join_sheet.pdf", "POST", "/sponsor/join-sheet.pdf",
+     {"school_id": "{school}"}),
 
     ("me.activity_sheet", "GET", "/me/activity-sheet", None),
     ("me.activity_sheet.save", "PUT", "/me/activity-sheet", {"selected": []}),
+    ("me.withdraw", "POST", "/me/withdraw", {}),
 
     ("admin.schools.list", "GET", "/admin/schools", None),
     ("admin.schools.create", "POST", "/admin/schools",
      {"name": "New Chapter", "level": "HS"}),
     ("admin.schools.update", "PATCH", "/admin/schools/{school}", {"city": "Nowhere"}),
     ("admin.schools.people", "POST", "/admin/schools/{school}/people",
-     {"first_name": "Ann", "last_name": "Example"}),
+     {"first_name": "Ann", "last_name": "Example", "email": "ann@example.edu"}),
     ("admin.schools.sponsors", "GET", "/admin/schools/{school}/sponsors", None),
     ("admin.schools.sponsors.add", "POST", "/admin/schools/{school}/sponsors",
      {"person_id": "{person}"}),
@@ -133,6 +136,12 @@ ROUTES = [
     ("admin.payments.list", "GET", "/admin/payments?school_id={school}", None),
     ("admin.payments.record", "POST", "/admin/payments",
      {"school_id": "{school}", "amount_cents": 100}),
+    ("admin.phones", "GET", "/admin/phones?q=high", None),
+    ("admin.site.get", "GET", "/admin/site", None),
+    ("admin.board.add", "POST", "/admin/board",
+     {"first_name": "B", "last_name": "M", "school_id": "{school}",
+      "roles": ["registration_chair"], "email": "b@example.org"}),
+    ("admin.site.put", "PUT", "/admin/site", {"publish": False}),
     ("admin.people.unlock", "POST", "/admin/people/{person}/unlock-forms", {}),
     ("admin.people.login_email", "POST", "/admin/people/{person}/login-email",
      {"email": "x@example.org"}),
@@ -334,7 +343,7 @@ def test_no_route_is_accidentally_public():
     allowed = {
         "/public/stats", "/public/convention", "/public/announcements",
         "/public/schedule", "/public/pages",
-        "/auth/redeem", "/auth/join", "/health",
+        "/auth/redeem", "/auth/join", "/auth/president", "/health",
         # The challenge token from /auth/redeem is the credential.
         "/auth/verify", "/auth/verify/resend", "/auth/verify/email",
         # These take any valid session and check authority in the handler.
@@ -445,37 +454,6 @@ def test_an_administrative_scope_reaches_any_school(fx, client):
     for school_id in (fx.uni_id, fx.other_id):
         assert client.get(f"/sponsor/roster?school_id={school_id}",
                           headers=headers).status_code == 200
-
-
-# ---------------------------------------------------------------------------
-# The Drive folder
-# ---------------------------------------------------------------------------
-
-def test_the_drive_folder_is_hidden_from_registration_chairs(fx, client):
-    """It points at scanned waivers and medical forms for minors. Only the
-    Convention Presidents -- scope '*' -- ever see the link."""
-    with fx.db.tx() as tx:
-        school = dict(tx.one("schools.get", (fx.uni_id,)))
-        tx.run("schools.update", (
-            school["name"], school["level"], school["city"], 0, 0, None,
-            "active", None, "https://drive.example/secret-folder",
-            "2026-09-01T00:00:00Z", fx.uni_id))
-        tx.audit("school.update", "Test set a Drive folder.", school_id=fx.uni_id)
-
-    chair = client.get("/admin/schools", headers=as_(fx, "chair")).json()
-    assert all("drive_folder_id" not in s for s in chair["schools"])
-    assert "secret-folder" not in str(chair)
-
-    admin = client.get("/admin/schools", headers=as_(fx, "admin")).json()
-    assert any(s.get("drive_folder_id") for s in admin["schools"])
-
-
-def test_a_registration_chair_cannot_set_the_drive_folder(fx, client):
-    response = client.patch(
-        f"/admin/schools/{fx.uni_id}",
-        json={"drive_folder_id": "https://drive.example/mine"},
-        headers=as_(fx, "chair"))
-    assert response.status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -1051,26 +1029,6 @@ def test_an_adult_has_no_activity_sheet_to_open(fx, client):
     refused = client.get(f"/sponsor/people/{fx.chaperone_id}/activity-sheet",
                          headers=as_(fx, "uni_sponsor"))
     assert refused.status_code == 403
-
-
-def test_guardian_contact_details_can_be_corrected(fx, client):
-    """The one contact detail somebody might need at eleven at night.
-
-    The roster paste used to offer a "their phone" column that the parser never
-    filled and nobody usefully typed into while checking thirty names. Dropping
-    it left `guardian_phone` with no screen at all.
-    """
-    fixed = client.patch(f"/sponsor/people/{fx.delegate_id}",
-                         json={"first_name": "Dana", "last_name": "Delegate",
-                               "guardian_name": "Alex Delegate",
-                               "guardian_phone": "555-0143"},
-                         headers=as_(fx, "uni_sponsor"))
-    assert fixed.status_code == 200, fixed.text
-
-    roster = client.get("/sponsor/roster", headers=as_(fx, "uni_sponsor")).json()
-    row = [p for p in roster["people"] if p["id"] == fx.delegate_id][0]
-    assert row["guardian_name"] == "Alex Delegate"
-    assert row["guardian_phone"] == "555-0143"
 
 
 def test_a_chapter_can_enter_more_than_one_team_in_the_same_event(fx, client):

@@ -21,7 +21,6 @@ SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
        p.person_type, p.adult_type, p.adult_type_other, p.board_title,
        p.status, p.grade, p.latin_level, p.meal,
        p.cell_phone, p.email, p.latin_knowledge,
-       p.guardian_name, p.guardian_phone,
        p.code_prefix, p.code_issued_at, p.forms_unlocked, p.school_seq,
        p.activity_sheet_waived, p.approval,
        -- When they were added or joined: the roster sorts on it, so a sponsor

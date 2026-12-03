@@ -192,6 +192,10 @@ th {
 }
 td { padding: 5pt 6pt 5pt 0; border-bottom: 1px solid var(--mist); }
 td.num, th.num { text-align: right; padding-right: 0; }
+/* Total due, Received and Balance: set apart from the lines above them. */
+tr.sum td { font-weight: 600; border-bottom: 0; }
+td.sum-label { text-align: right; padding-right: 12pt; }
+tr.sum.first td { border-top: 1.5px solid var(--ink); padding-top: 8pt; }
 
 .footer {
   margin-top: 16pt; padding-top: 6pt; border-top: 1px solid var(--mist);
@@ -235,6 +239,14 @@ td.num, th.num { text-align: right; padding-right: 0; }
 }
 @media print { .screen-note { display: none; } }
 """
+
+
+def _level_and_city(school) -> str:
+    """'High school · Irvine', or just 'High school' when there is no city."""
+    level = {"HS": "High school", "MS": "Middle school"}.get(
+        _field(school, "level"), "")
+    city = _field(school, "city") or ""
+    return " · ".join(part for part in (level, city) if part)
 
 
 def _document(title: str, body: str, footer: str) -> str:
@@ -392,8 +404,8 @@ def _packet_cover(tx: Tx, school: dict, people: list[dict]) -> str:
     <div class="label">Chapter</div>
     <div class="name">{_esc(school['name'])}</div>
     <div class="row">
-      <span class="mono">{_esc(school['level'])} &middot; {_esc(school['city'] or '')}</span>
-      <span class="mono">{delegates} delegates &middot; {adults} adults</span>
+      <span>{_esc(_level_and_city(school))}</span>
+      <span>{delegates} delegates &middot; {adults} adults</span>
     </div>
   </div>
 
@@ -530,15 +542,16 @@ def _paper_forms_page(tx: Tx, people: list[dict]) -> str:
     has_delegates = any(p["person_type"] == "delegate" for p in people)
     has_adults = any(p["person_type"] != "delegate" for p in people)
 
+    # The Convention Book's names: one Medical Form for everybody, and the
+    # CAJCL Waiver for students only.
     lines = []
     if has_delegates:
-        lines.append("<li><strong>Student Waiver</strong> &mdash; every "
-                     "delegate. Requires a parent or guardian signature.</li>")
-        lines.append("<li><strong>Student Medical Form</strong> &mdash; every "
-                     "delegate. Requires a parent or guardian signature.</li>")
-    if has_adults:
-        lines.append("<li><strong>Adult Medical Form</strong> &mdash; every "
-                     "adult attending, including sponsors and chaperones.</li>")
+        lines.append("<li><strong>CAJCL Waiver</strong> &mdash; every "
+                     "student. Signed by a parent or guardian.</li>")
+    if has_delegates or has_adults:
+        lines.append("<li><strong>Medical Form</strong> &mdash; everyone "
+                     "attending: students (signed by a parent or guardian), "
+                     "sponsors and chaperones.</li>")
 
     count = {1: "This form is", 2: "These two forms are",
              3: "These three forms are"}.get(len(lines), "These forms are")
@@ -613,8 +626,9 @@ def render_join_sheet(tx: Tx, school: dict,
 
   <div class="warn keep">
     <strong>Paper forms first.</strong> Your sponsor gives out this code only
-    after your signed student waiver and student medical form are turned in.
-    Those two forms are not completed online.
+    after your signed paper forms are turned in: the CAJCL Waiver and the
+    Medical Form for a student, the Medical Form for an adult. They are never
+    completed online.
   </div>
 </section>"""
     # THE CONSENT GATE (2027 Convention Book): no student data before a
@@ -648,16 +662,24 @@ def invoice_context(tx: Tx, school: dict) -> dict:
         "delegates_cancelled_paid": counters.get("delegates_cancelled_paid", 0),
         "adults_active": counters.get("adults_active", 0),
         "adults_cancelled_paid": counters.get("adults_cancelled_paid", 0),
+        "adults_scl": counters.get("adults_scl", 0),
     })
+    scl = counters.get("adults_scl", 0) or 0
 
     ratio = fees["fee.adult_ratio"] or 10
     free_adults = -(-delegates // ratio)          # ceil, without importing math
     chargeable_adults = max(0, adults - free_adults)
     owed = counters.get("amount_owed_cents", 0)
     paid = counters.get("amount_paid_cents", 0)
+    gross = (delegates * fees["fee.delegate_cents"]
+             + chargeable_adults * fees["fee.extra_adult_cents"])
+    percent = int(school.get("discount_percent") or 0)
+    percent_cents = 0 if school["billing_exempt"] else min(
+        gross, stats.percent_off(gross, percent))
+    fixed_cents = max(0, (counters.get("discount_cents", 0) or 0) - percent_cents)
 
     return {
-        "school": {k: v for k, v in school.items() if k != "drive_folder_id"},
+        "school": dict(school),
         "exempt": bool(school["billing_exempt"]),
         "lines": [
             {"label": "Delegates", "count": delegates,
@@ -670,8 +692,13 @@ def invoice_context(tx: Tx, school: dict) -> dict:
             {"label": "Additional adults", "count": chargeable_adults,
              "unit_cents": fees["fee.extra_adult_cents"],
              "amount_cents": chargeable_adults * fees["fee.extra_adult_cents"]},
+            {"label": "SCL members", "count": scl, "unit_cents": 0,
+             "amount_cents": 0, "note": "no charge"},
         ],
         "discount_cents": counters.get("discount_cents", 0),
+        "discount_percent": percent,
+        "discount_percent_cents": percent_cents,
+        "discount_fixed_cents": fixed_cents,
         "discount_reason": school.get("discount_reason"),
         "amount_owed_cents": owed,
         "amount_paid_cents": paid,
@@ -758,7 +785,7 @@ def render_invoice(tx: Tx, school: dict) -> str:
 <div class="tabula">
   <div class="label">Chapter</div>
   <div class="name">{_esc(school['name'])}</div>
-  <div class="row"><span class="mono">Nothing due</span>
+  <div class="row"><span>Nothing due</span>
   <span class="mono label">#&nbsp;{_field(school, 'number') or 0:02d}</span></div>
 </div>
 {_document_body(tx, 'invoice_exempt_note')}"""
@@ -781,13 +808,19 @@ def render_invoice(tx: Tx, school: dict) -> str:
             f'<td class="num mono">{unit}</td>'
             f'<td class="num mono">{money(line["amount_cents"])}</td></tr>')
 
-    if ctx["discount_cents"]:
-        reason = f' <span class="label">{_esc(ctx["discount_reason"] or "")}</span>' \
-            if ctx["discount_reason"] else ""
+    reason = (f' <span class="label">({_esc(ctx["discount_reason"])})</span>'
+              if ctx["discount_reason"] else "")
+    if ctx["discount_percent_cents"]:
+        rows.append(
+            f'<tr><td>Discount, {ctx["discount_percent"]}%{reason}</td>'
+            f'<td class="num mono"></td><td class="num mono"></td>'
+            f'<td class="num mono">-{money(ctx["discount_percent_cents"])}</td></tr>')
+        reason = ""
+    if ctx["discount_fixed_cents"]:
         rows.append(
             f'<tr><td>Discount{reason}</td><td class="num mono"></td>'
             f'<td class="num mono"></td>'
-            f'<td class="num mono">-{money(ctx["discount_cents"])}</td></tr>')
+            f'<td class="num mono">-{money(ctx["discount_fixed_cents"])}</td></tr>')
 
     payment_rows = "".join(
         f'<tr><td>{_esc(_calendar_day(p["received_on"] or p["created_at"][:10]))}</td>'
@@ -813,7 +846,7 @@ def render_invoice(tx: Tx, school: dict) -> str:
   <div class="label">Chapter</div>
   <div class="name">{_esc(school['name'])}</div>
   <div class="row">
-    <span class="mono">{_esc(school['level'])} &middot; {_esc(school['city'] or '')}</span>
+    <span>{_esc(_level_and_city(school))}</span>
     <span class="mono label">#&nbsp;{_field(school, 'number') or 0:02d}</span>
   </div>
 </div>
@@ -823,12 +856,12 @@ def render_invoice(tx: Tx, school: dict) -> str:
   <th class="num">Each</th><th class="num">Amount</th></tr></thead>
   <tbody>{''.join(rows)}</tbody>
   <tfoot>
-    <tr><td colspan="3" class="num"><strong>Total due</strong></td>
-        <td class="num mono"><strong>{money(ctx['amount_owed_cents'])}</strong></td></tr>
-    <tr><td colspan="3" class="num">Received</td>
+    <tr class="sum first"><td colspan="3" class="sum-label">Total due</td>
+        <td class="num mono">{money(ctx['amount_owed_cents'])}</td></tr>
+    <tr class="sum"><td colspan="3" class="sum-label">Received</td>
         <td class="num mono">{money(ctx['amount_paid_cents'])}</td></tr>
-    <tr><td colspan="3" class="num"><strong>Balance</strong></td>
-        <td class="num mono"><strong>{money(ctx['balance_cents'])}</strong></td></tr>
+    <tr class="sum"><td colspan="3" class="sum-label">Balance</td>
+        <td class="num mono">{money(ctx['balance_cents'])}</td></tr>
   </tfoot>
 </table>
 {cancelled_note}
@@ -843,7 +876,7 @@ def render_invoice(tx: Tx, school: dict) -> str:
 <hr class="hair">
 <div class="keep">
   <div class="label">Payment due</div>
-  <p class="mono">{_esc(ctx['due'])}</p>
+  <p><strong>{_esc(ctx['due'])}</strong></p>
   <div class="label">Remit to</div>
   <p>{_esc(ctx['remit_to'])}<br>{_esc(ctx['remit_address'])}</p>
   {_document_body(tx, 'invoice_terms')}

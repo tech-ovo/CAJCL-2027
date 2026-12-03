@@ -144,7 +144,7 @@ class Seeder:
     def _school(self, tx, name, level, city, *, kind="chapter", exempt=0,
                 discount=0, discount_reason=None, created: str = "") -> int:
         school_id = tx.insert("schools.create", (
-            name, level, kind, city, exempt, discount, discount_reason, None,
+            name, level, kind, city, exempt, discount, 0, discount_reason, None,
             created, created))
         tx.run("schools.stats_init", (school_id, created))
         return school_id
@@ -160,7 +160,6 @@ class Seeder:
             extra.get("cell_phone"),
             extra.get("email"), extra.get("latin_knowledge"),
             extra.get("availability_note"),
-            extra.get("guardian_name"), extra.get("guardian_phone"),
             f"seed-placeholder-{school_id}-{first}-{last}-{self.rng.random()}",
             "DEL", 1, created, created, created, None, school_id))
 
@@ -171,11 +170,6 @@ class Seeder:
         prefix = auth.code_prefix_for(person_type, adult_type)
         code = auth.issue_code(tx, person_id, prefix)
         return person_id, code
-
-    def _guardian(self) -> tuple[str, str]:
-        name = f"{self.rng.choice(FIRST_NAMES)} {self.rng.choice(LAST_NAMES)}"
-        phone = f"555-{self.rng.randint(100, 999)}-{self.rng.randint(1000, 9999)}"
-        return name, phone
 
     def _delegate_names(self, count: int) -> list[tuple[str, str, str]]:
         """Distinct fabricated names, with a middle name on roughly a third."""
@@ -310,7 +304,6 @@ class Seeder:
             created = days_ago(50)
             ids = []
             for first, middle, last in names:
-                guardian_name, guardian_phone = self._guardian()
                 pid, code = self._person(
                     tx, uni, first, middle, last, role="delegate", created=created,
                     grade=self.rng.randint(9, 12),
@@ -319,7 +312,6 @@ class Seeder:
                     # sheet, so a delegate who has not submitted one has not
                     # answered -- and the dashboard's "still to come" figure is
                     # only meaningful if the data can actually produce it.
-                    guardian_name=guardian_name, guardian_phone=guardian_phone,
                     raw=f"{last}, {first} {middle}".strip())
                 ids.append(pid)
                 if len(ids) == 8:
@@ -452,12 +444,10 @@ class Seeder:
                 grades = (9, 12) if level == "HS" else (6, 8)
                 roster_ids = []
                 for dfirst, dmiddle, dlast in self._delegate_names(size):
-                    guardian_name, guardian_phone = self._guardian()
                     pid, _ = self._person(
                         tx, school, dfirst, dmiddle, dlast, role="delegate",
                         created=created, grade=self.rng.randint(*grades),
-                        latin_level=self.rng.choice(levels),
-                        guardian_name=guardian_name, guardian_phone=guardian_phone)
+                        latin_level=self.rng.choice(levels))
                     roster_ids.append(pid)
 
                 for _ in range(max(1, size // 10 + 1)):

@@ -6,7 +6,8 @@
  */
 
 import * as api from "../api.js";
-import { add, el, clear, tabula, button, table, localDate, emptyState, personNumber } from "../ui.js";
+import { add, el, clear, tabula, button, table, localDate, emptyState, personNumber,
+         check, tell } from "../ui.js";
 import { state } from "../main.js";
 
 export async function accountPage(host) {
@@ -23,6 +24,37 @@ export async function accountPage(host) {
         left: me.school.name,
         right: personNumber(me.school || {}, me),
       }),
+
+      // "I joined by mistake": only while still waiting for approval. Picked
+      // student instead of adult, the wrong chapter, a duplicate account.
+      me.approval === "pending" ? el("section", { class: "panel",
+                                                  style: "margin-bottom:var(--space-6)" },
+        el("h2", {}, "Joined by mistake?"),
+        el("p", {}, "Until your sponsor approves you, you can delete this "
+          + "account, for example to join again as a student instead of an "
+          + "adult. Everything you entered is removed."),
+        el("div", { class: "btn-row" },
+          button("Delete my account", {
+            variant: "btn--danger",
+            onclick: async () => {
+              const ok = await check({
+                title: "Delete your account?",
+                body: "Your login token stops working and everything you "
+                    + "entered is removed. You can join again with the join code.",
+                confirmLabel: "Delete my account", cancelLabel: "Keep it",
+                danger: true,
+              });
+              if (!ok) return;
+              try {
+                await api.post("/me/withdraw", {});
+                api.token.clear();
+                location.hash = "#/join";
+                location.reload();
+              } catch (error) {
+                await tell({ body: error.message });
+              }
+            },
+          }))) : null,
 
       el("section", { class: "grid" },
         el("div", { class: "span-7" },

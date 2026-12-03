@@ -10,8 +10,9 @@ import { add, el, clear, tabula, table, button, emptyState, loadingRows,
          fullName, personNumber, ask, check, tell,
          field, input, select } from "../ui.js";
 import { state, route, hasScope, adopt } from "../main.js";
-import { joinCodePanel, formatJoinCode } from "./joincode.js";
+import { joinCodePanel } from "./joincode.js";
 import { whenText } from "../when.js";
+import { emailDraft } from "../draft.js";
 
 export async function rosterPage(host, params = []) {
   // Set when a chapter is named in the URL. A sponsor reaching their own
@@ -414,53 +415,43 @@ export async function rosterPage(host, params = []) {
     }
   }
 
-  /* Correct somebody's name, and their guardian's contact details.
+  /* Correct somebody's name, grade or Latin level.
    *
-   * A pasted roster reads what it is given, and it is given whatever the
-   * sponsor's spreadsheet had: a nickname, a maiden name, a typo, or a name a
-   * form field mangled. The name is printed on their sheet and read out at
-   * awards, so it is the field most worth being able to fix -- and until this
-   * existed, nothing on the site could fix it for a delegate at all.
+   * A pasted roster reads what it is given: a nickname, a typo, a name a form
+   * field mangled. The name is printed on their sheet and read out at awards.
    *
-   * THE GUARDIAN FIELDS ARE HERE BECAUSE THEY ARE NOWHERE ELSE. The roster
-   * paste used to offer a "their phone" column, which was an empty box the
-   * parser never filled and nobody usefully typed into while checking thirty
-   * names. Dropping it left `guardian_phone` with no screen at all, on the one
-   * contact detail somebody might need at eleven at night during convention.
-   *
-   * Still no grade, Latin level or meal. Those are the delegate's own answers
-   * on their own form; a sponsor who needs to change one opens that form with
-   * "Their form" and it is recorded as the sponsor's doing.
+   * GRADE AND LATIN LEVEL ARE THE SPONSOR'S TO CHANGE. The Convention Book
+   * (Step 3): once a student has set their name, grade and Latin level, only
+   * the sponsor can change them. The delegate's own sheet shows them read-only.
    */
   async function editPerson(row) {
     const first = input({ id: "edit-first", value: row.first_name || "" });
     const middle = input({ id: "edit-middle", value: row.middle_name || "" });
     const last = input({ id: "edit-last", value: row.last_name || "" });
     const suffix = input({ id: "edit-suffix", value: row.suffix || "" });
-    const guardian = input({ id: "edit-guardian", value: row.guardian_name || "" });
-    const phone = input({ id: "edit-phone", type: "tel",
-                          value: row.guardian_phone || "" });
     const delegate = row.person_type === "delegate";
+    const middleSchool = data.school && data.school.level === "MS";
+    const gradeChoices = (middleSchool ? [6, 7, 8] : [9, 10, 11, 12])
+      .map((g) => [String(g), String(g)]);
+    const levelChoices = (middleSchool ? ["MS-1", "MS-2", "MS-3"]
+      : ["HS-1", "HS-2", "HS-3", "HS-Adv"]).map((l) => [l, l]);
+    const grade = select([["", "Not set"], ...gradeChoices], { id: "edit-grade" });
+    grade.value = row.grade ? String(row.grade) : "";
+    const level = select([["", "Not set"], ...levelChoices], { id: "edit-level" });
+    level.value = row.latin_level || "";
 
     const ok = await check({
       title: `Edit ${fullName(row)}`,
       body: [
-        el("p", {}, "Their login token does not change, and neither does "
-                  + "anything they have filled in themselves."),
+        el("p", {}, "Their login token does not change."),
         field({ id: "edit-first", label: "First name", control: first, wide: true }),
         field({ id: "edit-middle", label: "Middle name", control: middle, wide: true }),
         field({ id: "edit-last", label: "Last name", control: last, wide: true }),
         field({ id: "edit-suffix", label: "Suffix", control: suffix, wide: true }),
-        delegate ? el("hr", { class: "hair" }) : null,
-        delegate
-          ? field({ id: "edit-guardian", label: "Parent/guardian",
-                    control: guardian, wide: true })
-          : null,
-        delegate
-          ? field({ id: "edit-phone", label: "Their phone", control: phone,
-                    wide: true,
-                    help: "Reached at the convention if something happens." })
-          : null,
+        delegate ? field({ id: "edit-grade", label: "Grade", control: grade,
+                           wide: true }) : null,
+        delegate ? field({ id: "edit-level", label: "Latin level", control: level,
+                           wide: true }) : null,
       ],
       confirmLabel: "Save",
     });
@@ -478,8 +469,8 @@ export async function rosterPage(host, params = []) {
         last_name: last.value.trim(),
         suffix: suffix.value.trim() || null,
         ...(delegate ? {
-          guardian_name: guardian.value.trim() || null,
-          guardian_phone: phone.value.trim() || null,
+          grade: grade.value ? Number(grade.value) : null,
+          latin_level: level.value || null,
         } : {}),
       });
       await reload();
@@ -614,7 +605,7 @@ export async function rosterPage(host, params = []) {
   /* One code, shown once, with nothing else on the screen to compete with it.
    * Used by everything that mints a code: a new sponsor, a new person, and a
    * reissue. */
-  function showCode(name, code, note, personId = null) {
+  function showCode(name, code, note, personId = null, email = null) {
     clear(host);
     add(host, el("section", { class: "panel", role: "alertdialog",
                               "aria-label": `Login token for ${name}` },
@@ -642,7 +633,8 @@ export async function rosterPage(host, params = []) {
         button("Back to the roster", {
           variant: "btn--primary",
           onclick: () => reload(),
-        }))));
+        })),
+      email ? emailDraft(email, { heading: "Welcome email" }) : null));
   }
 
   /* WHICH CHAPTER AM I LOOKING AT, when the answer is not always the same one.
@@ -777,6 +769,7 @@ export async function rosterPage(host, params = []) {
     const last = input({ id: "sponsor-last", autocomplete: "off" });
     const email = input({ id: "sponsor-email", type: "email",
                           autocomplete: "off" });
+    const phone = input({ id: "sponsor-phone", type: "tel", autocomplete: "off" });
 
     const ok = await check({
       title: `Add the sponsor for ${school.name}`,
@@ -787,8 +780,11 @@ export async function rosterPage(host, params = []) {
                 control: first, wide: true }),
         field({ id: "sponsor-last", label: "Last name", required: true,
                 control: last, wide: true }),
-        field({ id: "sponsor-email", label: "Email", control: email, wide: true,
-                help: "Where you will send their code. Optional here." }),
+        field({ id: "sponsor-email", label: "Email", required: true,
+                control: email, wide: true,
+                help: "Their sign-in codes go here." }),
+        field({ id: "sponsor-phone", label: "Phone", control: phone, wide: true,
+                help: "For emergencies only." }),
       ],
       confirmLabel: "Create the account",
     });
@@ -806,8 +802,8 @@ export async function rosterPage(host, params = []) {
       created = await api.post(`/admin/schools/${school.id}/people`, {
         first_name: first.value.trim(),
         last_name: last.value.trim(),
-        email: email.value.trim() || null,
-        adult_type: "sponsor",
+        email: email.value.trim(),
+        phone: phone.value.trim() || null,
       });
     } catch (error) {
       await tell({ body: error.message });
@@ -815,12 +811,8 @@ export async function rosterPage(host, params = []) {
     }
 
     showCode(`${created.first_name} ${created.last_name}`.trim(), created.code,
-             "Send it to them now, in a message addressed to them alone."
-             + (created.join_code
-               ? ` Put the chapter's join code, ${formatJoinCode(created.join_code)},`
-                 + " in the same email: it is how their students register."
-               : ""),
-             created.id);
+             "Send it with the email below, from state@uhsjcl.org.",
+             created.id, created.email);
   }
 
   /* A note about the chapter, belonging to nobody in particular.

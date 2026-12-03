@@ -361,7 +361,7 @@ def test_a_valid_activity_sheet_submits(fx, client, delegate):
     eligible = [i["id"] for i in _tests_for(sheet)["items"] if i["eligible_now"]]
 
     response = client.put("/me/activity-sheet", headers=delegate, json={
-        "grade": 11, "latin_level": "HS-2", "meal": "vegetarian",
+        "grade": 10, "latin_level": "HS-2", "meal": "vegetarian",
         "selected": eligible[:2]})
     assert response.status_code == 200
 
@@ -382,21 +382,29 @@ def test_an_ineligible_test_is_refused_server_side(fx, client, delegate):
 
 
 def test_changing_latin_level_is_judged_by_the_new_level(fx, client, delegate):
-    """A delegate correcting their level in the same save must be judged by the
-    corrected one, not by the stale value on file."""
+    """A sponsor correcting a delegate's level in the same save (only the
+    sponsor may, Convention Book Step 3) is judged by the corrected one."""
     sheet = client.get("/me/activity-sheet", headers=delegate).json()
     grammar3 = [i for i in _tests_for(sheet)["items"] if i["name"] == "Grammar 3"][0]
     assert grammar3["eligible_now"] is False        # they are HS-2 right now
 
-    response = client.put("/me/activity-sheet", headers=delegate, json={
+    sponsor = {"Authorization": f"Bearer {fx.sign_in('uni_sponsor')}"}
+    response = client.put(f"/sponsor/people/{fx.delegate_id}/activity-sheet",
+                          headers=sponsor, json={
         "grade": 12, "latin_level": "HS-Adv", "selected": [grammar3["id"]]})
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
+
+    mine = client.put("/me/activity-sheet", headers=delegate, json={
+        "grade": 12, "latin_level": "HS-3", "selected": []})
+    assert mine.status_code == 422, "the delegate cannot change it back"
 
 
 def test_a_middle_school_grade_is_refused_at_a_high_school(fx, client, delegate):
     sheet = client.get("/me/activity-sheet", headers=delegate).json()
     eligible = [i["id"] for i in _tests_for(sheet)["items"] if i["eligible_now"]]
-    response = client.put("/me/activity-sheet", headers=delegate, json={
+    sponsor = {"Authorization": f"Bearer {fx.sign_in('uni_sponsor')}"}
+    response = client.put(f"/sponsor/people/{fx.delegate_id}/activity-sheet",
+                          headers=sponsor, json={
         "grade": 7, "latin_level": "HS-2", "selected": eligible[:1]})
     assert response.status_code == 422
     assert "between 9 and 12" in response.json()["error"]

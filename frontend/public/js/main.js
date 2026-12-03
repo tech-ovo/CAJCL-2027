@@ -18,7 +18,7 @@ import { add, el, clear, button, unsavedWork,
 import { checkSymbolOk } from "./codes.js";
 
 import { welcomePage } from "./pages/welcome.js";
-import { signInPage, finishSignIn } from "./pages/signin.js";
+import { signInPage, finishSignIn, presidentPage } from "./pages/signin.js";
 import { trustedTokens } from "./verify.js";
 import { joinPage } from "./pages/join.js";
 import { rosterPage } from "./pages/roster.js";
@@ -57,6 +57,7 @@ const ROUTES = [
   [/^\/?$/,                      welcomePage,       { public: true }],
   [/^\/enter\/(.+)$/,            magicLink,         { public: true }],
   [/^\/sign-in$/,                signInPage,        { public: true }],
+  [/^\/president$/,              presidentPage,     { public: true }],
   // A student joining a chapter with its join code. The QR on the sponsor's
   // handout opens #/join/<code>, so the code arrives already typed.
   [/^\/join(?:\/(.+))?$/,         joinPage,          { public: true }],
@@ -65,7 +66,7 @@ const ROUTES = [
   [/^\/privacy$/,                privacyPage,       { public: true }],
   // Kept so an old link, a bookmark or a printed sheet still lands
   // somewhere. The arena is now reached from Resources.
-  [/^\/certamen$/,               () => { window.location.href = "/certamen/"; }, { public: true }],
+  [/^\/certamen$/,               () => { window.location.href = "certamen/"; }, { public: true }],
   [/^\/account$/,                accountPage,       {}],
   [/^\/roster$/,                 rosterPage,        { scope: "sponsor" }],
   // A chair opening one chapter's roster. Same page, same endpoint -- the
@@ -378,6 +379,9 @@ export function landingFor(person) {
   const roles = person.roles || [];
   if (person.person_type === "delegate") return "#/activity-sheet";
   if (roles.includes("sponsor")) return "#/roster";
+  // An adult administrator who is no chapter's sponsor -- the Convention
+  // Presidents account above all -- has no form of their own to fill in.
+  if (roles.includes("admin")) return "#/admin";
   if (person.person_type === "adult") return "#/adult-sheet";
   if (can("registration")) return "#/overview";
   return "#/";

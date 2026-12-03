@@ -62,9 +62,7 @@ def test_redact_delegate_details(fx, client, sponsor):
         assert p["middle_name"] is None
         assert p["suffix"] is None
         assert p["raw_name_input"] == "REDACTED"
-        assert p["cell_phone"] == "REDACTED"
-        assert p["guardian_name"] == "REDACTED"
-        assert p["guardian_phone"] == "REDACTED"
+        assert p["cell_phone"] is None
         assert p["grade"] is None
         assert p["latin_level"] is None
         assert p["meal"] is None

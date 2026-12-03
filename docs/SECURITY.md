@@ -12,7 +12,7 @@ The CAJCL convention platform security model is built on five core architectural
 1. **Zero Cleartext Credentials:** The system stores zero plaintext passwords, login tokens, or session tokens.
 2. **Strict Data Minimization & Paper-Only Health Forms:** High-risk elements (student emails, home addresses, dates of birth, payment cards, medical files) are never ingested into the digital database. Signed waivers and medical forms remain strictly on paper (mailed with the check; no Google Drive scanning).
 3. **Role-Based Isolation (RBAC):** Every API endpoint enforces declarative permission scopes and strict institutional tenancy boundaries. Convention hosts see everything; sponsors see only their own chapter; logged-in students see only themselves; the public sees only schedule/map/aggregate counts (never student names or public awards lists).
-4. **Private Codebase & Vetted Vendors:** Per CAJCL leadership guidelines, all website source code (especially back-end server code) must remain in a private repository, and all services with access to student PII must be vetted not to sell data or advertise to students.
+4. **Open Code, Secret-Free & Vetted Vendors:** The code is public (open source). Nothing in it is a secret: the pepper, database credentials, Apps Script keys and GitHub tokens live only in Modal and GitHub Actions secrets, and security never depends on the code being hidden. All services with access to student PII must be vetted not to sell data or advertise to students.
 5. **Automated Continuous Assurance:** Automated test suites validate that every API route enforces authentication and tenancy isolation before code merges.
 
 ---
@@ -106,6 +106,9 @@ person_roles  ──>  roles  ──>  role_scopes  ──>  [Route Guard Evalua
 | **Administrative Credential Leak** | Board login token exposed. | State-wide roster and reporting access. | System admin revokes compromised board role; regenerates login token; audits transaction log for unauthorized actions. |
 | **Shared Terminal Session Abandonment** | User forgets to sign out on a shared Chromebook. | Unauthorized access via active session. | Global sign-out control revokes session token server-side; account dashboard permits selective remote revocation. |
 | **Turso Database Token Exfiltration** | Database connection string compromised. | Relational database compromised; login tokens remain protected by HMAC. | Immediately rotate `TURSO_AUTH_TOKEN` in Turso and update Modal Secret bundle. |
+| **President sign-in abused** | Someone presses "Convention President sign-in" repeatedly, or gains access to the conventionpresident@cajcl.org mailbox. | Spam: at most 10 codes an hour to that inbox. Mailbox takeover: full `*` access. | The address is a constant in `backend/lib/site.py` (changing it takes a reviewed commit, never a form). Codes expire in minutes and allow 5 tries. Protect that mailbox with its own 2-step verification; every President sign-in is in the audit log. |
+| **Phone lookup misuse** | A chair searches phone numbers without need. | Adult phone numbers (no students' exist). | Only `registration`, `logistics`, `*`; every lookup is an audit entry. |
+| **Public `/_admin/` copy** | While Coming soon, the full site sits at `/_admin/`. | None beyond the public site: every page still needs a login token. | Marked `noindex`; nothing on the landing page links to it. |
 | **Modal Secrets Exfiltration** | Complete secret bundle exposed (`CODE_PEPPER` + DB tokens). | Database access plus ability to brute-force login tokens. | Critical incident: Regenerate pepper, rebuild database credentials, batch-reissue all convention credentials system-wide. |
 
 ---
@@ -119,12 +122,14 @@ person_roles  ──>  roles  ──>  role_scopes  ──>  [Route Guard Evalua
 
 ### Open Security Roadmap Items
 1. **Session Longevity Reduction:** Current sessions persist for 180 days. A planned reduction to 72 hours for administrative accounts is scheduled alongside two-factor deployment.
-2. **Two-Factor Authentication (2FA):** Built (migration 016, `backend/lib/twofactor.py`). Live once the Apps Script `send` op is deployed (`apps-script/README.md` → *Email*).
-3. **Private Repository Enforcement:** Ensure the GitHub repository housing backend server code is private, not publicly accessible, per CAJCL leadership guidelines.
+2. **Two-Factor Authentication (2FA):** Built (`backend/lib/twofactor.py`) and tested. Live once the Apps Script `send` op is deployed (`.github/workflows/apps-script.yml`, `apps-script/README.md`) and a real code has reached a school-district inbox.
+3. **Secret Hygiene in a Public Repository:** Before every commit, nothing secret or personal (`board.json`, `codes.txt`, `.clasprc.json`, `*.db`) may be staged; all are gitignored. If a secret is ever committed, rotate it, do not just delete it.
 
 ---
 
 ## 8. Certamen Practice Arena Security Gap Analysis
+
+**Planned fix (after launch, `docs/carl/launch-plan.md` F1):** rebuild the arena as an ordinary page of the site behind the normal sign-in, in the main database, and delete the routes below. Until then:
 
 The Certamen practice arena (`certamen-bot/`, `/certamen/*` endpoints) operates as an auxiliary service with a separate security baseline:
 

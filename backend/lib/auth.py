@@ -748,9 +748,8 @@ def code_prefix_for(person_type: str, adult_type: str | None) -> str:
         is not cosmetic: the prefix is part of the string that gets hashed, so
         "promote this person" would have silently invalidated their code.
 
-    `ADM` is gone from codes.VALID_PREFIXES entirely, so an old one no longer
-    signs anybody in. `modal run backend/app.py::retire_adm_codes` reissues for
-    everyone who held one.
+    There used to be an `ADM` prefix; it was retired before the 2027
+    baseline and the database no longer accepts one.
     """
     if person_type == "delegate":
         return "DEL"

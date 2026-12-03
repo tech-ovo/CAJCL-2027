@@ -59,7 +59,10 @@ def build_html(db, document: str, school_id: int,
                                           codes=codes)
         if document == "invoice":
             return printing.render_invoice(tx, school)
-    raise SystemExit(f"unknown document {document!r}; expected packet or invoice")
+        if document == "join_sheet":
+            return printing.render_join_sheet(tx, school)
+    raise SystemExit(f"unknown document {document!r}; "
+                     "expected packet, invoice or join_sheet")
 
 
 def to_pdf(html: str, base_url: str | None = None) -> bytes:
@@ -95,7 +98,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--db", required=True, help="path to a SQLite .db file")
-    ap.add_argument("--document", choices=["packet", "invoice"], default="packet")
+    ap.add_argument("--document", choices=["packet", "invoice", "join_sheet"], default="packet")
     ap.add_argument("--school", type=int, required=True)
     ap.add_argument("--person", type=int, default=None,
                     help="render one attendee's sheet only, for a reprint")

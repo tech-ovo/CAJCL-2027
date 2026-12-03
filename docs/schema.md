@@ -40,11 +40,11 @@ CREATE TABLE schools (
   name            TEXT NOT NULL,
   level           TEXT NOT NULL CHECK (level IN ('MS','HS')),
   kind            TEXT NOT NULL DEFAULT 'chapter' CHECK (kind IN ('chapter','organization')),
-  city            TEXT,
-  drive_folder_id TEXT,
+  city            TEXT,             -- optional; only to tell same-named chapters apart
   billing_exempt  INTEGER NOT NULL DEFAULT 0,
   discount_cents  INTEGER NOT NULL DEFAULT 0 CHECK (discount_cents >= 0),
   discount_reason TEXT,
+  discount_percent INTEGER NOT NULL DEFAULT 0 CHECK (discount_percent BETWEEN 0 AND 100),
   status          TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn')),
   notes           TEXT,
   created_at      TEXT NOT NULL,
@@ -78,14 +78,12 @@ CREATE TABLE people (
   grade                 INTEGER CHECK (grade BETWEEN 6 AND 12),
   latin_level           TEXT CHECK (latin_level IN ('MS-1','MS-2','MS-3','HS-1','HS-2','HS-3','HS-Adv')),
   meal                  TEXT CHECK (meal IN ('regular','vegetarian','gluten_free')),
-  cell_phone            TEXT,
-  email                 TEXT,
+  cell_phone            TEXT,     -- adults only
+  email                 TEXT,     -- adults only
   latin_knowledge       TEXT CHECK (latin_knowledge IN ('none','novice','intermediate','advanced')),
   availability_note     TEXT,
-  guardian_name         TEXT,
-  guardian_phone        TEXT,
   code_hmac             TEXT NOT NULL,
-  code_prefix           TEXT NOT NULL CHECK (code_prefix IN ('SPO','DEL','VOL','ADM')),
+  code_prefix           TEXT NOT NULL CHECK (code_prefix IN ('SPO','DEL','VOL')),
   pepper_version        INTEGER NOT NULL DEFAULT 1,
   code_issued_at        TEXT NOT NULL,
   status                TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled','cancelled_paid')),
@@ -98,15 +96,13 @@ CREATE TABLE people (
   activity_sheet_waived INTEGER NOT NULL DEFAULT 0,
   school_seq            INTEGER,
   approval              TEXT NOT NULL DEFAULT 'approved' CHECK (approval IN ('approved','pending','denied')),
-  -- Migration 016. Where emailed sign-in codes go (sponsors and chairs only).
+  -- Where emailed sign-in codes go (sponsors and chairs only).
   -- Allowed on a student only while they hold a chair role (twofactor.py).
   login_email           TEXT,
   login_email_locked_at TEXT,
-  registration_confirmed_at TEXT,
   CHECK (person_type = 'adult'    OR adult_type IS NULL),
   CHECK (person_type = 'delegate' OR (grade IS NULL AND latin_level IS NULL)),
-  CHECK (person_type = 'adult'    OR (email IS NULL AND latin_knowledge IS NULL AND availability_note IS NULL)),
-  CHECK (person_type = 'delegate' OR (guardian_name IS NULL AND guardian_phone IS NULL))
+  CHECK (person_type = 'adult'    OR (email IS NULL AND cell_phone IS NULL AND latin_knowledge IS NULL AND availability_note IS NULL))
 );
 CREATE UNIQUE INDEX idx_people_code_hmac ON people (code_hmac);
 CREATE INDEX        idx_people_school    ON people (school_id, status, person_type);
@@ -346,6 +342,7 @@ CREATE TABLE school_stats (
   meal_none                INTEGER NOT NULL DEFAULT 0,
   adults_sponsors          INTEGER NOT NULL DEFAULT 0,
   adults_chaperones        INTEGER NOT NULL DEFAULT 0,
+  adults_scl               INTEGER NOT NULL DEFAULT 0,  -- never billed, outside the 1:10 ratio
   arrived_at               TEXT,
   delegates_pending        INTEGER NOT NULL DEFAULT 0
 );

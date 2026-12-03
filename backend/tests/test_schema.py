@@ -35,13 +35,16 @@ def test_delegate_cannot_have_latin_knowledge_or_availability(db, school):
         make_person(db, school, person_type="delegate", availability_note="Fridays only")
 
 
-def test_adult_cannot_have_guardian_fields(db, school):
+def test_a_delegate_has_no_phone_number_on_file(db, school):
+    """Students give no contact information at all. Emergency contacts are on
+    the paper medical form, never in this database."""
     with pytest.raises(sqlite3.IntegrityError):
-        make_person(db, school, person_type="adult", adult_type="chaperone",
-                    code_prefix="VOL", guardian_name="Someone")
-    with pytest.raises(sqlite3.IntegrityError):
-        make_person(db, school, person_type="adult", adult_type="chaperone",
-                    code_prefix="VOL", guardian_phone="555-0100")
+        make_person(db, school, person_type="delegate", cell_phone="555-0100")
+
+
+def test_there_are_no_guardian_columns(db):
+    columns = {row[1] for row in db.execute("PRAGMA table_info(people)")}
+    assert not {"guardian_name", "guardian_phone"} & columns
 
 
 def test_adult_cannot_have_grade_or_latin_level(db, school):
@@ -61,8 +64,7 @@ def test_delegate_cannot_have_an_adult_type(db, school):
 def test_the_legitimate_shapes_are_accepted(db, school):
     """The constraints must not be so tight that real people cannot be stored."""
     make_person(db, school, _hmac_seed="d", person_type="delegate", grade=9,
-                latin_level="HS-1", meal="vegetarian",
-                guardian_name="A Guardian", guardian_phone="555-0101")
+                latin_level="HS-1", meal="vegetarian")
     make_person(db, school, _hmac_seed="a", person_type="adult",
                 adult_type="sponsor", code_prefix="SPO",
                 email="teacher@example.edu", latin_knowledge="advanced",
@@ -203,15 +205,18 @@ def test_adult_roles_warn_at_two(db):
 
 
 def test_chapter_events_are_not_individually_registrable(db):
-    """Kickball, Fugepilam, and Ultimate Frisbee are chapter entries. If one of
+    """Basketball, Volleyball, Fugepilam and Ultimate Frisbee are chapter entries. If one of
     these ever became 'individual' it would appear on every delegate's activity
     sheet and the athletics chair would get 400 kickball signups."""
     got = {
         r[0] for r in db.execute(
-            "SELECT name FROM catalog_items WHERE registration_scope = 'chapter'"
+            "SELECT name FROM catalog_items WHERE registration_scope = 'chapter' "
+            "AND active = 1"
         )
     }
-    assert got == {"Kickball", "Fugepilam (Dodgeball)", "Ultimate Frisbee"}
+    # The 2027 Convention Book's chapter Olympika events (migration 003).
+    assert got == {"Basketball", "Volleyball", "Fugepilam (Dodgeball)",
+                   "Ultimate Frisbee"}
 
 
 def test_the_forms_deadline_is_end_of_day_in_california(db):
@@ -261,7 +266,7 @@ def test_a_reset_wipes_before_it_migrates(tmp_path):
     # A recorded hash that no longer matches the file on disk.
     raw = sqlite3.connect(path)
     raw.execute("UPDATE schema_migrations SET sha256 = 'stale' WHERE filename = ?",
-                ("001_core.sql",))
+                ("001_schema.sql",))
     raw.commit()
     raw.close()
 

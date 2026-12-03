@@ -181,9 +181,7 @@ def test_an_ADM_code_no_longer_signs_anybody_in():
     """`ADM` is retired outright, not merely unminted.
 
     Leaving it accepted would have meant board members quietly keeping a code
-    that says something the system no longer believes. Removing it means they
-    each need a new code and a new sheet, which is the honest cost and is what
-    `modal run backend/app.py::retire_adm_codes` pays.
+    that says something the system no longer believes.
     """
     from backend.lib import codes
 
@@ -195,12 +193,10 @@ def test_an_ADM_code_no_longer_signs_anybody_in():
     assert not codes.is_well_formed("ADM-K7M2N-9PQ4Z")
 
 
-def test_the_database_still_permits_an_ADM_row():
-    """It has to. Those rows exist until the reissue has run, and a CHECK
-    constraint cannot be added that rejects data already in the table. The
-    application is the narrower gate."""
+def test_the_database_refuses_an_ADM_row():
+    """Retired before the 2027 baseline, so the CHECK no longer lists it."""
     import pathlib as _pathlib
 
     schema = (_pathlib.Path(__file__).resolve().parents[1]
-              / "migrations" / "001_core.sql").read_text(encoding="utf-8")
-    assert "code_prefix IN ('SPO','DEL','VOL','ADM')" in schema
+              / "migrations" / "001_schema.sql").read_text(encoding="utf-8")
+    assert "code_prefix IN ('SPO','DEL','VOL')" in schema

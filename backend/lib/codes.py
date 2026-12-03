@@ -68,15 +68,8 @@ CONFUSABLES = {"I": "1", "L": "1", "O": "0"}
 # THREE, not four. `ADM` was retired: see auth.code_prefix_for for why a
 # prefix must describe what somebody IS and never what they can do.
 #
-# It is gone from here rather than merely unminted, which means an old ADM code
-# no longer normalizes and no longer signs anybody in. That is deliberate and it
-# is not free -- everyone who held one needs a new code and a new sheet, which
-# `modal run backend/app.py::retire_adm_codes` does in one pass.
-#
-# The database CHECK still permits 'ADM'. It has to: the rows exist until that
-# command has run, and a constraint that rejects data already in the table
-# cannot be added. The application is the narrower gate, and it is the one that
-# matters.
+# It is gone from here and from the database CHECK (since the 2027 baseline),
+# so an old ADM code no longer normalizes and no longer signs anybody in.
 VALID_PREFIXES = ("SPO", "DEL", "VOL")
 
 DATA_LENGTH = 9        # random characters: 9 * log2(31) = 44.6 bits

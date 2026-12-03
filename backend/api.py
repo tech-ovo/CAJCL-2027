@@ -32,9 +32,9 @@ from fastapi import Body, Depends, FastAPI, Header, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from .lib import (auth, catalog, clock, codes, contests, drive, forms, joining, mail,
+from .lib import (auth, catalog, clock, codes, contests, drafts, drive, forms, joining, mail,
                   olympika, pages, photos, potluck, printing, roster, schedule, settings,
-                  stats, twofactor)
+                  site, stats, twofactor)
 from .lib.db import connect
 
 # GitHub Pages plus the custom domain, and nothing else. The frontend never
@@ -44,6 +44,9 @@ ALLOWED_ORIGINS = [
     "https://tech-ovo.github.io",
     "http://localhost:8000",
     "http://127.0.0.1:8000",
+    # Local development: the README serves the site on 8080.
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
 ]
 
 # No /docs, /redoc, or /openapi.json. The repository is public so the endpoints
@@ -337,6 +340,25 @@ def redeem(request: Request, payload: dict = Body(...)):
     return _signed_in(token, principal)
 
 
+@app.post("/auth/president")
+def president_sign_in(request: Request):
+    """The yearly way in: email a sign-in code to the Convention Presidents.
+
+    No login token. The answer is the same challenge /auth/redeem gives a
+    chair, finished at /auth/verify, and opens the "Convention Presidents"
+    account (scope `*`). The address is a constant in lib/site.py, so nobody
+    can point it elsewhere from a form. Sends at most ten codes an hour.
+    """
+    db = database()
+    with db.tx() as tx:
+        person_id = site.president_account(tx)
+    with db.read() as tx:
+        person = dict(tx.one("auth.person_by_id", (person_id,)))
+    return {"verify": twofactor.start(
+        db, person, attempted="president", ip_hash=auth.hash_ip(client_ip(request)),
+        user_agent=request.headers.get("User-Agent"), via_magic_link=False)}
+
+
 def _signed_in(token: str, principal: auth.Principal) -> dict:
     # `demo_mode` so the caller does not have to turn round and ask /auth/me
     # for it. Signing in used to cost two requests -- one to exchange the code,
@@ -590,16 +612,7 @@ def get_roster(school_id: int | None = Query(default=None),
 
 
 def _school_public(school: dict, principal: auth.Principal) -> dict:
-    """The Drive folder link is visible to scope '*' and nobody else.
-
-    Registration chairs never see it. It points at scanned waivers and medical
-    forms for minors, uploaded by the sponsor with their own Google account to a
-    folder no code in this repository reads.
-    """
-    body = {k: v for k, v in school.items() if k != "drive_folder_id"}
-    if principal.is_admin and "drive_folder_id" in school:
-        body["drive_folder_id"] = school["drive_folder_id"]
-    return body
+    return dict(school)
 
 
 @app.post("/sponsor/roster/parse")
@@ -667,6 +680,12 @@ def edit_person(person_id: int, request: Request, payload: dict = Body(...),
         now = clock.now_iso()
 
         if person["person_type"] == "delegate":
+            # The sponsor is the one person who may change a student's grade
+            # and Latin level after they join (Convention Book, Step 3).
+            forms._check_delegate_basics(
+                person["school_level"],
+                payload.get("grade", person["grade"]),
+                payload.get("latin_level", person["latin_level"]), None)
             tx.run("people.update_details", (
                 payload.get("first_name", person["first_name"]),
                 payload.get("middle_name", person["middle_name"]),
@@ -675,9 +694,7 @@ def edit_person(person_id: int, request: Request, payload: dict = Body(...),
                 payload.get("grade", person["grade"]),
                 payload.get("latin_level", person["latin_level"]),
                 payload.get("meal", person["meal"]),
-                payload.get("cell_phone", person["cell_phone"]),
-                payload.get("guardian_name", person["guardian_name"]),
-                payload.get("guardian_phone", person["guardian_phone"]),
+                None,   # delegates have no phone number on file
                 now, person_id))
         else:
             tx.run("people.update_adult_details", (
@@ -741,6 +758,27 @@ def redact_person(person_id: int, request: Request,
         roster.redact(tx, school, principal, person)
     return {"ok": True}
 
+
+
+@app.post("/me/withdraw")
+def withdraw_self(request: Request,
+                  principal: auth.Principal = guard("me.withdraw", "delegate",
+                                                    writes=True)):
+    """"I joined by mistake." A person still waiting for approval deletes
+    their own account: the same anonymous tombstone as a sponsor's denial.
+
+    Only while PENDING. After approval they are on an invoice, and removing
+    them is their sponsor's call.
+    """
+    with database().tx(request_id=request_id(request)) as tx:
+        person = dict(tx.one("people.get", (principal.person_id,)))
+        if person.get("approval") != "pending" or person["status"] != "active":
+            raise catalog.ValidationError([
+                "Your sponsor has already approved you. Ask them to remove "
+                "you from the roster."])
+        school = dict(tx.one("schools.get", (person["school_id"],)))
+        roster.redact(tx, school, principal, person)
+    return {"ok": True}
 
 
 @app.post("/sponsor/people/{person_id}/regenerate-code")
@@ -3510,44 +3548,101 @@ def create_school(request: Request, payload: dict = Body(...),
                   principal: auth.Principal = guard("admin.schools.create",
                                                     "registration",
                                                     school_rule="any", writes=True)):
-    name = (payload.get("name") or "").strip()
-    level = payload.get("level")
-    # The city is not optional. It appears on the tabula beside every chapter
-    # name, and a blank one renders as a stray separator -- and at a fifty-
-    # chapter convention "Lincoln High School" is genuinely ambiguous without
-    # it. Cheap to ask for once; awkward to backfill for everyone later.
-    city = (payload.get("city") or "").strip()
+    """A chapter and its sponsors, in one go.
 
-    problems = []
-    if not name:
-        problems.append("Give the chapter a name.")
-    if level not in ("MS", "HS"):
-        problems.append("Say whether it is a middle school or a high school.")
-    if not city:
-        problems.append("Give the chapter's city.")
-    if problems:
-        raise catalog.ValidationError(problems)
+    The chair types what the CAJCL database gave them: the chapter's name and
+    level, a city only if two chapters share a name, and each sponsor's name,
+    email and (optionally) phone. Everything else the sponsor does themselves.
+
+    Returns every sponsor's login token ONCE, the chapter's join code, and a
+    draft of the welcome email for the chair to check and send by hand.
+    """
+    name, level, city = _school_basics(payload)
+    sponsors_in = payload.get("sponsors") or []
+    if not isinstance(sponsors_in, list) or len(sponsors_in) > MAX_SPONSORS:
+        raise catalog.ValidationError([f"Add at most {MAX_SPONSORS} sponsors at once."])
+    cleaned = [_sponsor_basics(row, index) for index, row in enumerate(sponsors_in)]
 
     now = clock.now_iso()
     with database().tx(request_id=request_id(request)) as tx:
+        if tx.one("schools.by_name_level", (name, level)):
+            raise catalog.ValidationError([
+                f"{name} ({level}) is already registered. Open it from the "
+                "chapter list to add a sponsor."])
         school_id = tx.insert("schools.create", (
-            name, level, "chapter", city,
-            1 if payload.get("billing_exempt") else 0,
-            int(payload.get("discount_cents") or 0),
-            payload.get("discount_reason"),
-            payload.get("notes"), now, now))
+            name, level, "chapter", city, 0, 0, 0, None, None, now, now))
         tx.run("schools.stats_init", (school_id, now))
         # EVERY NEW CHAPTER STARTS WITH A JOIN CODE, open, so the chair can put
         # it in the welcome email the moment the chapter exists.
-        join_code = joining.ensure_code(tx, {"id": school_id, "join_code": None})
+        joining.ensure_code(tx, {"id": school_id, "join_code": None})
         tx.audit("school.create",
                  f"{principal.display_name} added {name} to the convention.",
                  actor_person_id=principal.person_id,
                  impersonator_person_id=principal.impersonator_person_id,
                  school_id=school_id, entity_type="school", entity_id=school_id)
+        school = dict(tx.one("schools.get", (school_id,)))
+        created = [_create_sponsor(tx, school, row, principal) for row in cleaned]
         stats.recompute(tx, school_id, settings=settings.fee_settings(tx))
-    return {"id": school_id, "name": name, "level": level,
-            "join_code": join_code, "join_open": True}
+        email = drafts.sponsor_welcome(tx, school, created, principal.display_name)
+    return {"id": school_id, "name": name, "level": level, "city": city,
+            "join_code": school["join_code"], "join_open": True,
+            "sponsors": created, "email": email}
+
+
+MAX_SPONSORS = 4
+
+
+def _school_basics(payload: dict) -> tuple[str, str, str | None]:
+    name = " ".join(str(payload.get("name") or "").split())
+    level = payload.get("level")
+    # Optional: only there to tell apart two chapters with the same name.
+    city = " ".join(str(payload.get("city") or "").split()) or None
+    problems = []
+    if not name:
+        problems.append("Give the chapter a name.")
+    if level not in ("MS", "HS"):
+        problems.append("Choose middle school or high school. A school with "
+                        "both registers as two chapters.")
+    if problems:
+        raise catalog.ValidationError(problems)
+    return name, level, city
+
+
+def _sponsor_basics(row: dict, index: int) -> dict:
+    label = f"Sponsor {index + 1}"
+    first = " ".join(str(row.get("first_name") or "").split())
+    last = " ".join(str(row.get("last_name") or "").split())
+    email = twofactor.normalize_email(row.get("email"))
+    phone = " ".join(str(row.get("phone") or "").split()) or None
+    problems = []
+    if not (first and last):
+        problems.append(f"{label}: give a first and last name.")
+    if not twofactor.valid_email(email):
+        problems.append(f"{label}: give a working email address. Their sign-in "
+                        "codes go there.")
+    if phone and len(phone) > 40:
+        problems.append(f"{label}: that phone number is too long.")
+    if problems:
+        raise catalog.ValidationError(problems)
+    return {"first_name": first, "last_name": last, "email": email, "phone": phone}
+
+
+def _create_sponsor(tx, school: dict, row: dict, principal: auth.Principal) -> dict:
+    created = roster._insert_person(tx, school, {
+        "person_type": "adult", "adult_type": "sponsor",
+        "first_name": row["first_name"], "last_name": row["last_name"],
+        "email": row["email"], "cell_phone": row["phone"],
+    }, clock.now_iso())
+    name = f"{created['first_name']} {created['last_name']}".strip()
+    tx.audit("person.create",
+             f"{principal.display_name} created a sponsor account for {name} "
+             f"at {school['name']}.",
+             actor_person_id=principal.person_id,
+             impersonator_person_id=principal.impersonator_person_id,
+             school_id=school["id"], entity_type="person", entity_id=created["id"])
+    return {"id": created["id"], "first_name": created["first_name"],
+            "last_name": created["last_name"], "email": row["email"],
+            "phone": row["phone"], "code": created["code"]}
 
 
 @app.patch("/admin/schools/{school_id}")
@@ -3559,29 +3654,33 @@ def update_school(school_id: int, request: Request, payload: dict = Body(...),
         school = dict(tx.one("schools.get", (school_id,)) or {})
         if not school:
             raise auth.ForbiddenError("no such school")
-
-        # The Drive folder points at minors' medical scans. Only '*' may set it,
-        # and a registration chair silently keeps whatever is already there.
-        drive = school["drive_folder_id"]
-        if "drive_folder_id" in payload:
-            if not principal.is_admin:
-                raise auth.ForbiddenError(
-                    "only a Convention President can set the Drive folder")
-            drive = payload["drive_folder_id"]
+        if school["kind"] == "chapter":
+            merged = {"name": payload.get("name", school["name"]),
+                      "level": payload.get("level", school["level"]),
+                      "city": payload.get("city", school["city"])}
+            name, level, city = _school_basics(merged)
+        else:
+            name = " ".join(str(payload.get("name", school["name"]) or "").split())
+            level, city = school["level"], payload.get("city", school["city"])
+        try:
+            percent = int(payload.get("discount_percent",
+                                      school["discount_percent"]) or 0)
+        except (TypeError, ValueError):
+            percent = -1
+        if not 0 <= percent <= 100:
+            raise catalog.ValidationError(["A percentage discount is between 0 and 100."])
 
         tx.run("schools.update", (
-            payload.get("name", school["name"]),
-            payload.get("level", school["level"]),
-            payload.get("city", school["city"]),
+            name, level, city,
             1 if payload.get("billing_exempt", school["billing_exempt"]) else 0,
             int(payload.get("discount_cents", school["discount_cents"]) or 0),
+            percent,
             payload.get("discount_reason", school["discount_reason"]),
             payload.get("status", school["status"]),
             payload.get("notes", school["notes"]),
-            drive, clock.now_iso(), school_id))
+            clock.now_iso(), school_id))
         tx.audit("school.update",
-                 f"{principal.display_name} updated "
-                 f"{payload.get('name', school['name'])}.",
+                 f"{principal.display_name} updated {name}.",
                  actor_person_id=principal.person_id,
                  impersonator_person_id=principal.impersonator_person_id,
                  school_id=school_id, entity_type="school", entity_id=school_id,
@@ -3595,37 +3694,20 @@ def create_sponsor(school_id: int, request: Request, payload: dict = Body(...),
                    principal: auth.Principal = guard("admin.schools.people",
                                                      "registration",
                                                      school_rule="any", writes=True)):
-    """Create a sponsor account. Returns the code ONCE.
-
-    An admin then sends it by hand from the official CAJCL account. Nothing
-    about that is automated; there is no bulk mailing anywhere in this system.
-    """
+    """Add one more sponsor to an existing chapter. Returns their login token
+    ONCE, with a welcome email draft addressed to them alone."""
+    row = _sponsor_basics(payload, 0)
     with database().tx(request_id=request_id(request)) as tx:
         school = dict(tx.one("schools.get", (school_id,)) or {})
         if not school:
             raise auth.ForbiddenError("no such school")
-        payload = {**payload, "person_type": "adult",
-                   "adult_type": payload.get("adult_type") or "sponsor"}
-        created = roster._insert_person(tx, school, payload, clock.now_iso())
-        # `_insert_person` already minted one. Issuing a second here replaced it
-        # a millisecond later, which worked and was one wasted write plus one
-        # dead code per sponsor created.
-        code = created["code"]
-        join_code = joining.ensure_code(tx, school)
-        name = f"{created['first_name']} {created['last_name']}".strip()
-        tx.audit("person.create",
-                 f"{principal.display_name} created a sponsor account for {name} "
-                 f"at {school['name']}.",
-                 actor_person_id=principal.person_id,
-                 impersonator_person_id=principal.impersonator_person_id,
-                 school_id=school_id, entity_type="person", entity_id=created["id"])
+        joining.ensure_code(tx, school)
+        school = dict(tx.one("schools.get", (school_id,)))
+        created = _create_sponsor(tx, school, row, principal)
         stats.recompute(tx, school_id, settings=settings.fee_settings(tx))
-    return {**created, "code": code,
-            "join_code": join_code,
-            "join_open": bool(school.get("join_open")),
-            "note": "This is the only time this code is shown. Send it to the "
-                    "sponsor from the official CAJCL account, together with "
-                    "the chapter's join code."}
+        email = drafts.sponsor_welcome(tx, school, [created], principal.display_name)
+    return {**created, "join_code": school["join_code"],
+            "join_open": bool(school.get("join_open")), "email": email}
 
 
 @app.get("/admin/schools/{school_id}/sponsors")
@@ -3822,8 +3904,59 @@ def record_payment(request: Request, payload: dict = Body(...),
                           "new_total_cents": previous + amount,
                           "reference": payload.get("reference")},
         )
-        stats.recompute(tx, school_id, settings=settings.fee_settings(tx))
-    return {"ok": True, "id": payment_id}
+        numbers = stats.recompute(tx, school_id, settings=settings.fee_settings(tx))
+        # A draft for the chair to send by hand: the site itself never emails
+        # sponsors about money. Only for money coming IN.
+        email = None
+        if amount > 0:
+            email = drafts.payment_received(
+                tx, school, drafts.sponsors_of(tx, school_id),
+                amount_cents=amount,
+                received_on=payload.get("received_on") or clock.local_date_of(clock.now_iso()),
+                balance_cents=numbers["amount_owed_cents"] - numbers["amount_paid_cents"],
+                chair_name=principal.display_name)
+    return {"ok": True, "id": payment_id, "email": email}
+
+
+@app.get("/admin/phones")
+def phone_lookup(q: str = "",
+                 principal: auth.Principal = guard("admin.phones", "registration",
+                                                   "logistics", school_rule="any")):
+    """Emergency phone lookup: type a chapter, a person, or part of a number.
+
+    Adults only (sponsors first). No contact details are kept for students.
+    Every lookup is audited, because this is a list of phone numbers.
+    """
+    text = " ".join(q.split()).casefold()
+    digits = "".join(ch for ch in q if ch.isdigit())
+    if len(text) < 2:
+        return {"results": []}
+
+    # No letters and at least three digits: a reverse lookup on the number,
+    # whatever punctuation either side used ("(949) 555-" finds "949-555-0101").
+    by_number = len(digits) >= 3 and not any(ch.isalpha() for ch in text)
+
+    def matches(row: dict) -> bool:
+        if by_number:
+            phone = "".join(ch for ch in (row["cell_phone"] or "") if ch.isdigit())
+            return digits in phone
+        haystack = " ".join(str(row[k] or "") for k in (
+            "first_name", "last_name", "school_name", "school_city", "email")).casefold()
+        return all(word in haystack for word in text.split())
+
+    with database().read() as tx:
+        rows = [dict(r) for r in tx.all("people.phone_directory")]
+    found = [r for r in rows if matches(r)]
+    order = {"sponsor": 0, "chaperone": 1, "scl": 2}
+    found.sort(key=lambda r: (r["school_name"], order.get(r["adult_type"], 3),
+                              r["last_name"], r["first_name"]))
+    with database().tx() as tx:
+        tx.audit("phones.lookup",
+                 f"{principal.display_name} looked up phone numbers "
+                 f"({len(found)} result{'' if len(found) == 1 else 's'}).",
+                 actor_person_id=principal.person_id,
+                 impersonator_person_id=principal.impersonator_person_id)
+    return {"results": found[:50], "more": max(0, len(found) - 50)}
 
 
 def _money(cents: int) -> str:
@@ -4327,6 +4460,44 @@ def put_settings(request: Request, payload: dict = Body(...),
     return {"ok": True}
 
 
+@app.get("/admin/site")
+def get_site(principal: auth.Principal = guard("admin.site.get", "*",
+                                               school_rule="any")):
+    with database().read() as tx:
+        return {**site.state(tx),
+                "president_email": site.PRESIDENT_EMAIL,
+                "actions_url": pages.actions_url()}
+
+
+@app.put("/admin/site")
+def put_site(request: Request, payload: dict = Body(...),
+             principal: auth.Principal = guard("admin.site.put", "*",
+                                               school_rule="any", writes=True)):
+    """Save the public mode and the landing text, then rebuild the site.
+
+    The rebuild is GitHub Actions (about two minutes). Not being able to start
+    it is reported in the answer, not raised: what was saved stays saved, and
+    the next daily rebuild picks it up anyway.
+    """
+    with database().tx(request_id=request_id(request)) as tx:
+        try:
+            changed = site.save(tx, payload, principal.person_id)
+        except site.SiteError as error:
+            raise catalog.ValidationError([str(error)])
+        now_mode = site.mode(tx)
+        tx.audit("site.update",
+                 f"{principal.display_name} saved the public site "
+                 f"(now: {now_mode.replace('_', ' ')}).",
+                 changed_fields=changed, **_actor(principal))
+    rebuild = {"ok": True, "url": "", "error": ""}
+    if payload.get("publish", True):
+        try:
+            rebuild["url"] = pages.request_rebuild()
+        except pages.RebuildUnavailable as error:
+            rebuild.update(ok=False, error=str(error), url=pages.actions_url())
+    return {"ok": True, "mode": now_mode, "changed": changed, "rebuild": rebuild}
+
+
 @app.put("/admin/documents/{key}")
 def put_document(key: str, request: Request, payload: dict = Body(...),
                  principal: auth.Principal = guard("admin.documents.put", "*",
@@ -4648,6 +4819,71 @@ def list_board(principal: auth.Principal = guard("admin.board.list", "*",
     """
     with database().read() as tx:
         return {"people": [dict(r) for r in tx.all("admin.board_members")]}
+
+
+@app.post("/admin/board")
+def add_board_member(request: Request, payload: dict = Body(...),
+                     principal: auth.Principal = guard("admin.board.add", "*",
+                                                       school_rule="any",
+                                                       writes=True)):
+    """A new board member who is not on any roster yet: the first job of a new
+    convention year, from /_admin/ after the President sign-in.
+
+    Usually a student at a host chapter. They get a login token (returned
+    ONCE), their roles, a title, and the address their sign-in codes go to --
+    which they cannot change themselves (chairs never can).
+    """
+    first = " ".join(str(payload.get("first_name") or "").split())
+    last = " ".join(str(payload.get("last_name") or "").split())
+    person_type = "adult" if payload.get("person_type") == "adult" else "delegate"
+    role_keys = [k for k in (payload.get("roles") or []) if isinstance(k, str)]
+    title = " ".join(str(payload.get("board_title") or "").split()) or None
+    email = twofactor.normalize_email(payload.get("email"))
+    problems = []
+    if not (first and last):
+        problems.append("Give a first and last name.")
+    if not role_keys:
+        problems.append("Choose at least one role.")
+    if not twofactor.valid_email(email):
+        problems.append("Give the email their sign-in codes go to.")
+    if problems:
+        raise catalog.ValidationError(problems)
+
+    now = clock.now_iso()
+    with database().tx(request_id=request_id(request)) as tx:
+        school = dict(tx.one("schools.get", (int(payload.get("school_id") or 0),)) or {})
+        if not school:
+            raise catalog.ValidationError(["Choose their chapter."])
+        roles = []
+        for key in role_keys:
+            role = tx.one("roles.by_key", (key,))
+            if role is None:
+                raise catalog.ValidationError([f"There is no role called {key}."])
+            roles.append(role)
+        created = roster._insert_person(tx, school, {
+            "person_type": person_type,
+            "adult_type": "other" if person_type == "adult" else None,
+            "first_name": first, "last_name": last,
+        }, now)
+        for role in roles:
+            tx.run("people.grant_role",
+                   (created["id"], role["id"], principal.person_id, now))
+        if title:
+            tx.run("people.set_board_title", (title, now, created["id"]))
+        try:
+            twofactor.set_login_email(tx, created["id"], email)
+        except catalog.ValidationError:
+            raise catalog.ValidationError([
+                "A student can have a sign-in email only with a convention "
+                "role (registration, academics, awards, logistics, ...)."])
+        tx.audit("person.create",
+                 f"{principal.display_name} added {first} {last} to the board "
+                 f"({', '.join(r['name'] for r in roles)}).",
+                 school_id=school["id"], entity_type="person",
+                 entity_id=created["id"], **_actor(principal))
+        stats.recompute(tx, school["id"], settings=settings.fee_settings(tx))
+    return {"id": created["id"], "first_name": first, "last_name": last,
+            "code": created["code"], "email": email}
 
 
 @app.patch("/admin/people/{person_id}/name")
@@ -5078,6 +5314,29 @@ def packet(school_id: int | None = Query(default=None),
             auth.require_person_in_scope(tx, principal, one)
         return HTMLResponse(printing.render_packet(
             tx, school, only_person=person_id, only_people=chosen))
+
+
+@app.post("/sponsor/join-sheet.pdf")
+def join_sheet_pdf(payload: dict = Body(default={}),
+                   principal: auth.Principal = guard("sponsor.join_sheet.pdf",
+                                                     "sponsor", "registration")):
+    """The join sheet as a PDF, for a chair to attach to the welcome email.
+    Same slow renderer as the packet PDF; the print view is the fast path."""
+    with database().read() as tx:
+        school = _school_of(tx, principal, payload.get("school_id"))
+    try:
+        import modal
+
+        renderer = modal.Function.from_name("cajcl-2027", "render_pdf")
+        pdf = renderer.remote(document="join_sheet", school_id=school["id"])
+    except Exception as error:
+        raise catalog.ValidationError([
+            f"The PDF renderer did not answer ({error}). Use Print instead and "
+            "choose Save as PDF — it is the same page."])
+    name = school["name"].replace(" ", "-").lower()
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition":
+                             f'attachment; filename="join-sheet-{name}.pdf"'})
 
 
 @app.get("/sponsor/join-sheet", response_class=HTMLResponse)

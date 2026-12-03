@@ -57,6 +57,11 @@ JOIN_IP_LIMIT, JOIN_IP_WINDOW_MINUTES = 30, 15
 NAME_MAX = 60
 LATIN_LEVELS = ("MS-1", "MS-2", "MS-3", "HS-1", "HS-2", "HS-3", "HS-Adv")
 
+# What an ADULT may say they are when joining. Never "sponsor": sponsors can
+# see their whole chapter, so a Registration Chair creates them. Anyone who
+# picks the wrong one deletes their pending account and joins again.
+ADULT_JOIN_TYPES = ("chaperone", "scl")
+
 
 # ---------------------------------------------------------------------------
 # The code itself
@@ -186,7 +191,8 @@ def _clean_basics(school: dict, payload: dict) -> tuple[str, str, int, str]:
 
 def join(db, raw_code: str, payload: dict, *, ip: str | None = None,
          user_agent: str | None = None) -> Joined:
-    """Create a PENDING delegate in the chapter this code belongs to, and sign
+    """Create a PENDING delegate -- or, with `kind: "adult"`, a pending
+    chaperone or SCL member -- in the chapter this code belongs to, and sign
     them in.
 
     Takes the Database rather than a Tx for the same reason auth.redeem does: a
@@ -248,7 +254,15 @@ def join(db, raw_code: str, payload: dict, *, ip: str | None = None,
                 "reopen it."])
         school = dict(school)
 
-        first, last, grade, level = _clean_basics(school, payload)
+        as_adult = payload.get("kind") == "adult"
+        if as_adult:
+            first = _clean_name(payload.get("first_name"), "first name")
+            last = _clean_name(payload.get("last_name"), "last name")
+            adult_type = payload.get("adult_type")
+            if adult_type not in ADULT_JOIN_TYPES:
+                raise catalog.ValidationError(["Choose chaperone or SCL member."])
+        else:
+            first, last, grade, level = _clean_basics(school, payload)
 
         # THE SAME NAME TWICE IS ALMOST ALWAYS THE SAME PERSON joining again
         # after losing their login token -- and a second account for them is a
@@ -267,17 +281,24 @@ def join(db, raw_code: str, payload: dict, *, ip: str | None = None,
         waiting = tx.value("people.pending_count", (school["id"],), default=0)
         if waiting >= MAX_PENDING:
             raise catalog.ValidationError([
-                "A lot of students are already waiting for approval in this "
+                "A lot of people are already waiting for approval in this "
                 "chapter. Tell your sponsor, who can approve some and let you "
                 "join afterwards."])
 
         now = clock.now_iso()
-        created = roster._insert_person(tx, school, {
-            "person_type": "delegate",
-            "first_name": first, "last_name": last,
-            "grade": grade, "latin_level": level,
-            "raw": f"{first} {last}",
-        }, now)
+        if as_adult:
+            created = roster._insert_person(tx, school, {
+                "person_type": "adult", "adult_type": adult_type,
+                "first_name": first, "last_name": last,
+                "raw": f"{first} {last}",
+            }, now)
+        else:
+            created = roster._insert_person(tx, school, {
+                "person_type": "delegate",
+                "first_name": first, "last_name": last,
+                "grade": grade, "latin_level": level,
+                "raw": f"{first} {last}",
+            }, now)
         tx.run("people.set_approval", ("pending", now, created["id"]))
 
         person = tx.one("auth.person_by_id", (created["id"],))

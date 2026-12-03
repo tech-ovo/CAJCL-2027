@@ -145,7 +145,7 @@ def build(pages: list[dict], fetch, out: pathlib.Path, *, index_html: str,
         entries.append({
             "slug": slug, "title": title,
             "nav_label": " ".join(str(page.get("nav_label") or title).split()),
-            "show_in_nav": bool(page.get("show_in_nav")), "path": f"/p/{slug}.html"})
+            "show_in_nav": bool(page.get("show_in_nav")), "path": f"p/{slug}.html"})
 
     folder = out / "p"
     folder.mkdir(parents=True, exist_ok=True)

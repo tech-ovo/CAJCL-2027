@@ -1,0 +1,77 @@
+# Push apps-script/ to the live Apps Script project and update its web app
+# deployment IN PLACE (same URL, new version), whenever that folder changes on
+# main -- or by hand from the Actions tab.
+#
+# Needs three GitHub Actions secrets. All three come from a machine where
+# `clasp login` has been run once as state.uhsjcl@gmail.com (the account the
+# script runs as); see apps-script/README.md, "Deploying from GitHub".
+#
+#   CLASPRC_JSON          the whole contents of ~/.clasprc.json (OAuth tokens)
+#   CLASP_SCRIPT_ID       the script's ID (Project Settings in the editor)
+#   CLASP_DEPLOYMENT_ID   the web app deployment's ID (Deploy -> Manage
+#                         deployments). Updating THIS deployment keeps
+#                         APPS_SCRIPT_URL working; a new one would not.
+#
+# If a new OAuth scope is added to appsscript.json, someone must open the
+# editor once and run `authorize` to grant it: no workflow can click "Allow".
+
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps-script/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: apps-script
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # clasp 2.x: `push` and `deploy -i` are the stable commands.
+      - run: npm install -g @google/clasp@2.4.2
+
+      - name: Check the secrets are there
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+        run: |
+          for name in CLASPRC_JSON CLASP_SCRIPT_ID CLASP_DEPLOYMENT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is not set. See apps-script/README.md."
+              exit 1
+            fi
+          done
+
+      - name: Write the clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"."}' "$CLASP_SCRIPT_ID" > apps-script/.clasp.json
+
+      - name: Push the code
+        working-directory: apps-script
+        run: clasp push --force
+
+      - name: Update the web app deployment in place
+        working-directory: apps-script
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+        run: clasp deploy --deploymentId "$CLASP_DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
+
+      - name: Forget the credentials
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" apps-script/.clasp.json

@@ -1,39 +1,86 @@
-# CAJCL 2027
+# CAJCL State Convention website
 
-The 72nd California Junior Classical League State Convention — University High
-School, Irvine, March 12–13, 2027.
+Registration, forms, invoices, schedule and contests for the CAJCL State
+Convention. Built for the 72nd convention (University High School, Irvine,
+March 12–13, 2027) and meant to be handed to next year's host.
 
-**Going live?** [`docs/DEPLOY.md`](docs/DEPLOY.md) — about 90 minutes, Modal +
-Turso + GitHub Pages, no Apps Script needed.
-
-**Something broken?** [`docs/RUNBOOK.md`](docs/RUNBOOK.md) — written for someone
-who did not build this and may be panicking.
-
-**Privacy, or a school or parent asking?** [`docs/PRIVACY.md`](docs/PRIVACY.md) —
-the data-flow diagram, what is stored and when it is deleted, the notice for
-families, the school authorization form, and COPPA / FERPA / SOPIPA / AB 1584
-provision by provision.
+The site is **state.uhsjcl.org**. Questions: **state@uhsjcl.org**.
 
 ---
 
-## Start here
+## New chair? Start here
+
+**Registration Chair:** read [`docs/REGISTRATION.md`](docs/REGISTRATION.md). It
+covers adding a chapter and its sponsors, the welcome email the site drafts for
+you, payments, and the phone lookup. You never need this repository.
+
+**Convention President, setting up a new year:**
+
+1. Go to **state.uhsjcl.org/_admin/#/president** (or **/#/president** once the
+   site is open) and press *Email me a sign-in
+   code*. The code goes to conventionpresident@cajcl.org.
+2. **Settings → Site**: write the Coming soon page, and keep the mode on
+   *Coming soon* until registration opens.
+3. **Chapters → Add a chapter** for each host chapter. **Settings → Roles →
+   Add a board member** for each chair (name, chapter, title, roles, the email
+   their sign-in codes go to). Send each their login token yourself.
+4. **Settings → Values**: dates, fees, deadlines, contact address.
+   **Settings → Printed wording**: every sentence on the PDFs and the drafted
+   emails.
+5. When registration opens: **Settings → Site → Open**. After the convention:
+   *See you next year*.
+
+**Technology Chair:** [`docs/COMMANDS.md`](docs/COMMANDS.md) for every command
+you might need; [`docs/DEPLOY.md`](docs/DEPLOY.md) to go live (Modal,
+Turso, GitHub Pages, Apps Script for mail);
+[`docs/RUNBOOK.md`](docs/RUNBOOK.md) when something breaks;
+[`docs/carl/launch-plan.md`](docs/carl/launch-plan.md) for what is done and what
+is left.
+
+**A parent, school, or CAJCL officer asking about privacy:**
+[`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) in plain language, and
+[`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) → *Questions stakeholders ask*.
+
+---
+
+## How registration works (the 2027 Convention Book)
+
+1. The sponsor registers the chapter on the **CAJCL database** and is confirmed
+   in good standing.
+2. A Registration Chair adds the chapter and its sponsors here, and emails the
+   sponsors their **login tokens** and the chapter's **join code** (drafted by
+   the site, sent by hand from state@uhsjcl.org).
+3. Sponsors collect each student's signed **CAJCL Waiver** and **Medical Form**
+   on paper, and only then hand out the join code. Students and adults
+   (chaperones, SCL) join, and the sponsor approves them.
+4. Everyone fills in their own sheet online by February 13. The sponsor mails
+   one check and all the paper forms.
+
+Sponsors and chairs get a six-digit code by email when they sign in on a new
+browser. Students and other adults do not.
+
+---
+
+## For developers
 
 ```bash
 pip install -r backend/requirements.txt
 pip install pytest httpx esprima fonttools brotli
 
 export CODE_PEPPER="anything-for-local-work"
-export DRIVE_LOCAL_DIR="$PWD/.drive-local"      # contest uploads, without Apps Script
-python scripts/seed.py --db dev.db --reset      # 12 chapters, ~150 delegates
+python scripts/seed.py --db dev.db --reset      # demo chapters, ~190 people
 uvicorn backend.api:app --reload --port 8000
 
 # in a second terminal
 python -m http.server 8080 --directory frontend/public
 ```
 
-Open <http://localhost:8080>. The seed prints the login tokens you need.
+Open <http://localhost:8080>. The seed prints the login tokens you need. Run the
+tests with `python -m pytest backend/tests -q -p no:warnings`. Rules for working
+in the code are in [`CLAUDE.md`](CLAUDE.md) and the five rules below.
 
-Run the tests with `python -m pytest backend/tests -q`.
+The public site's mode (Coming soon / Open / See you next year) is read from the
+database at build time by `scripts/build_site.py`; see `backend/lib/site.py`.
 
 ---
 
@@ -41,6 +88,7 @@ Run the tests with `python -m pytest backend/tests -q`.
 
 ```
 frontend/public      the site. Plain ES modules, no bundler, no build step.
+frontend/landing.template.html   the Coming soon / See you next year page
   tokens.css         EVERY colour, font, and spacing step. The only one.
   app.css            the design system
   js/                one module per page
@@ -50,10 +98,11 @@ backend
   app.py             the thin Modal wrapper: two images, three crons
   lib/               the actual logic, one concern per file
   queries/           ALL SQL. Nothing anywhere else builds a statement.
-  migrations/        numbered, forward-only
+  migrations/        forward-only; 001/002 are the 2027 baseline
   workers/           fat-image jobs; each runs standalone in a Colab
   tests/
-apps-script          the Drive puppet, mirrored with clasp
+apps-script          the Apps Script (mail; Drive ops off), deployed by
+                     .github/workflows/apps-script.yml
 scripts              seed, exports, font build, query-plan check, usage
 certamen-bot         the Certamen practice arena (React + Vite). Builds into
                      frontend/public/certamen/ and links the site's own
@@ -92,9 +141,10 @@ mutated and did not audit refuses to commit.
 there must never be one — every authorization test checks that path and only
 that path.
 
-**5. No real student data in the repo, and keep the repo private.**
-Per CAJCL leadership guidelines, all website code (especially back-end server
-code) must remain in a private repository, not open to the public. Every name
+**5. No real student data and no secrets in the repo.**
+The repository is public (open source), so nothing secret or personal may ever
+be committed: `board.json`, `codes.txt`, `*.db` and `.clasprc.json` are
+gitignored, and secrets live in Modal and GitHub Actions. Every name
 in the seed is invented. Delegates have no email addresses and the database
 refuses to store one. Medical forms and waivers stay on paper and never touch
 this system.

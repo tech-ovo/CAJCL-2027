@@ -125,7 +125,12 @@ Pushing to `main` triggers `.github/workflows/deploy.yml`:
 3. Deploys updated containers to Modal.
 4. Executes forward migrations against production Turso.
 5. Builds fonts and dynamic snapshots.
-6. Deploys static distribution to GitHub Pages.
+6. Assembles the site for its mode (`scripts/build_site.py`: landing page at `/`
+   and the site at `/_admin/`, or the site at `/`).
+7. Deploys static distribution to GitHub Pages.
+
+The same workflow runs daily at 14:00 UTC (site only, to refresh the
+statistics), and when a President saves **Settings → Site**.
 
 ### Manual Backend Deployment
 ```bash
@@ -244,6 +249,9 @@ Exceeding row read quotas triggers a hard database block. To prevent runaway sca
 | **GitHub Pages 404 Error** | Workflow execution failed or custom DNS misconfigured. | 1. Review GitHub Actions workflow status.<br>2. Ensure repository secrets (`MODAL_TOKEN_ID`, etc.) are configured.<br>3. Verify `frontend/CNAME` matches DNS records. |
 | **Global Authentication Failure** | Login tokens rejected system-wide. | Verify `CODE_PEPPER` in Modal Secrets matches the deployment key. |
 | **Venue Connectivity Outage** | Internet failure at convention site. | Launch local standalone instance (`uvicorn backend.api:app --port 8000` + static file server). All local SQLite features function offline. |
+| **The public sees the wrong page** (dashboard instead of Coming soon, or the reverse) | The mode lives in the database (`site.mode`), not in a file. | 1. As a President, open **Settings → Site** and check the mode.<br>2. Press **Save and rebuild the site**, or run the **Deploy** workflow by hand (Actions tab).<br>3. If the build step *Assemble the site for its mode* failed, the previous site stays up; read its log (usually Turso credentials). |
+| **Nobody can sign in at the start of a year** | Last year's login tokens are gone. | `state.uhsjcl.org/_admin/#/president` → code to conventionpresident@cajcl.org. If mail is down, run `modal run backend/app.py::board` with a `board.json` (DEPLOY.md Phase 4). |
+| **Sign-in codes are not arriving** | Apps Script not deployed, alias not verified, or a district filter. | `python scripts/check_puppet.py`; check the `apps-script` Modal secret; ask the sponsor to check spam, then let them use a different address once (the chairs get an alert). |
 | **Emergency Notice Requirement** | Need to broadcast critical alert while backend is down. | Edit `frontend/public/announcement.json` directly via GitHub web UI (`"active": true`). Displays across the static shell within 60 seconds without backend dependencies. |
 
 ---

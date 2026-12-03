@@ -120,19 +120,11 @@ def test_numbered_list_has_its_numbering_stripped():
     assert all(r.warnings == [] for r in rows)
 
 
-def test_identical_names_disambiguated_only_by_guardian_phone():
+def test_identical_names_are_always_flagged():
+    """Nothing about a student tells two Ana Riveras apart (no guardian or
+    contact details are kept), so the sponsor decides from the warning."""
     rows = parse_roster("Ana Rivera\nAna Rivera")
     assert all("duplicate_in_paste" in r.warnings for r in rows)
-
-    # Once the sponsor fills in different guardian phones in the preview, they
-    # are two different students and the warning must clear.
-    rows[0].guardian_phone = "555-0101"
-    rows[1].guardian_phone = "555-0202"
-    from backend.lib.names import _flag_duplicates
-    for r in rows:
-        r.warnings.clear()
-    _flag_duplicates(rows, None)
-    assert all(r.warnings == [] for r in rows)
 
 
 def test_whitespace_only_lines_are_dropped():
@@ -343,14 +335,10 @@ def test_duplicate_against_the_existing_roster():
     assert "duplicate_in_roster" in r.warnings
 
 
-def test_existing_roster_duplicate_clears_when_guardians_differ():
-    existing = [{"first_name": "Ana", "last_name": "Rivera", "guardian_phone": "555-0101"}]
+def test_an_existing_name_is_flagged():
+    existing = [{"first_name": "Ana", "last_name": "Rivera"}]
     rows = parse_roster("Ana Rivera", existing=existing)
-    rows[0].guardian_phone = "555-0202"
-    from backend.lib.names import _flag_duplicates
-    rows[0].warnings.clear()
-    _flag_duplicates(rows, existing)
-    assert rows[0].warnings == []
+    assert rows[0].warnings == ["duplicate_in_roster"]
 
 
 def test_parser_never_needs_a_database():

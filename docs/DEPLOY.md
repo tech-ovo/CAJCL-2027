@@ -123,6 +123,16 @@ pip install modal
 ---
 
 ### Phase 4: Administrative & Board Account Provisioning
+
+**The usual way (every year):** open `https://state.uhsjcl.org/_admin/#/president`,
+press *Email me a sign-in code* (it goes to conventionpresident@cajcl.org,
+fixed in `backend/lib/site.py`), then **Settings → Roles → Add a board member**
+for each chair and **Chapters → Add a chapter** for each host chapter. This
+needs mail working (Phase 5c) and the `GITHUB_DISPATCH_TOKEN` (Phase 5b) for
+the Site tab's rebuild.
+
+**In bulk, from a terminal:**
+
 1. Construct `board.json` in the project root (gitignored). Define initial administrative stakeholders:
    ```json
    [
@@ -155,7 +165,6 @@ pip install modal
 *Account Recovery & Maintenance Utility:*
 - To regenerate `board.json` from the live database: `modal run backend/app.py::recover_board`
 - To batch-reissue board credentials: `modal run backend/app.py::board --new-codes`
-- To migrate legacy credentials: `modal run backend/app.py::retire_adm_codes`
 
 ---
 
@@ -194,6 +203,23 @@ white book, …); see [`PAGES.md`](PAGES.md).
 
 ---
 
+### Phase 5c: Mail (sign-in codes) through Apps Script
+
+Sponsors and chairs cannot sign in until mail works.
+
+1. On state.uhsjcl.org's Google account (state.uhsjcl@gmail.com), verify
+   `state@uhsjcl.org` as a *Send mail as* alias.
+2. Follow `apps-script/README.md` → *Deploying from GitHub*: three GitHub
+   secrets (`CLASPRC_JSON`, `CLASP_SCRIPT_ID`, `CLASP_DEPLOYMENT_ID`), then run
+   **Actions → Deploy Apps Script**.
+3. Put the web app URL and its shared key in the `apps-script` Modal secret as
+   `APPS_SCRIPT_URL` / `APPS_SCRIPT_KEY`; `python scripts/check_puppet.py` and
+   `modal run backend/app.py::doctor` confirm it.
+4. Sign in once as a sponsor whose address is at a school district, and once
+   through the President sign-in, to see a real code arrive.
+
+---
+
 ### Phase 6: CI/CD Pipeline & GitHub Pages Publication
 1. Navigate to GitHub Repository **Settings → Secrets and variables → Actions** and add:
    - `MODAL_TOKEN_ID`
@@ -208,9 +234,13 @@ white book, …); see [`PAGES.md`](PAGES.md).
    ```
    The workflow executes font assembly, statistics snapshot baking, text-page
    building from the Google Docs (`scripts/build_pages.py`, which calls the
-   deployed API), schema migration validation, and CDN deployment. A run started
-   from **Site pages → Publish** passes `site_only=true` and skips the migrations
-   and the API deploy.
+   deployed API), schema migration validation, then **`scripts/build_site.py`**,
+   which reads the site's mode from the database: *Coming soon* and *See you
+   next year* publish the landing page at `/` and the full site at `/_admin/`;
+   *Open* publishes the full site at `/`. A run started from **Settings → Site**
+   or **Site pages → Publish** passes `site_only=true` and skips the migrations
+   and the API deploy; so does the daily 14:00 UTC run that refreshes the
+   statistics.
 
 ---
 

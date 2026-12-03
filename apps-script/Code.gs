@@ -1,24 +1,20 @@
 /**
- * The Drive puppet.
+ * The Apps Script puppet: the backend's hands inside Google.
  *
- * This exists for exactly one reason: only Apps Script can act as Timothy's
- * Google identity and write to his personal Drive under his 5 TB quota. Modal
- * cannot, absent domain-wide delegation. That is the whole justification, and
- * nothing else should ever be added here.
+ * It runs on the convention's Google account (state.uhsjcl@gmail.com, managed
+ * with clasp and deployed by .github/workflows/apps-script.yml). Modal cannot
+ * act as a Google account without domain-wide delegation; this script can.
  *
- * `send` is the one exception, and it is small: emailed sign-in codes, a
- * sponsor's registration confirmation, and the alert to the chairs when a
- * sponsor changes their address on first sign-in (backend/lib/mail.py). It
- * sends from the `state@uhsjcl.org` alias, which must be a verified "Send mail
- * as" address of the account that deploys this script. If that is not the
- * Drive account, deploy a second copy of this script from the account that
- * has the alias and give its URL to Modal as MAIL_SCRIPT_URL / MAIL_SCRIPT_KEY.
+ * WHAT IT IS USED FOR NOW: `send` only. Emailed sign-in codes, and the alert
+ * to the Registration Chairs when a sponsor changes their sign-in address on
+ * first sign-in (backend/lib/mail.py). It sends from the `state@uhsjcl.org`
+ * alias, which must be a verified "Send mail as" address of this account.
  *
- * `convert` is the same justification applied to Google Docs: reading a Doc
- * that is shared only with that account, and writing the converted copy to its
- * Drive, are things only this script can do. It reads a Doc and writes ONE
- * public HTML file into the folder it is told; it never lists or changes
- * anything else.
+ * THE DRIVE OPERATIONS (`upload`, `fetch`, `list`, `mkdir`, `trash`,
+ * `convert`) are kept, tested and switched OFF: no contest folder is set in
+ * Settings, so nothing calls them. Where contest entries and photos will be
+ * stored is still being decided (docs/TODO.md); student uploads are not meant
+ * to live in a personal Google Drive.
  *
  * IT HOLDS NO CONFIGURATION. Folder IDs, filenames, and retention rules all
  * travel in the request payload from Modal. The ONE secret in Script Properties
@@ -26,13 +22,8 @@
  * anyone with the link" and otherwise has no way to know the caller is actually
  * our backend.
  *
- * WHAT IT MUST NEVER TOUCH
- *   The scanned medical forms and waivers. Those live in a SEPARATE per-school
- *   folder that a sponsor uploads to with their own Google account and shares
- *   manually with the Convention Presidents. The database stores only a URL
- *   string. Keeping the two roots physically separate means no future change to
- *   this automated path can widen access to minors' medical data by accident.
- *   Do not merge them for convenience.
+ * NOTHING ON PAPER COMES HERE. Waivers and medical forms are mailed on paper
+ * with the chapter's check and are never scanned or uploaded anywhere.
  *
  * SETUP
  *   1. Script Properties: set SHARED_KEY to a long random string, and set the

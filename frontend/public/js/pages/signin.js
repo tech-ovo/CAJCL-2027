@@ -178,52 +178,100 @@ export async function signInPage(host) {
 
     add(host, el("section", { class: "with-rail" },
       // Each heading and its text are ONE element. On a phone the rail becomes
-      // a wrapping row, and loose children wrapped wherever they fitted — so
-      // "Where codes come from" ended up indented beside the block above it.
+      // a wrapping row, and loose children wrapped wherever they fitted.
       el("div", { class: "rail" },
         el("div", { class: "rail__item" },
           el("p", { class: "label label--ink" }, "Signing in"),
           el("p", { class: "small muted" },
             "Scan the square code on your sheet with your phone camera and you "
             + "will not need to type anything at all.")),
-        // Everyone signs in the same way, but "ask your sponsor" is wrong
-        // advice for the sponsor, and worse advice for a convention chair.
-        // Say who issues a code to whom, once, plainly.
-        // A two-column list put the term and the answer in the same small
-        // capitals, so neither led — and squeezed the answers into a column
-        // narrow enough to wrap three words onto two lines. A heading with a
-        // line under it has the hierarchy the content already had.
-        // `label--ink`, not plain `label`: this one is a HEADING over the list
-        // beneath it, and the muted default made the heading fainter than the
-        // content it introduces.
         el("div", { class: "rail__item" },
-          el("p", { class: "label label--ink" }, "Where login tokens come from"),
-          el("div", { class: "rail-list" },
-            ...[["Delegates", "Your sponsor, or the join code on their handout"],
-                ["Chaperones", "Your chapter's sponsor"],
-                ["Sponsors", "A convention chair"],
-                ["Board", "A convention president"]].map(([who, source]) =>
-              el("p", { class: "small muted" },
-                el("strong", {}, who), el("br"), source))))),
+          el("p", { class: "label label--ink" }, "Students and adults"),
+          el("p", { class: "small muted" },
+            "Your sponsor gives you your chapter's join code once your signed "
+            + "paper forms are turned in. ",
+            el("a", { href: "#/join" }, "Join your chapter"),
+            " and you get a login token of your own.")),
+        el("div", { class: "rail__item" },
+          el("p", { class: "label label--ink" }, "Lost your login token?"),
+          el("p", { class: "small muted" },
+            "Your sponsor can issue a new one. The old one stops working the "
+            + "moment they do."))),
       el("div", {},
         el("h1", {}, "Sign in"),
         el("p", { class: "lede" },
           "Enter your login token. You will stay signed in on this device."),
         form,
         el("hr", { class: "hair" }),
-        // The newer, preferred way for a student to get started: no code of
-        // their own yet, just the chapter's.
-        el("p", { class: "small" },
-          "First time here? ",
-          el("a", { href: "#/join" }, "Join your chapter with its join code"),
+        el("h2", {}, "Sponsors"),
+        el("p", {},
+          "Your login token comes by email from a Registration Chair, after "
+          + "your chapter has started Convention registration on the ",
+          el("a", { href: "https://n442.fmphost.com/fmi/webd#", target: "_blank",
+                    rel: "noopener noreferrer" }, "CAJCL database"),
+          " and is confirmed in good standing. Questions about standing go to "
+          + "Ms. Masoni at ",
+          el("a", { href: "mailto:treasurer@cajcl.org" }, "treasurer@cajcl.org"),
           "."),
+        el("p", {},
+          "The email comes from ",
+          el("strong", {}, "state@uhsjcl.org"),
+          " within 24 hours of finishing that step. It holds your login token "
+          + "and your chapter's join code. If 24 hours have passed and nothing "
+          + "has arrived (check your spam folder first), write to ",
+          el("a", { href: "mailto:state@uhsjcl.org" }, "state@uhsjcl.org"),
+          "."),
+        el("p", {},
+          "Each time you sign in on a new device we also email you a six-digit "
+          + "code from the same address. Add state@uhsjcl.org to your contacts, "
+          + "or ask your school to allow it, so the code is not filtered out."),
+        el("hr", { class: "hair" }),
         el("p", { class: "small muted" },
-          "Lost your login token? Your sponsor can issue a new one. The old " +
-          "one stops working the moment they do."),
+          "Using a shared computer? Sign out when you are finished. The button "
+          + "is in the bar at the top of every page."),
         el("p", { class: "small muted" },
-          "Using a shared computer? Sign out when you are finished — the button " +
-          "is in the bar at the top of every page."))));
+          el("a", { href: "#/president" }, "Convention President sign-in")))));
   }
 
+  render();
+}
+
+/* The President sign-in (#/president): the yearly way in at /_admin/.
+ *
+ * Login tokens do not survive from one convention to the next, so a new year
+ * starts with nobody able to sign in. This emails a six-digit code to the
+ * Convention Presidents' shared address (fixed in backend/lib/site.py; changing
+ * it takes a commit) and opens the account that sets up the year: the public
+ * site's mode, the host chapters, and the board. */
+export async function presidentPage(host) {
+  let error = null;
+  function render() {
+    clear(host);
+    const send = button("Email me a sign-in code", {
+      variant: "btn--primary",
+      onclick: async () => {
+        try {
+          const result = await api.post("/auth/president", {});
+          await finishSignIn(host, result);
+        } catch (problem) {
+          error = problem.message;
+          render();
+        }
+      },
+    });
+    add(host, el("section", { style: "max-width:38rem" },
+      el("h1", {}, "Convention President sign-in"),
+      el("p", { class: "lede" },
+        "For the Convention Presidents, to set up the site each year: what the "
+        + "public sees, the host chapters, and the board."),
+      el("p", {},
+        "A six-digit code goes to the Convention Presidents' shared address "
+        + "(conventionpresident@cajcl.org). Everyone else signs in with their "
+        + "own login token."),
+      error ? errorSummary([error]) : null,
+      el("div", { class: "btn-row" }, send,
+        el("a", { class: "btn btn--quiet", href: "#/sign-in" },
+          "Sign in with a login token"))));
+  }
   render();
 }

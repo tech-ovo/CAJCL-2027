@@ -191,7 +191,7 @@ def test_database_drives_the_libsql_path_end_to_end(tmp_path, monkeypatch):
 
     with db.tx() as tx:
         school_id = tx.insert("schools.create", (
-            "Remote Path High School", "HS", "chapter", "Irvine", 0, 0, None,
+            "Remote Path High School", "HS", "chapter", "Irvine", 0, 0, 0, None,
             None, clock.now_iso(), clock.now_iso()))
         tx.run("schools.stats_init", (school_id, clock.now_iso()))
         tx.audit("school.create", "Driver test created a chapter.",

@@ -1,61 +1,73 @@
-# The Drive puppet
+# The Apps Script puppet
 
-Roughly 300 lines that will essentially never change.
+The backend's hands inside Google. About 300 lines that will rarely change.
 
-## Why it exists
+## Why it exists, and what it does now
 
-Only Apps Script can act as Timothy's Google identity and write to his personal
-Drive under his 5 TB quota. Modal cannot, absent domain-wide delegation. That is
-the entire justification for this component. Nothing else belongs here.
+Modal cannot act as a Google account without domain-wide delegation; an Apps
+Script web app running *as* the convention account can. The script lives on
+**state.uhsjcl@gmail.com**, is kept in step with this folder by
+[clasp](https://github.com/google/clasp), and is deployed by
+`.github/workflows/apps-script.yml` (see *Deploying from GitHub* below).
 
-## What it does
+**Right now it only sends email** (`send`): the six-digit sign-in codes for
+sponsors and chairs, and the alert to the Registration Chairs when a sponsor
+changes their sign-in address the first time they sign in. Mail goes out from
+the `state@uhsjcl.org` alias. Nothing else is sent automatically: the welcome
+email with a sponsor's login token and the "your check arrived" email are
+*drafted* by the site and sent by a chair by hand.
 
-Seven operations — `upload`, `fetch`, `list`, `mkdir`, `trash`, `convert`, `send` — and it
-holds no configuration. Folder IDs, filenames, and retention rules all travel in the
-request payload from Modal. Every request carries an HMAC signature and a
-timestamp, and anything older than five minutes is rejected. The signed string
-is `ts.op.folderId.name.fileId`; `backend/lib/drive.py` builds the same one.
+The Drive operations — `upload`, `fetch`, `list`, `mkdir`, `trash`, `convert` —
+are still here and still tested, but **switched off**: no contest folder is set
+on the Settings page, so nothing calls them. Where contest entries (due March 6)
+and convention photos will be stored is undecided (see `docs/TODO.md`); student
+uploads are not meant to live in anyone's personal Drive. The rest of this file
+documents those operations for whoever turns them back on.
 
-`upload` files pre-convention contest entries under the automated contest
-root (Settings → *Drive folder ID for contest entries*), one folder per
-contest and then per chapter. `fetch` reads one back so a judge can see an
-entry through the site without being shared the folder, whose chapter
-subfolders would say whose it is. Apps Script caps a request at about 50 MB,
-which is why the site caps an upload at 20 MB (base64 adds a third).
+Every request carries an HMAC signature and a timestamp, and anything older
+than five minutes is rejected. The signed string is
+`ts.op.folderId.name.fileId`; `backend/lib/drive.py` and `backend/lib/mail.py`
+build the same one.
+
+`upload` files pre-convention contest entries under the contest root
+(Settings → *Drive folder ID for contest entries*), one folder per contest and
+then per chapter. `fetch` reads one back so a judge can see an entry through the
+site without being shared the folder. Apps Script caps a request at about
+50 MB, which is why the site caps an upload at 20 MB (base64 adds a third).
 
 `convert` turns a Google Doc into a cleaned HTML file for the site's text pages
-(`docs/PAGES.md`). The Doc's id travels in the signed `fileId` field, the output
-file's name in `name` and its folder in `folderId`. The script exports the Doc as a zip
-(HTML plus its pictures) through the Drive API (`UrlFetchApp`, hence the `script.external_request` scope
-in `appsscript.json`: **redeploying with it asks the account to re-authorise
-once**), cleans it in `cleanDocHtml` (no Apps Script services, so it runs in
-Node for the parity test in `backend/tests/test_site_pages.py`), rewrites the
-single file called `name` in that folder, and shares it "anyone with the link".
-After adding a permission to `appsscript.json` (as `convert` did), run `authorize`
-once from the editor to grant it, then deploy a **new version** of the existing
-deployment (a new deployment gets a new URL). Do not run `convert` or the other
-operations from the editor: they need the request the web app supplies.
-The Doc must be shared with the account that owns the script; if it is not, the
-error says which address to share it with. The site build cleans the result
-again, so this pass is a convenience, not the security boundary.
+(`docs/PAGES.md`). The site build cleans the result again, so this pass is a
+convenience, not the security boundary. After adding a permission to
+`appsscript.json`, run `authorize` once from the editor to grant it.
 
-`send` emails one message through GmailApp, from the `state@uhsjcl.org`
-alias: sign-in codes for sponsors and chairs, a sponsor's registration
-confirmation, and the alert to the chairs when a sponsor changes their address
-on first sign-in. Nothing else is sent automatically. The recipient is signed
-(as `name`) and so is a SHA-256 of the message (as `fileId`);
-`backend/lib/mail.py` builds both. See *Email* below.
+`send` emails one message through GmailApp. The recipient is signed (as `name`)
+and so is a SHA-256 of the message (as `fileId`). See *Email* below.
 
-## What it must never touch
+## Nothing on paper comes here
 
-The scanned **medical forms and waivers**. Those live in a separate per-school
-folder that the sponsor uploads to with their own Google account and shares
-manually with the Convention Presidents. The database stores nothing but a URL
-string, and no code in this repository reads that folder.
+Waivers and medical forms are paper only. Sponsors mail them with the chapter's
+check (Convention Book, Step 4); they are never scanned or uploaded, and no part
+of this system has a place to put them.
 
-Keeping the two Drive roots physically separate is deliberate: it means no
-future change to this automated path can widen access to minors' medical data by
-accident. **Do not merge them for convenience.**
+## Deploying from GitHub
+
+`.github/workflows/apps-script.yml` runs `clasp push` and then updates the
+existing web app deployment **in place** (same URL, new version) whenever
+`apps-script/` changes on `main`, or from the Actions tab. One-time setup, on
+any computer, signed in to state.uhsjcl@gmail.com:
+
+1. `npm install -g @google/clasp@2.4.2`, then `clasp login` (opens a browser and
+   writes `~/.clasprc.json`).
+2. In the Apps Script editor: **Project Settings → Script ID**, and
+   **Deploy → Manage deployments → (the web app) → Deployment ID**.
+3. In GitHub → Settings → Secrets and variables → Actions, add
+   `CLASPRC_JSON` (the whole contents of `~/.clasprc.json`), `CLASP_SCRIPT_ID`
+   and `CLASP_DEPLOYMENT_ID`.
+4. Actions → **Deploy Apps Script** → Run workflow. Then
+   `python scripts/check_puppet.py` prints the version now running.
+
+If `appsscript.json` gains a scope, someone must still open the editor once and
+run `authorize`: no workflow can click "Allow".
 
 ## Keeping this file and the live script in step
 

@@ -17,11 +17,10 @@ INSERT INTO people (
   first_name, middle_name, last_name, suffix, raw_name_input,
   grade, latin_level, meal, cell_phone,
   email, latin_knowledge, availability_note,
-  guardian_name, guardian_phone,
   code_hmac, code_prefix, pepper_version, code_issued_at,
   created_at, updated_at, roster_import_id,
   school_seq
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
           (SELECT COALESCE(MAX(school_seq), 0) + 1 FROM people WHERE school_id = ?));
 
 -- name: people.update_details
@@ -29,8 +28,7 @@ INSERT INTO people (
 -- they ask their sponsor -- which is enforced at the endpoint, not here.
 UPDATE people
 SET first_name = ?, middle_name = ?, last_name = ?, suffix = ?,
-    grade = ?, latin_level = ?, meal = ?, cell_phone = ?,
-    guardian_name = ?, guardian_phone = ?, updated_at = ?
+    grade = ?, latin_level = ?, meal = ?, cell_phone = ?, updated_at = ?
 WHERE id = ?;
 
 -- name: people.update_adult_details
@@ -91,7 +89,7 @@ SELECT school_id, person_type, status FROM people WHERE id = ?;
 -- name: people.existing_names_for_dedupe
 -- Feeds the parser's duplicate-in-roster check. Fetched ONCE and passed in, so
 -- duplicate detection never issues a query per pasted line.
-SELECT id, first_name, last_name, guardian_name, guardian_phone
+SELECT id, first_name, last_name
 FROM people
 WHERE school_id = ? AND status = 'active';
 
@@ -111,16 +109,6 @@ UPDATE people
 SET first_name = ?, middle_name = ?, last_name = ?,
     board_title = ?, updated_at = ?
 WHERE id = ?;
-
--- name: people.with_prefix
--- Everyone still holding a code with a given prefix, for the one-off reissue
--- that retired `ADM`. Not on any request path; runs once and reports.
-SELECT p.id, p.first_name, p.last_name, p.person_type, p.adult_type,
-       p.code_prefix, p.school_id, s.name AS school_name
-FROM people p
-JOIN schools s ON s.id = p.school_id
-WHERE p.code_prefix = ?
-ORDER BY s.name, p.last_name, p.first_name;
 
 -- name: people.set_board_title
 -- Just the title, for somebody who has only just been created.
@@ -175,9 +163,7 @@ SET first_name = 'REDACTED',
     grade = NULL,
     latin_level = NULL,
     meal = NULL,
-    cell_phone = 'REDACTED',
-    guardian_name = 'REDACTED',
-    guardian_phone = 'REDACTED',
+    cell_phone = NULL,
     code_hmac = ?,
     status = ?,
     cancelled_at = COALESCE(cancelled_at, ?),
@@ -221,3 +207,27 @@ UPDATE people SET approval = ?, updated_at = ? WHERE id = ?;
 -- Seeks the partial idx_people_approval, so it reads only the exceptions.
 SELECT COUNT(*) AS n FROM people
 WHERE school_id = ? AND approval = 'pending' AND status = 'active';
+
+-- name: people.sponsors_of_school
+-- A chapter's active sponsors, for the email drafts a chair sends by hand.
+-- `email` is where that sponsor's sign-in codes go.
+SELECT id, first_name, last_name, cell_phone,
+       COALESCE(login_email, email) AS email
+FROM people
+WHERE school_id = ? AND status = 'active' AND person_type = 'adult'
+  AND adult_type = 'sponsor' AND approval = 'approved'
+ORDER BY last_name, first_name;
+
+-- name: people.phone_directory
+-- Every active adult at an active chapter, with how to reach them, for the
+-- chairs' emergency phone lookup (GET /admin/phones). Filtered in Python: it is
+-- ~150 rows, and a chair types a chapter, a name OR a fragment of a number.
+-- Students are not here: no contact details are kept for them at all.
+SELECT p.id, p.first_name, p.last_name, p.adult_type, p.board_title,
+       p.cell_phone, COALESCE(p.login_email, p.email) AS email,
+       s.id AS school_id, s.name AS school_name, s.city AS school_city
+FROM people p
+JOIN schools s ON s.id = p.school_id
+WHERE p.person_type = 'adult'
+  AND p.adult_type IN ('sponsor', 'chaperone', 'scl', 'other')
+  AND p.status = 'active' AND p.approval <> 'denied';

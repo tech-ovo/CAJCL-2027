@@ -25,6 +25,7 @@ def invoice_cents(
     extra_adult_cents: int,
     adult_ratio: int,
     discount_cents: int = 0,
+    discount_percent: int = 0,
 ) -> int:
     """What a school owes, in cents.
 
@@ -49,19 +50,37 @@ def invoice_cents(
     is a separate question from whether they are billed -- the two ideas are
     deliberately two columns.
 
-    The discount is an ad-hoc reduction an admin sets by hand: a new-chapter
-    discount, a hardship arrangement, or the way a fee change gets honoured
-    after invoices have gone out. Floored at zero -- a discount larger than the
-    bill produces nothing owed, never a credit.
+    `adults_billable` already leaves out SCL members, who are never charged.
+
+    Two discounts, both set by a chair: a percentage (the Convention Book's 75%
+    for a new school) taken off first, then a fixed amount (a hardship
+    arrangement, or the way a fee change gets honoured after invoices have gone
+    out). Floored at zero -- a discount larger than the bill produces nothing
+    owed, never a credit.
     """
     if billing_exempt:
         return 0
 
+    gross = gross_cents(delegates_billable=delegates_billable,
+                        adults_billable=adults_billable,
+                        delegate_cents=delegate_cents,
+                        extra_adult_cents=extra_adult_cents,
+                        adult_ratio=adult_ratio)
+    return max(0, gross - percent_off(gross, discount_percent) - max(0, discount_cents))
+
+
+def gross_cents(*, delegates_billable: int, adults_billable: int,
+                delegate_cents: int, extra_adult_cents: int, adult_ratio: int) -> int:
     delegate_total = delegate_cents * delegates_billable
     free_adults = math.ceil(delegates_billable / adult_ratio) if adult_ratio else 0
     chargeable_adults = max(0, adults_billable - free_adults)
-    gross = delegate_total + extra_adult_cents * chargeable_adults
-    return max(0, gross - max(0, discount_cents))
+    return delegate_total + extra_adult_cents * chargeable_adults
+
+
+def percent_off(gross: int, percent: int) -> int:
+    """Whole cents, rounded half up: 75% of $140.00 is $105.00 exactly."""
+    percent = max(0, min(100, int(percent or 0)))
+    return (gross * percent + 50) // 100
 
 
 def billable_counts(counts: dict) -> tuple[int, int]:
@@ -74,8 +93,9 @@ def billable_counts(counts: dict) -> tuple[int, int]:
     into a credit nobody intends to refund.
     """
     delegates = counts["delegates_active"] + counts["delegates_cancelled_paid"]
-    adults = counts["adults_active"] + counts["adults_cancelled_paid"]
-    return delegates, adults
+    adults = (counts["adults_active"] + counts["adults_cancelled_paid"]
+              - counts.get("adults_scl", 0))
+    return delegates, max(0, adults)
 
 
 # --- On changing a fee mid-cycle -------------------------------------------
@@ -128,6 +148,7 @@ def recompute_school(tx: Tx, school_id: int, *, settings: dict) -> dict:
         "meal_none": counts.get("meal_none") or 0,
         "adults_sponsors": counts.get("adults_sponsors") or 0,
         "adults_chaperones": counts.get("adults_chaperones") or 0,
+        "adults_scl": counts.get("adults_scl") or 0,
         # Students who joined with the chapter's join code and are waiting for
         # their sponsor. In NO other figure here: not billed, not fed, not in
         # the public count. See migration 011.
@@ -135,7 +156,15 @@ def recompute_school(tx: Tx, school_id: int, *, settings: dict) -> dict:
     }
 
     delegates_billable, adults_billable = billable_counts(numbers)
-    discount = int(school["discount_cents"] or 0)
+    fees = dict(delegates_billable=delegates_billable,
+                adults_billable=adults_billable,
+                delegate_cents=int(settings["fee.delegate_cents"]),
+                extra_adult_cents=int(settings["fee.extra_adult_cents"]),
+                adult_ratio=int(settings["fee.adult_ratio"]))
+    gross = gross_cents(**fees)
+    percent = int(school["discount_percent"] or 0)
+    fixed = max(0, int(school["discount_cents"] or 0))
+    discount = 0 if school["billing_exempt"] else min(gross, percent_off(gross, percent) + fixed)
 
     owed = invoice_cents(
         delegates_billable=delegates_billable,
@@ -144,7 +173,8 @@ def recompute_school(tx: Tx, school_id: int, *, settings: dict) -> dict:
         delegate_cents=int(settings["fee.delegate_cents"]),
         extra_adult_cents=int(settings["fee.extra_adult_cents"]),
         adult_ratio=int(settings["fee.adult_ratio"]),
-        discount_cents=discount,
+        discount_cents=fixed,
+        discount_percent=percent,
     )
 
     # An organization is not a chapter: SCL, members at large. They have no
@@ -168,7 +198,7 @@ def recompute_school(tx: Tx, school_id: int, *, settings: dict) -> dict:
         numbers["meal_gluten_free"], numbers["meal_unanswered"],
         numbers["meal_none"],
         numbers["adults_sponsors"], numbers["adults_chaperones"],
-        numbers["delegates_pending"],
+        numbers["adults_scl"], numbers["delegates_pending"],
         discount, owed, paid, clock.now_iso(),
     ))
 

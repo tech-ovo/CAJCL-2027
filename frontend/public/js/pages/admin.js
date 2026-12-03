@@ -17,7 +17,7 @@ import { add, el, clear, field, input, select, button, errorSummary, table,
 import { state, route, adopt, hasScope } from "../main.js";
 
 export async function adminPage(host) {
-  let tab = "settings";
+  let tab = "site";
   let settings = null;
   let message = null;
   let errors = [];
@@ -45,7 +45,7 @@ export async function adminPage(host) {
         "layout are the only things that still live in the repository."),
 
       el("nav", { class: "nav", "aria-label": "Settings sections" },
-        ...[["settings", "Values"], ["documents", "Printed wording"],
+        ...[["site", "Site"], ["settings", "Values"], ["documents", "Printed wording"],
             ["announcements", "Announcements"], ["catalog", "Catalog"],
             ["roles", "Roles"],
             ["ops", "Operations"]].map(([key, label]) => {
@@ -77,7 +77,8 @@ export async function adminPage(host) {
       errors.length ? errorSummary(errors) : null,
     );
 
-    if (tab === "settings") renderSettings();
+    if (tab === "site") renderSite();
+    else if (tab === "settings") renderSettings();
     else if (tab === "documents") renderDocuments();
     else if (tab === "announcements") renderAnnouncements();
     else if (tab === "catalog") renderCatalog();
@@ -431,6 +432,7 @@ export async function adminPage(host) {
     const groups = {};
     for (const row of settings.settings) {
       if (row.key.startsWith("ops.")) continue;   // Operations tab owns these
+      if (row.key.startsWith("site.")) continue;  // and the Site tab these
       if (!groups[row.group_name]) groups[row.group_name] = [];
       groups[row.group_name].push(row);
     }
@@ -542,6 +544,7 @@ export async function adminPage(host) {
         "A line starting with - makes a bullet."));
 
     for (const document_ of settings.documents) {
+      if (document_.key.startsWith("landing_")) continue;   // the Site tab
       const body = el("textarea", {
         id: `doc-${document_.key}`,
         "aria-label": document_.title,
@@ -752,6 +755,14 @@ export async function adminPage(host) {
           "Anybody on any roster. They keep their own code and their own "
           + "registration; the role is granted on top."),
         grantForm(roles.roles)),
+
+      el("section", { class: "panel", style: "margin-bottom:1.5rem" },
+        el("h2", {}, "Add a board member who is on no roster yet"),
+        el("p", { class: "muted" },
+          "The first job of a new year: the host chapter's chairs. They get a "
+          + "login token, shown once, and their sign-in codes go to the email "
+          + "you give. Chairs cannot change that address themselves."),
+        newBoardForm(roles.roles)),
 
       el("hr", { class: "hair" }));
 
@@ -1080,6 +1091,159 @@ export async function adminPage(host) {
   }
 
   /* -------------------------------------------------------------------- */
+
+  /* ---------------------------------------------------------------------
+   * Site: what the public sees at the root of the domain.
+   * ------------------------------------------------------------------ */
+
+  /* Coming soon / Open / See you next year. Saving rebuilds the site through
+   * GitHub Actions, about two minutes, because the landing page is a static
+   * page that never waits for Modal. While it is Coming soon, this whole site
+   * lives at /_admin/ for the chairs getting ready. See backend/lib/site.py. */
+  async function renderSite() {
+    const data = await api.get("/admin/site");
+    let mode = data.mode;
+    const texts = {};
+    for (const name of ["coming_soon", "next_year"]) {
+      texts[name] = {
+        title: input({ id: `landing-${name}-title`,
+                       value: data.landing[name].title }),
+        body: el("textarea", { id: `landing-${name}-body`, rows: "9" },
+                 data.landing[name].body),
+      };
+    }
+    const result = el("div", { "aria-live": "polite" });
+
+    const MODES = [
+      ["coming_soon", "Coming soon",
+       "The public sees the landing page below. This full site is at "
+       + "state.uhsjcl.org/_admin/ for chairs getting ready. Use it until "
+       + "registration opens."],
+      ["open", "Open",
+       "Registration is open: the full site is at state.uhsjcl.org."],
+      ["next_year", "See you next year",
+       "After the convention: the second landing page below. The full site "
+       + "stays at /_admin/."],
+    ];
+
+    const landingEditor = (name, heading) => el("section", { class: "panel",
+                                                             style: "margin-bottom:1.5rem" },
+      el("h3", {}, heading),
+      field({ id: `landing-${name}-title`, label: "Headline", control: texts[name].title,
+              wide: true }),
+      field({ id: `landing-${name}-body`, label: "Text", control: texts[name].body,
+              wide: true,
+              help: "Blank lines separate paragraphs. *Italic*, **bold**, and "
+                  + "[a link](https://...). A paragraph of only links becomes "
+                  + "a row of buttons." }));
+
+    add(host,
+      el("h2", {}, "What the public sees"),
+      el("p", { class: "muted" },
+        `Saving rebuilds the site, which takes about two minutes. Signing in `
+        + `here as the Convention Presidents sends a code to `
+        + `${data.president_email}.`),
+      el("fieldset", { style: "margin-bottom:1.5rem" },
+        el("legend", { class: "label label--ink" }, "Mode"),
+        ...MODES.map(([value, label, why]) => el("label", { class: "choice" },
+          el("input", { type: "radio", name: "site-mode", value,
+                        checked: mode === value || null,
+                        onchange: () => { mode = value; } }),
+          el("span", {},
+            el("span", { class: "choice__name" }, label),
+            el("span", { class: "choice__why" }, why))))),
+      landingEditor("coming_soon", "Coming soon page"),
+      landingEditor("next_year", "See you next year page"),
+      el("div", { class: "btn-row" },
+        button("Save and rebuild the site", {
+          variant: "btn--primary",
+          onclick: async () => {
+            clear(result);
+            try {
+              const saved = await api.put("/admin/site", {
+                mode,
+                landing: Object.fromEntries(Object.entries(texts).map(
+                  ([name, t]) => [name, { title: t.title.value,
+                                          body: t.body.value }])),
+              });
+              add(result, saved.rebuild.ok
+                ? el("p", {}, "Saved. The site is rebuilding and should change "
+                    + "within about two minutes. ",
+                    el("a", { href: saved.rebuild.url, target: "_blank",
+                              rel: "noopener noreferrer" }, "Watch the rebuild"), ".")
+                : el("p", {}, "Saved, but the rebuild did not start: "
+                    + saved.rebuild.error));
+            } catch (error) {
+              add(result, errorSummary(error.errors && error.errors.length
+                ? error.errors : [error.message]));
+            }
+          },
+        })),
+      result);
+  }
+
+  /* A board member who is on no roster: name, chapter, student or adult,
+   * title, roles, sign-in email. Their login token is shown once. */
+  function newBoardForm(allRoles) {
+    const first = input({ id: "board-first" });
+    const last = input({ id: "board-last" });
+    const chapter = select([["", "Choose a chapter…"]], { id: "board-school" });
+    const kind = select([["delegate", "Student"], ["adult", "Adult"]], { id: "board-kind" });
+    const title = input({ id: "board-title", placeholder: "Registration Chair" });
+    const email = input({ id: "board-email", type: "email" });
+    const chosen = new Set();
+    const out = el("div", { "aria-live": "polite" });
+
+    api.get("/admin/schools").then((data) => {
+      for (const school of data.schools) {
+        add(chapter, el("option", { value: String(school.id) }, school.name));
+      }
+    }).catch(() => { /* surfaces on submit */ });
+
+    const roleBoxes = el("div", { class: "grid" },
+      ...allRoles.filter((r) => !["sponsor", "delegate", "chapter_leader"].includes(r.key))
+        .map((role) => el("label", { class: "choice span-4" },
+          el("input", { type: "checkbox", onchange: (e) => {
+            if (e.target.checked) chosen.add(role.key); else chosen.delete(role.key);
+          } }),
+          el("span", {}, el("span", { class: "choice__name" }, role.name)))));
+
+    return el("div", {},
+      el("div", { class: "grid" },
+        el("div", { class: "span-4" }, field({ id: "board-first", label: "First name", control: first })),
+        el("div", { class: "span-4" }, field({ id: "board-last", label: "Last name", control: last })),
+        el("div", { class: "span-4" }, field({ id: "board-kind", label: "Student or adult", control: kind })),
+        el("div", { class: "span-4" }, field({ id: "board-school", label: "Chapter", control: chapter })),
+        el("div", { class: "span-4" }, field({ id: "board-title", label: "Title", control: title })),
+        el("div", { class: "span-4" }, field({ id: "board-email", label: "Sign-in email", control: email }))),
+      el("p", { class: "label label--ink" }, "Roles"),
+      roleBoxes,
+      el("div", { class: "btn-row" },
+        button("Add them", {
+          variant: "btn--primary",
+          onclick: async () => {
+            clear(out);
+            try {
+              const made = await api.post("/admin/board", {
+                first_name: first.value, last_name: last.value,
+                school_id: Number(chapter.value || 0), person_type: kind.value,
+                board_title: title.value, email: email.value,
+                roles: [...chosen],
+              });
+              add(out, el("div", { class: "panel", role: "status" },
+                el("p", {}, `${made.first_name} ${made.last_name} added. Their `
+                  + "login token, shown once:"),
+                el("p", { class: "tabula__code mono", style: "font-size:1.5rem" }, made.code),
+                el("p", { class: "small muted" },
+                  `Send it to them yourself. Sign-in codes will go to ${made.email}.`)));
+            } catch (error) {
+              add(out, errorSummary(error.errors && error.errors.length
+                ? error.errors : [error.message]));
+            }
+          },
+        })),
+      out);
+  }
 
   async function renderOps() {
     const warm = await api.get("/admin/warm");

@@ -213,26 +213,21 @@ def test_an_expired_or_someone_elses_trust_is_ignored(fx, client, outbox):
 # Addresses: preset, first-time change, lock
 # ---------------------------------------------------------------------------
 
-def test_a_sponsors_first_code_locks_their_address_and_confirms(fx, client, outbox):
+def test_a_sponsors_first_code_locks_their_address(fx, client, outbox):
     challenge = challenge_for(client, fx, "uni_sponsor")
     assert challenge["can_change_email"] is True
+    sent = len(outbox)
     verify(client, challenge["challenge"], latest_code(outbox))
 
     row = person(fx, fx.uni_sponsor_id)
     assert row["login_email"] == "sponsor@example.edu"
     assert row["login_email_locked_at"]
-    assert row["registration_confirmed_at"]
-    confirmation = outbox[-1]
-    assert confirmation["to"] == "sponsor@example.edu"
-    assert "University High School" in confirmation["subject"]
-    assert fx.join_codes["University High School"] in confirmation["text"]
+    # The ONLY automatic emails are sign-in codes and the change alert: no
+    # "registration confirmed" email (a chair sends the welcome by hand).
+    assert len(outbox) == sent
 
-    # Only once.
-    sent = len(outbox)
     again = challenge_for(client, fx, "uni_sponsor")
     assert again["can_change_email"] is False
-    verify(client, again["challenge"], latest_code(outbox))
-    assert len(outbox) == sent + 1  # the code, and no second confirmation
 
     refused = client.post("/auth/verify/email", json={
         "challenge": challenge_for(client, fx, "uni_sponsor")["challenge"],

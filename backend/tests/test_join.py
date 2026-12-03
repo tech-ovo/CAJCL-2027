@@ -199,7 +199,8 @@ def test_a_new_chapter_gets_a_code_the_chair_can_forward(fx, client):
 def test_the_sponsor_account_response_carries_the_join_code(fx, client):
     chair = bearer(fx.sign_in("chair"))
     response = client.post(f"/admin/schools/{fx.other_id}/people", headers=chair,
-                           json={"first_name": "New", "last_name": "Sponsor"})
+                           json={"first_name": "New", "last_name": "Sponsor",
+                                 "email": "new.sponsor@example.edu"})
     assert response.status_code == 200
     assert response.json()["join_code"] == code_of(fx, "Rival High School")
 

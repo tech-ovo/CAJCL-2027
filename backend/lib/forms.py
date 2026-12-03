@@ -150,6 +150,8 @@ def save_activity_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -
     grade = payload.get("grade")
     latin_level = payload.get("latin_level")
     meal = payload.get("meal")
+    if actor.person_id == person["id"]:
+        grade, latin_level = _locked_basics(person, grade, latin_level)
     _check_delegate_basics(person["school_level"], grade, latin_level, meal)
 
     item_ids = [int(i) for i in payload.get("selected", [])]
@@ -268,6 +270,30 @@ def _paper_state(tx: Tx, person_id: int) -> dict:
     """Which paper forms have been ticked, as a plain map."""
     rows = tx.all("forms.paper_for_person", (person_id,))
     return {row["form_type"]: bool(row["received"]) for row in rows}
+
+
+def _locked_basics(person: dict, grade, latin_level):
+    """A delegate's own grade and Latin level, once set, are the sponsor's.
+
+    Convention Book, Step 3: "Once a student sets their name, grade, and Latin
+    level, only the sponsor can change those details." A value not yet set (a
+    student added by a pasted roster without one) may be filled in once.
+    """
+    def same(a, b):
+        return str(a) == str(b) if a is not None and b is not None else a == b
+
+    problems = []
+    if person["grade"] is not None:
+        if grade is not None and not same(grade, person["grade"]):
+            problems.append("Your grade is set. Ask your sponsor to change it.")
+        grade = person["grade"]
+    if person["latin_level"]:
+        if latin_level and latin_level != person["latin_level"]:
+            problems.append("Your Latin level is set. Ask your sponsor to change it.")
+        latin_level = person["latin_level"]
+    if problems:
+        raise catalog.ValidationError(problems)
+    return grade, latin_level
 
 
 def _check_delegate_basics(school_level: str, grade, latin_level, meal) -> None:
