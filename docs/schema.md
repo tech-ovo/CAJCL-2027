@@ -100,6 +100,9 @@ CREATE TABLE people (
   -- Allowed on a student only while they hold a chair role (twofactor.py).
   login_email           TEXT,
   login_email_locked_at TEXT,
+  -- Migration 004: added after activity sheets were due, into a place opened
+  -- by removing someone (roster.check_substitution).
+  is_substitute         INTEGER NOT NULL DEFAULT 0 CHECK (is_substitute IN (0, 1)),
   CHECK (person_type = 'adult'    OR adult_type IS NULL),
   CHECK (person_type = 'delegate' OR (grade IS NULL AND latin_level IS NULL)),
   CHECK (person_type = 'adult'    OR (email IS NULL AND cell_phone IS NULL AND latin_knowledge IS NULL AND availability_note IS NULL))
@@ -343,6 +346,9 @@ CREATE TABLE school_stats (
   adults_sponsors          INTEGER NOT NULL DEFAULT 0,
   adults_chaperones        INTEGER NOT NULL DEFAULT 0,
   adults_scl               INTEGER NOT NULL DEFAULT 0,  -- never billed, outside the 1:10 ratio
+  substitutes              INTEGER NOT NULL DEFAULT 0,  -- migration 004
+  delegates_sub_free       INTEGER NOT NULL DEFAULT 0,  -- substitutes in already-paid places
+  adults_sub_free          INTEGER NOT NULL DEFAULT 0,
   arrived_at               TEXT,
   delegates_pending        INTEGER NOT NULL DEFAULT 0
 );

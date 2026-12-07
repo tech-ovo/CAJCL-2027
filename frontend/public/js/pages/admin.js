@@ -718,6 +718,9 @@ export async function adminPage(host) {
               render: (row) => cell(row, "position",
                 row.board_title || row.adult_type_other || "—") },
             { key: "school_name", label: "Chapter" },
+            { key: "sign_in_email", label: "Sign-in email",
+              render: (row) => row.sign_in_email
+                || el("span", { class: "muted" }, "none (cannot sign in)") },
             { key: "role_names", label: "Roles",
               render: (row) => cell(row, "roles",
                 (row.role_names || "").split(",").filter(Boolean).join(", ")
@@ -735,6 +738,12 @@ export async function adminPage(host) {
                 button("Roles", {
                   variant: "btn--small",
                   onclick: () => editRoles(row, roles.roles),
+                }),
+                // Chairs cannot set their own: their sign-in codes go where a
+                // President (or a Registration Chair) says.
+                button("Sign-in email", {
+                  variant: "btn--small btn--quiet",
+                  onclick: () => setSignInEmail(row),
                 })) },
           ], board.people, { caption: "Board members and their roles" })
         : el("p", { class: "muted" }, "Nobody has been given a role yet."),
@@ -1180,6 +1189,24 @@ export async function adminPage(host) {
           },
         })),
       result);
+  }
+
+  async function setSignInEmail(row) {
+    const value = await ask({
+      title: `Sign-in email for ${row.first_name} ${row.last_name}`,
+      body: "Their six-digit sign-in codes go here. They cannot change it "
+          + "themselves.",
+      label: "Email", value: row.sign_in_email || "",
+      confirmLabel: "Save",
+    });
+    if (value === null || value === undefined) return;
+    try {
+      await api.post(`/admin/people/${row.id}/login-email`, { email: value.trim() });
+      clear(host);
+      render();
+    } catch (error) {
+      await tell({ body: error.message });
+    }
   }
 
   /* A board member who is on no roster: name, chapter, student or adult,

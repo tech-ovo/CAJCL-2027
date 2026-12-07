@@ -147,6 +147,8 @@ SELECT
        p.id, p.first_name, p.middle_name, p.last_name,
        p.adult_type, p.adult_type_other, p.board_title, p.status,
        p.school_id, s.name AS school_name,
+       COALESCE(p.login_email, CASE WHEN p.person_type = 'adult' THEN p.email END)
+         AS sign_in_email,
        (SELECT group_concat(r2.key) FROM person_roles pr2
           JOIN roles r2 ON r2.id = pr2.role_id
          WHERE pr2.person_id = p.id)  AS role_keys,

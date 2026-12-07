@@ -84,7 +84,7 @@ export async function privacyPage(host) {
       "We use these services to run the site: GitHub (the website), Modal "
       + "(the server), a hosted database service and Gmail (sign-in codes). The "
       + "website's code is public; it contains no personal information or "
-      + "passwords. Write to us for the full list."),
+      + "passwords. Full list: state@uhsjcl.org."),
 
     el("h2", {}, "We never sell or profile"),
     el("p", {},

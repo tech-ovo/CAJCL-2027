@@ -127,15 +127,15 @@ person_roles  ──>  roles  ──>  role_scopes  ──>  [Route Guard Evalua
 
 ---
 
-## 8. Certamen Practice Arena Security Gap Analysis
+## 8. Certamen Practice Arena
 
-**Planned fix (after launch, `docs/carl/launch-plan.md` F1):** rebuild the arena as an ordinary page of the site behind the normal sign-in, in the main database, and delete the routes below. Until then:
-
-The Certamen practice arena (`certamen-bot/`, `/certamen/*` endpoints) operates as an auxiliary service with a separate security baseline:
-
-| Identified Vulnerability | Root Cause Analysis | Remediation Milestone |
-| :--- | :--- | :--- |
-| **Insecure Profile Override** | `POST /certamen/sync-user` updates user profiles without verifying existing PIN credentials. | Require current PIN validation before profile updates. |
-| **Plaintext PIN Storage** | PIN values are stored unhashed in the auxiliary database. | Implement Argon2id / HMAC-SHA256 PIN hashing; remove PIN reflection from API responses. |
-| **Unauthenticated Question Erasure** | `POST /certamen/questions/batch` with `replace=true` executes unauthenticated table truncation. | Restrict question management endpoints to verified `academics` or `*` scopes. |
-| **Audit Logging Exemption** | Certamen database transactions bypass standard `Tx` auditing logic. | Route Certamen state mutations through standard transactional logging. |
+Fixed in December 2026. The arena is now a page of the site (`#/certamen`)
+behind the normal sign-in, open only to approved delegates with a submitted
+activity sheet. The old unauthenticated `/certamen/*` routes (profile
+overwrite, plaintext PINs, unauthenticated question deletion) are deleted.
+Answers are checked on the server and never sent before the delegate answers.
+The question bank stays in its own Turso database so practising cannot use up
+the registration database's read quota; that database stores only person and
+chapter ids and counts. `modal run backend/app.py::certamen_cleanup` drops the
+old arena's user and PIN tables. Questions are imported only from a terminal
+(`scripts/import_certamen_questions.py`).

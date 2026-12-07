@@ -213,6 +213,11 @@ def commit(tx: Tx, school: dict, actor: auth.Principal, raw_text: str,
     if not rows:
         raise RosterError("There is nobody in that list to add.")
 
+    delegates_in = sum(1 for r in rows if r.get("person_type", "delegate") == "delegate")
+    substitute = (check_substitution(tx, school, actor, "delegate", delegates_in)
+                  | check_substitution(tx, school, actor, "adult",
+                                       len(rows) - delegates_in))
+
     created_at = clock.now_iso()
     import_id = tx.insert("roster.import_create", (
         school["id"], actor.person_id, key, raw_text, len(rows), len(rows), created_at,
@@ -222,6 +227,8 @@ def commit(tx: Tx, school: dict, actor: auth.Principal, raw_text: str,
     for row in rows:
         created.append(_insert_person(tx, school, row, created_at,
                                       import_id=import_id))
+        if substitute:
+            mark_substitute(tx, created[-1]["id"])
 
     delegates = sum(1 for r in rows if r.get("person_type") == "delegate")
     adults = len(rows) - delegates
@@ -404,6 +411,66 @@ def restore(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
     stats.recompute(tx, school["id"], settings=settings.fee_settings(tx))
 
 
+# ---------------------------------------------------------------------------
+# Substitutes (migration 004)
+# ---------------------------------------------------------------------------
+#
+# Until activity sheets are due (`deadline.forms_due`, February 13), a sponsor
+# adds whoever they like. After it, every person they add is a SUBSTITUTE, and
+# there must be a free place: each person removed after the due date opens one
+# place of the same kind (student or adult). There is no "swap" action; remove,
+# then add. After `deadline.substitutions` (February 26) a sponsor can add
+# nobody. Registration Chairs and Presidents are not limited (the Friday desk
+# adds walk-ons), but what they add after the due date is a substitute too.
+
+def substitution_room(tx: Tx, school: dict, person_type: str) -> int:
+    due = stats._due(tx)
+    return int(tx.value("people.substitution_room",
+                        (school["id"], person_type, due, school["id"], person_type,
+                         school["id"]),
+                        default=0) or 0)
+
+
+def substitution_status(tx: Tx, school: dict) -> dict:
+    """For the roster: are we past the due date, and how many places are open."""
+    due = stats._due(tx)
+    closes = settings.get(tx, "deadline.substitutions")
+    if not clock.is_past(due):
+        return {"active": False}
+    return {"active": True, "due": due, "closes": closes,
+            "closed": bool(closes and clock.is_past(closes)),
+            "delegates": max(0, substitution_room(tx, school, "delegate")),
+            "adults": max(0, substitution_room(tx, school, "adult"))}
+
+
+def check_substitution(tx: Tx, school: dict, actor: auth.Principal,
+                       person_type: str, count: int = 1) -> bool:
+    """Call BEFORE adding `count` people of one kind. Returns True when they
+    will be substitutes; raises RosterError when a sponsor has no room."""
+    if count <= 0 or not clock.is_past(stats._due(tx)):
+        return False
+    if actor.scopes & {"*", "registration"}:
+        return True
+    closes = settings.get(tx, "deadline.substitutions")
+    if closes and clock.is_past(closes):
+        raise RosterError(
+            f"Substitutions closed on {clock.render_local(closes, with_time=False)}. "
+            "For a change now: state@uhsjcl.org.")
+    room = substitution_room(tx, school, person_type)
+    if room < count:
+        kind = "student" if person_type == "delegate" else "adult"
+        raise RosterError(
+            f"Activity sheets were due on "
+            f"{clock.render_local(stats._due(tx), with_time=False)}, so a new "
+            f"{kind} can only replace someone. Remove the {kind} they replace "
+            f"first; that opens a place." + (f" ({room} open now.)" if room > 0 else ""))
+    return True
+
+
+def mark_substitute(tx: Tx, person_id: int) -> None:
+    tx.run("people.set_substitute", (1, clock.now_iso(), person_id))
+
+
 def approve(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
     """A sponsor accepting a student who joined with the chapter's join code.
 
@@ -412,8 +479,11 @@ def approve(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
     point -- they have been filling in their forms all along.
     """
     if person.get("approval") != "pending":
-        raise RosterError("That student is not waiting for approval.")
+        raise RosterError("That person is not waiting for approval.")
+    substitute = check_substitution(tx, school, actor, person["person_type"])
     tx.run("people.set_approval", ("approved", clock.now_iso(), person["id"]))
+    if substitute:
+        mark_substitute(tx, person["id"])
     name = f"{person['first_name']} {person['last_name']}".strip()
     tx.audit(
         "person.approve",
@@ -586,6 +656,14 @@ def redact(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
     # 3d. Activities potluck: their offers to help.
     potluck.forget_person(tx, person_id)
     twofactor.forget_person(tx, person_id)
+
+    # 3e. Certamen arena: their points (a separate database, so best effort; it
+    # holds only ids and numbers, never a name).
+    try:
+        from . import certamen_db
+        certamen_db.forget_person(person_id)
+    except Exception as error:      # never block a redaction on the arena
+        print(f"[certamen] could not forget person {person_id}: {error}")
 
     # 4. Roster imports: scrub raw text if imported from a paste
     import_id = person.get("roster_import_id")

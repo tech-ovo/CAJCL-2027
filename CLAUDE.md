@@ -255,29 +255,38 @@ rules), then `docs/design.md` for the visual rules.
   (alt kept); the build `extract_images` writes them to `p/img/<hash>.ext` after a
   magic-byte check and `photos.strip_metadata` (limits: 4 MB each, 40 per page).
   Static pages show the signed-out menu. `.doc` styles are in `app.css`.
-- `certamen-bot/` — Certamen practice arena, React 19 + Vite 6 (no Tailwind,
-  no icon library). `npm run build` outputs to `frontend/public/certamen/`
-  (committed). Connected to a separate Turso database via Modal endpoints (`/certamen/...`)
-  and `src/services/tursoService.ts` (no Google Sheets); credentials live in Modal secrets
-  (`TURSO_CERTAMEN_DATABASE_URL`, `TURSO_CERTAMEN_AUTH_TOKEN`) with fallback to local `certamen.db`.
-  Questions are flattened to tossup format. The built page links the
-  site's `../tokens.css` and `../app.css` via a plugin in `vite.config.ts`; a dev middleware
-  serves them from `frontend/public`. Components reuse site classes; `src/index.css` has
-  only arena-specific rules, token-only. Sections are hash routes
-  (`#/arena`, `#/stats`, `#/leaderboard`, `#/bank`, `#/settings`); the
-  profile editor is a native `<dialog>`. The leaderboard ranks chapters only
-  (no individual scoreboard): `certamen_db.get_leaderboard` and the direct-Turso
-  path in `tursoService.ts` both `GROUP BY LOWER(TRIM(school))`, sum XP, and
-  never return usernames; placeholder chapters (`PLACEHOLDER_CHAPTERS`: guest
-  "Roma Antiqua Academy", "Independent") are left out. Chapter is free text,
-  required in the profile dialog.
+- Certamen practice (`#/certamen`, `js/pages/certamen.js`, delegate nav
+  "Certamen"): an ordinary site page (the React `certamen-bot/` is gone). Open
+  to APPROVED delegates whose activity sheet is submitted (`_arena_player` in
+  `api.py`). Endpoints `GET /me/certamen` (can_play, own score, chapter
+  leaderboard), `GET /me/certamen/question` (no answers sent),
+  `POST /me/certamen/answer` (checked server-side by `certamen_db.check_answer`).
+  The bank (~370k tossups) stays in its OWN Turso database
+  (`TURSO_CERTAMEN_DATABASE_URL/_AUTH_TOKEN`, local `certamen.db` fallback) with
+  `arena_scores` (person_id, school_id, answered, correct) and `arena_solved`
+  (one point per question per person). Random questions seek on rowid, never
+  ORDER BY RANDOM(). Leaderboard ranks chapters (names from the main DB by id).
+  Redaction calls `certamen_db.forget_person`. Import:
+  `scripts/import_certamen_questions.py`. `modal run backend/app.py::certamen_cleanup`
+  drops the old arena's user/PIN tables.
+- Substitutes (migration 004): after `deadline.forms_due` (Feb 13) every person
+  a sponsor adds or approves is `people.is_substitute = 1` and needs a free
+  place: people of that kind removed after the due date minus active
+  substitutes (`roster.check_substitution`, `people.substitution_room`); none
+  after `deadline.substitutions` (Feb 26); `registration`/`*` are not limited.
+  A substitute in an already-paid place is not billed (`school_stats.*_sub_free`).
+  `GET /sponsor/roster` returns `substitutions`. Activity sheets: the shown date
+  is `deadline.forms_due` (`forms.due_date`), the real lock `deadline.forms_lock`
+  (Mar 6), unadvertised.
+- Every email address in text is a mailto link automatically (`ui.js`
+  `appendText`; the landing page via `build_site._emphasis`).
 - Privacy and compliance: `docs/PRIVACY.md`, `docs/PRIVACY_POLICY.md`,
   `docs/COMPLIANCE.md`, and `docs/TERMS_OF_SERVICE.md` (updated Nov 2026 to
   match the 2027 CAJCL Convention Book and CAJCL leadership's guidelines:
   parental-consent-gated single-system model with full attendee names, paper-only
   waivers/medical forms mailed with the check and NOT scanned to Drive, sponsor
-  one-time codes on sign-in, private code repository, reliable Google Sheet
-  backup, Modal & Turso vetted, deletion April 12, 2027 keeping only person
+  one-time codes on sign-in, PUBLIC code repository (CAJCL confirmed Dec 2026),
+  Modal & Turso vetted, deletion April 12, 2027 keeping only person
   number + chapter + grade + level + placements). Diagram source
   `docs/privacy/data-flow.dot` (re-rendered `.svg`/`.pdf`).
   A change to what is collected, who sees it, where it goes, or how long it
@@ -295,7 +304,9 @@ rules), then `docs/design.md` for the visual rules.
   standard), `schema.md` (DDL & API spec), `stack.md` (architecture blueprint),
   `structure.md` (PRD & functional spec), `PAGES.md` (Google Docs text pages
   guide). Working notes, Q&A, and the active working tracker live in
-  `docs/carl/` (`launch-plan.md`, `notes.md`, `questions.md`, `todo.md`).
+  `docs/carl/` (`launch-plan.md` = the plan and the Later list,
+  `registration-guide.md`, Mr. Muth's `privacy-draft.md` and
+  `student-waiver-template-draft.md`, and our `suggestions.md` on them).
 - `apps-script/`, `scripts/`, `docs/`. `scripts/render_samples.py` renders sample PDFs and the welcome email. `scripts/seed.py` seeds demo data (`--reset` to wipe/re-migrate); seeds entries for Slogans & Publicity and a submitted ballot by Rosalind Achebe for English slogans (`contest_ballots`). Bulk question import: `python scripts/import_certamen_questions.py --file <path.json|path.csv>`.
 
 ## Checks
@@ -308,19 +319,17 @@ rules), then `docs/design.md` for the visual rules.
 - `backend/tests/test_site_pages.py` runs the Code.gs cleaner under `node` (skipped
   if node is absent).
 - `backend/tests/test_frontend.py` fails on any hex colour outside
-  `tokens.css`, including the Certamen build's CSS.
-- `cd certamen-bot && npm run lint && npm run build`.
+  `tokens.css`.
 
 ## Known loose ends
-- Google Drive is NOT used for the December 2026 launch: the Apps Script
-  (state.uhsjcl@gmail.com, deployed by `.github/workflows/apps-script.yml`)
-  only sends mail. Contest/photo storage must be chosen before entries open;
-  the Drive ops stay in code and tests.
-- Certamen is to be rebuilt as a normal site page in the main database
-  (`docs/carl/launch-plan.md` F1). Until then its routes are unauthenticated:
-  `sync-user` overwrites any PIN, PINs are plaintext and returned by `login`,
-  `questions/batch?replace` wipes the bank (`SECURITY.md` §8). `certamen-bot/bun.lock`
-  is stale.
+- The Apps Script (state.uhsjcl@gmail.com, deployed by
+  `.github/workflows/apps-script.yml`) sends mail, and since migration 004
+  `drive.contests_root` points at that account's folder, so contest entries,
+  photos and site pages go there once those features open. Mail shows "via
+  gmail.com" (consumer Gmail signs with gmail.com's DKIM; fixing it needs
+  Workspace for uhsjcl.org or a mail API).
+- The Apps Script key was committed once (Nov 2026, `apps-script/README.md`);
+  it must be rotated. Never put real URLs/keys in committed files.
 - Post-convention purge/archive ("Close the convention" panel) is not built
   yet; per-person redaction is (`lib/roster.py:redact`) — `PRIVACY.md` §8.
 - `scripts/render_samples.py` writes every PDF/email from a throwaway seeded

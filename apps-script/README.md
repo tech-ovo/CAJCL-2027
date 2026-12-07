@@ -259,9 +259,13 @@ chairs**; sign-in then needs the login token only.
 2. **Test it** from the repository root:
 
    ```bash
-   APPS_SCRIPT_URL="https://script.google.com/macros/s/AKfycbypNSr_AqwlcpOY-t4P1TBV8APYPqtq6hbOhCtdNhond__-dCZNi1p-OOX-RBGGy9Wl/exec" APPS_SCRIPT_KEY="uXd!_8,${=0nmQbE%I*cWuIb[yYf5h;t" python scripts/check_puppet.py --send-test jiayou.carl.liu@gmail.com
+   APPS_SCRIPT_URL="<the /exec URL>" APPS_SCRIPT_KEY="<the SHARED_KEY>" python scripts/check_puppet.py --send-test you@example.org
    ```
 
+   In PowerShell, set them first: `$env:APPS_SCRIPT_URL = "..."` and
+   `$env:APPS_SCRIPT_KEY = "..."`, then `python scripts/check_puppet.py --send-test you@example.org`.
+   **Never paste the real URL or key into this file or any other committed
+   file**: the repository is public.
    (or `MAIL_SCRIPT_URL`/`MAIL_SCRIPT_KEY` for a separate mail deployment).
    The email should arrive from `state@uhsjcl.org`. Then deploy Modal and run
    `modal run backend/app.py::doctor` to see the values the container has.

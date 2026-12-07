@@ -43,6 +43,7 @@ import { photosPage, photoContestPage } from "./pages/photos.js";
 import { potluckPage } from "./pages/potluck.js";
 import { schedulePage, scheduleEditorPage } from "./pages/schedule.js";
 import { olympikaPage } from "./pages/olympika.js";
+import { certamenPage } from "./pages/certamen.js";
 import { athleticsPage } from "./pages/athletics.js";
 import { sitePagesPage } from "./pages/sitepages.js";
 
@@ -66,7 +67,7 @@ const ROUTES = [
   [/^\/privacy$/,                privacyPage,       { public: true }],
   // Kept so an old link, a bookmark or a printed sheet still lands
   // somewhere. The arena is now reached from Resources.
-  [/^\/certamen$/,               () => { window.location.href = "certamen/"; }, { public: true }],
+  [/^\/certamen$/,               certamenPage,      { scope: "delegate" }],
   [/^\/account$/,                accountPage,       {}],
   [/^\/roster$/,                 rosterPage,        { scope: "sponsor" }],
   // A chair opening one chapter's roster. Same page, same endpoint -- the
@@ -571,7 +572,8 @@ function renderNav() {
 
     if (state.me.person_type === "delegate") {
       add(nav, ownLink("#/activity-sheet"), link("#/contests", "Contests"),
-          link("#/olympika", "Olympika"), link("#/photos", "Photos"));
+          link("#/olympika", "Olympika"), link("#/photos", "Photos"),
+          link("#/certamen", "Certamen"));
     } else if (state.me.person_type === "adult") {
       // NOT gated on scope. This used to be hidden from anyone holding `*`,
       // on the assumption that an administrator is not an attendee -- but a
@@ -621,10 +623,10 @@ function renderNav() {
       administrative.push(["#/athletics", "Athletics"]);
     }
     if (hasScope("logistics")) {
-      administrative.push(["#/schedule/edit", "Edit schedule"]);
+      administrative.push(["#/schedule/edit", "Schedule"]);
     }
     if (hasScope("registration") || hasScope("academics")) {
-      administrative.push(["#/site-pages", "Site pages"]);
+      administrative.push(["#/site-pages", "Pages"]);
     }
     if (hasScope("*")) {
       administrative.push(["#/admin", "Settings"], ["#/audit", "Log"]);
@@ -801,10 +803,8 @@ function renderNoAccess(scope) {
     el("h1", {}, "You do not have access to that page"),
     el("p", {}, "You are signed in — this page just needs a permission your "
               + `account does not carry (${scope}).`),
-    el("p", {}, "If it should, write to ",
-      el("a", { href: "mailto:state@uhsjcl.org" }, "state@uhsjcl.org"),
-      " and say which page you were trying to open. A convention president can "
-      + "grant it, and you will not need a new code."),
+    el("p", {}, "If it should: state@uhsjcl.org, with the page you were "
+      + "trying to open."),
     el("div", { class: "btn-row" },
       el("a", { class: "btn btn--primary", href: landingFor(state.me) },
         "Go to your own page"),

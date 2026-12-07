@@ -245,7 +245,7 @@ async def _validation(request: Request, exc: catalog.ValidationError):
 async def _mail_unavailable(request: Request, exc: mail.MailUnavailable):
     return JSONResponse({
         "error": "We could not send the email with your sign-in code. Try again "
-                 "in a few minutes, or write to state@uhsjcl.org.",
+                 "in a few minutes, or contact state@uhsjcl.org.",
         "kind": "mail"}, status_code=503)
 
 
@@ -601,7 +601,9 @@ def get_roster(school_id: int | None = Query(default=None),
         # sponsor.
         potluck_requests = [_potluck_request_view(r) for r in tx.all(
             "potluck.requests_for_school", (school["id"],))]
+        substitutions = roster.substitution_status(tx, school)
     return {
+        "substitutions": substitutions,
         "school": _school_public(school, principal),
         "people": people,
         "potluck_requests": potluck_requests,
@@ -657,7 +659,12 @@ def add_person(request: Request, payload: dict = Body(...),
                                                  "registration", writes=True)):
     with database().tx(request_id=request_id(request)) as tx:
         school = _school_of(tx, principal, payload.get("school_id"))
+        substitute = roster.check_substitution(
+            tx, school, principal, payload.get("person_type") or "delegate")
         created = roster._insert_person(tx, school, payload, clock.now_iso())
+        if substitute:
+            roster.mark_substitute(tx, created["id"])
+            created["is_substitute"] = 1
         name = f"{created['first_name']} {created['last_name']}".strip()
         tx.audit("person.create",
                  f"{principal.display_name} added {name} to {school['name']}.",
@@ -4278,7 +4285,7 @@ def academics_counts(principal: auth.Principal = guard("admin.academics.counts",
     for row in rows:
         row["chosen_hs"] = row["chosen"] - row["chosen_ms"]
     with database().read() as tx2:
-        deadline = settings.get(tx2, "deadline.forms_lock")
+        deadline = forms.due_date(tx2)
 
     return {
         "items": rows,
@@ -5384,78 +5391,88 @@ def health():
 
 
 # ===========================================================================
-# Certamen Arena -- Turso DB Proxy
+# Certamen practice arena (#/certamen)
 # ===========================================================================
+#
+# A page of the site, behind the site's own sign-in. Open to APPROVED delegates
+# whose activity sheet is in -- a small reward for finishing it. Every correct
+# tossup is one point for the delegate's chapter, once per question per
+# person; the leaderboard ranks chapters. The questions live in their own
+# database (lib/certamen_db.py); answers are checked HERE, so the browser is
+# never sent an answer before it has answered.
 
-@app.get("/certamen/ping")
-def certamen_ping():
+def _arena_player(tx, principal: auth.Principal) -> dict:
+    person = dict(tx.one("people.get", (principal.person_id,)) or {})
+    if person.get("person_type") != "delegate":
+        raise auth.ForbiddenError("The Certamen arena is for delegates.")
+    if person.get("approval") != "approved" or person.get("status") != "active":
+        raise catalog.ValidationError([
+            "The arena opens once your sponsor has approved you."])
+    own = tx.one("forms.own_completeness", (principal.person_id,))
+    if not (own and own["form_done"]):
+        raise catalog.ValidationError([
+            "Finish your Student Activity Sheet first; the arena opens when it "
+            "is submitted."])
+    return person
+
+
+@app.get("/me/certamen")
+def arena_home(principal: auth.Principal = guard("me.certamen", "delegate")):
+    """Can I play, my score, and the chapter standings."""
     from backend.lib import certamen_db
-    return certamen_db.ping()
+    with database().read() as tx:
+        try:
+            person = _arena_player(tx, principal)
+            reason = None
+        except (auth.ForbiddenError, catalog.ValidationError) as error:
+            person = dict(tx.one("people.get", (principal.person_id,)) or {})
+            reason = (error.errors[0] if isinstance(error, catalog.ValidationError)
+                      and error.errors else str(error))
+        names = {r["id"]: r["name"] for r in tx.all("schools.list")}
+    totals = certamen_db.chapter_totals()
+    board = sorted(
+        ({"school_id": r["school_id"], "chapter": names.get(r["school_id"]),
+          "correct": r["correct"] or 0, "players": r["players"] or 0,
+          "per_player": round((r["correct"] or 0) / r["players"], 1) if r["players"] else 0}
+         for r in totals if r["school_id"] in names),
+        key=lambda row: (-row["correct"], row["chapter"] or ""))
+    for rank, row in enumerate(board, 1):
+        row["rank"] = rank
+    return {"can_play": reason is None, "reason": reason,
+            "me": certamen_db.my_score(principal.person_id),
+            "my_school_id": person.get("school_id"),
+            "categories": list(certamen_db.CATEGORIES),
+            "difficulties": list(certamen_db.DIFFICULTIES),
+            "leaderboard": board}
 
 
-@app.get("/certamen/questions")
-def certamen_questions(
-    category: str = Query(default="all"),
-    difficulty: str = Query(default="all"),
-    level: str = Query(default="all"),
-    limit: int = Query(default=50),
-    random: bool = Query(default=True),
-    exclude: str = Query(default=""),
-):
+@app.get("/me/certamen/question")
+def arena_question(category: str = Query(default=""), difficulty: str = Query(default=""),
+                   principal: auth.Principal = guard("me.certamen.question", "delegate")):
     from backend.lib import certamen_db
-    diff = level if level != "all" else difficulty
-    exclude_ids = [i.strip() for i in exclude.split(",") if i.strip()] if exclude else []
-    questions = certamen_db.get_questions(
-        category=category,
-        difficulty=diff,
-        limit=limit,
-        random_order=random,
-        exclude_ids=exclude_ids,
-    )
-    return {"questions": questions}
+    with database().read() as tx:
+        _arena_player(tx, principal)
+    found = certamen_db.next_question(category or None, difficulty or None)
+    if found is None:
+        raise catalog.ValidationError(["There are no questions like that yet."])
+    return found
 
 
-@app.get("/certamen/leaderboard")
-def certamen_leaderboard(
-    category: str = Query(default="all"),
-    level: str = Query(default="all"),
-    limit: int = Query(default=100),
-):
+@app.post("/me/certamen/answer")
+def arena_answer(payload: dict = Body(...),
+                 principal: auth.Principal = guard("me.certamen.answer", "delegate",
+                                                   writes=True)):
+    """Check an answer. A blank answer is a pass. Returns the accepted answers."""
     from backend.lib import certamen_db
-    entries = certamen_db.get_leaderboard(
-        category=category,
-        level=level,
-        limit=limit,
-    )
-    return {"leaderboard": entries}
-
-
-@app.post("/certamen/sync-user")
-def certamen_sync_user(payload: dict = Body(...)):
-    from backend.lib import certamen_db
-    user_data = payload.get("user") or payload
-    return certamen_db.sync_user(user_data)
-
-
-@app.post("/certamen/log-attempt")
-def certamen_log_attempt(payload: dict = Body(...)):
-    from backend.lib import certamen_db
-    attempt_data = payload.get("attempt") or payload
-    return certamen_db.log_attempt(attempt_data)
-
-
-@app.post("/certamen/login")
-def certamen_login(payload: dict = Body(...)):
-    from backend.lib import certamen_db
-    username = payload.get("username", "")
-    pin = payload.get("pin", "")
-    user = certamen_db.login_user(username, pin)
-    return {"user": user}
-
-
-@app.post("/certamen/questions/batch")
-def certamen_questions_batch(payload: dict = Body(...)):
-    from backend.lib import certamen_db
-    questions = payload.get("questions", [])
-    replace = bool(payload.get("replace", False))
-    return certamen_db.import_questions(questions, replace=replace)
+    with database().read() as tx:
+        person = _arena_player(tx, principal)
+    item = certamen_db.question(str(payload.get("question_id") or ""))
+    if item is None:
+        raise catalog.ValidationError(["That question no longer exists."])
+    given = str(payload.get("answer") or "")[:200]
+    correct = certamen_db.check_answer(given, item["answers"]) if given.strip() else False
+    earned = certamen_db.record(principal.person_id, person["school_id"], item["id"],
+                                correct, clock.now_iso())
+    return {"correct": correct, "earned": earned, "answers": item["answers"],
+            "explanation": item.get("explanation"),
+            "me": certamen_db.my_score(principal.person_id)}

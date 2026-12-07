@@ -25,6 +25,12 @@ modal run backend/app.py::board --create-schools
 modal deploy backend/app.py
 ```
 
+Drop the old Certamen accounts (once):
+
+```
+modal run backend/app.py::certamen_cleanup
+```
+
 Wipe the live database (deletes everything):
 
 ```
@@ -52,8 +58,13 @@ variables → Actions → New repository secret, named `CLASPRC_JSON`. Also add
 GitHub → Actions → Deploy Apps Script → Run workflow.
 
 ```
+$env:APPS_SCRIPT_URL = "paste the /exec URL"
+$env:APPS_SCRIPT_KEY = "paste the SHARED_KEY"
 python scripts/check_puppet.py
+python scripts/check_puppet.py --send-test you@example.org
 ```
+
+Never paste the URL or key into a file in this folder.
 
 ## Try the site on your computer
 

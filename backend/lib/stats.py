@@ -91,11 +91,16 @@ def billable_counts(counts: dict) -> tuple[int, int]:
     statistics or in the chair's completion tracking. They exist in this one
     calculation so a settled balance keeps reading zero, rather than turning
     into a credit nobody intends to refund.
+
+    A substitute who fills a place already paid for (someone removed after
+    forms were due, whose fee stays because there are no refunds) is not
+    charged again: `*_sub_free` takes them back out.
     """
-    delegates = counts["delegates_active"] + counts["delegates_cancelled_paid"]
+    delegates = (counts["delegates_active"] + counts["delegates_cancelled_paid"]
+                 - counts.get("delegates_sub_free", 0))
     adults = (counts["adults_active"] + counts["adults_cancelled_paid"]
-              - counts.get("adults_scl", 0))
-    return delegates, max(0, adults)
+              - counts.get("adults_scl", 0) - counts.get("adults_sub_free", 0))
+    return max(0, delegates), max(0, adults)
 
 
 # --- On changing a fee mid-cycle -------------------------------------------
@@ -117,13 +122,22 @@ def billable_counts(counts: dict) -> tuple[int, int]:
 # ---------------------------------------------------------------------------
 
 
+def _due(tx: Tx) -> str:
+    """When activity sheets are due: after it, new people are substitutes."""
+    from . import settings as settings_module
+    return (settings_module.get(tx, "deadline.forms_due")
+            or settings_module.get(tx, "deadline.forms_lock")
+            or "9999-12-31T00:00:00Z")
+
+
 def recompute_school(tx: Tx, school_id: int, *, settings: dict) -> dict:
     """Recompute one school's counters. Call inside the mutating transaction.
 
     Reads only that school's own rows (indexed by idx_people_school), so this is
     cheap enough to run on every roster change.
     """
-    counts = tx.one("stats.count_school", (school_id,)) or {}
+    due = _due(tx)
+    counts = tx.one("stats.count_school", (due, due, school_id)) or {}
     paid = tx.value("stats.paid_for_school", (school_id,), default=0) or 0
 
     school = tx.one("schools.get", (school_id,))
@@ -149,6 +163,11 @@ def recompute_school(tx: Tx, school_id: int, *, settings: dict) -> dict:
         "adults_sponsors": counts.get("adults_sponsors") or 0,
         "adults_chaperones": counts.get("adults_chaperones") or 0,
         "adults_scl": counts.get("adults_scl") or 0,
+        "substitutes": counts.get("substitutes") or 0,
+        "delegates_sub_free": min(counts.get("delegates_subs") or 0,
+                                  counts.get("delegates_freed_paid") or 0),
+        "adults_sub_free": min(counts.get("adults_subs") or 0,
+                               counts.get("adults_freed_paid") or 0),
         # Students who joined with the chapter's join code and are waiting for
         # their sponsor. In NO other figure here: not billed, not fed, not in
         # the public count. See migration 011.
@@ -199,6 +218,8 @@ def recompute_school(tx: Tx, school_id: int, *, settings: dict) -> dict:
         numbers["meal_none"],
         numbers["adults_sponsors"], numbers["adults_chaperones"],
         numbers["adults_scl"], numbers["delegates_pending"],
+        numbers["substitutes"], numbers["delegates_sub_free"],
+        numbers["adults_sub_free"],
         discount, owed, paid, clock.now_iso(),
     ))
 

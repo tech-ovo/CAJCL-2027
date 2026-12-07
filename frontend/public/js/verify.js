@@ -163,8 +163,7 @@ export function verifyStep(host, info, onSignedIn) {
         info.can_change_email
           ? "Nothing arrived? Check your spam folder. A school email filter "
             + "may block it; you can use a different address this first time."
-          : "Nothing arrived? Check your spam folder, or write to "
-            + "state@uhsjcl.org."),
+          : "Nothing arrived? Check spam, then state@uhsjcl.org."),
       status);
 
     (changing ? emailInput : codeInput).focus();

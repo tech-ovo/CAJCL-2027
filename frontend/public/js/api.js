@@ -276,10 +276,8 @@ function startColdStartLadder(host, controller) {
     add(node, 
       el("p", { class: "label label--ink" }, "The server is not responding"),
       el("p", {},
-        "Nothing you did caused this and nothing you entered has been lost. " +
-        "Wait a minute and try again. If it keeps happening, ask your sponsor, " +
-        "or write to "),
-      el("p", {}, el("a", { href: "mailto:state@uhsjcl.org" }, "state@uhsjcl.org")),
+        "Nothing you entered has been lost. Wait a minute and try again. If it "
+        + "keeps happening: state@uhsjcl.org."),
       el("button", { class: "btn", onclick: () => location.reload() }, "Try again")
     );
     // Put it where it can be seen even if the page under it has content.

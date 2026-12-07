@@ -45,7 +45,7 @@ is left.
 
 ## How registration works (the 2027 Convention Book)
 
-1. The sponsor registers the chapter on the **CAJCL database** and is confirmed
+1. The sponsor registers the chapter on the **CAJCL Database** and is confirmed
    in good standing.
 2. A Registration Chair adds the chapter and its sponsors here, and emails the
    sponsors their **login tokens** and the chapter's **join code** (drafted by
@@ -104,9 +104,6 @@ backend
 apps-script          the Apps Script (mail; Drive ops off), deployed by
                      .github/workflows/apps-script.yml
 scripts              seed, exports, font build, query-plan check, usage
-certamen-bot         the Certamen practice arena (React + Vite). Builds into
-                     frontend/public/certamen/ and links the site's own
-                     tokens.css and app.css, so it re-skins with the site.
 docs                 the specification, the risks, and the runbook
 ```
 

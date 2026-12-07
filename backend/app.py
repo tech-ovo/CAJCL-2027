@@ -398,6 +398,25 @@ def recover_board(file: str = "board.json"):
               f" - {', '.join(entry['roles'])}")
 
 
+@app.function(image=slim_image, secrets=secrets, timeout=300)
+def drop_certamen_legacy() -> list:
+    import sys
+    sys.path.insert(0, "/root/cajcl")
+    from backend.lib import certamen_db
+    return certamen_db.drop_legacy_tables()
+
+
+@app.local_entrypoint()
+def certamen_cleanup():
+    """Drop the old arena's own accounts (usernames, plaintext PINs, free-text
+    chapters) and its attempt log from the Certamen database. Run once, after
+    the arena moved into the site (December 2026). The question bank stays.
+
+        modal run backend/app.py::certamen_cleanup
+    """
+    print("dropped:", ", ".join(drop_certamen_legacy.remote()))
+
+
 @app.local_entrypoint()
 def doctor():
     """Check the Modal secret before running anything that depends on it.

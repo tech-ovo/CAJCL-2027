@@ -1,8 +1,25 @@
-"""Turso database connection and operations for Certamen Arena.
+"""The Certamen practice arena's own database.
 
-Provides dedicated access to the Certamen Turso database configured via
-TURSO_CERTAMEN_DATABASE_URL and TURSO_CERTAMEN_AUTH_TOKEN (set in Modal secrets).
-Falls back to a local SQLite database (certamen.db) when no remote URL is set.
+The question bank (about 370,000 tossups) lives in a SEPARATE Turso database
+(TURSO_CERTAMEN_DATABASE_URL / TURSO_CERTAMEN_AUTH_TOKEN in the `cajcl-2027`
+Modal secret), so practising can never use up the registration database's
+read quota. Locally, and in tests, it falls back to a SQLite file.
+
+Nobody signs in HERE. The arena is a page of the convention site
+(`#/certamen`); the site's own session says who is answering, and this
+database stores only their numbers:
+
+    certamen_questions   the bank (imported by scripts/import_certamen_questions.py)
+    arena_scores         one row per delegate: person id, chapter id, answered, correct
+    arena_solved         which questions a delegate has already got right, so a
+                         question counts toward the chapter once per person
+
+No names, no free text, nothing a student typed. Names come from the main
+database when the leaderboard is drawn, by id.
+
+READS ARE CHEAP BY DESIGN. A random question is a seek on rowid (`rowid >= ?
+LIMIT 1`), never ORDER BY RANDOM(), which would read the whole bank on every
+question. The leaderboard reads arena_scores, one row per player.
 """
 
 from __future__ import annotations
@@ -13,6 +30,7 @@ import random
 import re
 import sqlite3
 import threading
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +43,13 @@ _init_lock = threading.Lock()
 
 INITIAL_QUESTIONS_PATH = Path(__file__).resolve().parent / "certamen_initial_questions.json"
 
+CATEGORIES = ("grammar", "mythology", "history", "culture", "literature")
+DIFFICULTIES = ("novice", "intermediate", "advanced")
+
+
+# ---------------------------------------------------------------------------
+# Connection
+# ---------------------------------------------------------------------------
 
 def _clean_credential(value: str | None) -> str | None:
     if value is None:
@@ -38,10 +63,8 @@ def get_certamen_db_config() -> tuple[str, str | None, bool]:
     token = os.environ.get("TURSO_CERTAMEN_AUTH_TOKEN")
     if url:
         cleaned_url = url.strip()
-        cleaned_token = _clean_credential(token)
         is_remote = any(cleaned_url.startswith(s) for s in REMOTE_SCHEMES)
-        return cleaned_url, cleaned_token, is_remote
-    # Local fallback
+        return cleaned_url, _clean_credential(token), is_remote
     return "certamen.db", None, False
 
 
@@ -53,8 +76,8 @@ def _get_connection():
             _tls.conn = libsql.connect(url, auth_token=token or "", isolation_level=None)
         else:
             local_path = url[5:] if url.startswith("file:") else url
-            conn = sqlite3.connect(local_path, timeout=10.0, check_same_thread=False, isolation_level=None)
-            conn.execute("PRAGMA foreign_keys = ON")
+            conn = sqlite3.connect(local_path, timeout=10.0, check_same_thread=False,
+                                   isolation_level=None)
             conn.execute("PRAGMA journal_mode = WAL")
             _tls.conn = conn
     return _tls.conn
@@ -69,37 +92,22 @@ def _reset_connection():
         _tls.conn = None
 
 
-def query(sql: str, params: tuple = ()) -> list[dict[str, Any]]:
-    conn = _get_connection()
+def _run(sql: str, params: tuple = ()):
     try:
-        cursor = conn.execute(sql, params)
-        cols = [c[0] for c in (cursor.description or ())]
-        if not cols:
-            return []
-        rows = cursor.fetchall() or ()
-        return [dict(zip(cols, row)) for row in rows]
+        return _get_connection().execute(sql, params)
     except Exception:
-        _reset_connection()
-        # Retry once on reconnect
-        conn = _get_connection()
-        cursor = conn.execute(sql, params)
-        cols = [c[0] for c in (cursor.description or ())]
-        if not cols:
-            return []
-        rows = cursor.fetchall() or ()
-        return [dict(zip(cols, row)) for row in rows]
+        _reset_connection()            # one retry on a fresh connection
+        return _get_connection().execute(sql, params)
+
+
+def query(sql: str, params: tuple = ()) -> list[dict[str, Any]]:
+    cursor = _run(sql, params)
+    cols = [c[0] for c in (cursor.description or ())]
+    return [dict(zip(cols, row)) for row in (cursor.fetchall() or ())] if cols else []
 
 
 def execute(sql: str, params: tuple = ()) -> int:
-    conn = _get_connection()
-    try:
-        cursor = conn.execute(sql, params)
-        return cursor.rowcount
-    except Exception:
-        _reset_connection()
-        conn = _get_connection()
-        cursor = conn.execute(sql, params)
-        return cursor.rowcount
+    return _run(sql, params).rowcount
 
 
 def init_schema():
@@ -109,7 +117,6 @@ def init_schema():
     with _init_lock:
         if _schema_initialized:
             return
-
         conn = _get_connection()
         conn.execute("""
             CREATE TABLE IF NOT EXISTS certamen_questions (
@@ -121,377 +128,221 @@ def init_schema():
                 explanation TEXT,
                 source TEXT,
                 power_mark_index INTEGER
-            );
-        """)
-
+            )""")
         conn.execute("""
-            CREATE TABLE IF NOT EXISTS certamen_users (
-                username TEXT PRIMARY KEY,
-                pin TEXT NOT NULL,
-                school TEXT,
-                level TEXT NOT NULL,
-                total_points INTEGER DEFAULT 0,
-                grammar_pts INTEGER DEFAULT 0,
-                mythology_pts INTEGER DEFAULT 0,
-                history_pts INTEGER DEFAULT 0,
-                culture_pts INTEGER DEFAULT 0,
-                literature_pts INTEGER DEFAULT 0,
-                total_answered INTEGER DEFAULT 0,
-                total_correct INTEGER DEFAULT 0,
-                accuracy INTEGER DEFAULT 0,
-                best_streak INTEGER DEFAULT 0,
-                power_buzzes INTEGER DEFAULT 0,
-                avg_buzz_pct INTEGER DEFAULT 0,
-                last_active TEXT,
-                raw_stats_json TEXT
-            );
-        """)
-
+            CREATE TABLE IF NOT EXISTS arena_scores (
+                person_id INTEGER PRIMARY KEY,
+                school_id INTEGER NOT NULL,
+                answered  INTEGER NOT NULL DEFAULT 0,
+                correct   INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            )""")
         conn.execute("""
-            CREATE TABLE IF NOT EXISTS certamen_attempts (
-                id TEXT PRIMARY KEY,
-                timestamp INTEGER NOT NULL,
-                username TEXT NOT NULL,
-                category TEXT NOT NULL,
-                difficulty TEXT NOT NULL,
-                question_text TEXT NOT NULL,
-                user_answer TEXT,
-                acceptable_answers TEXT,
-                is_correct INTEGER NOT NULL,
-                points_earned INTEGER NOT NULL,
-                buzz_percentage INTEGER NOT NULL
-            );
-        """)
-
-        # Auto-seed if questions table is empty
+            CREATE TABLE IF NOT EXISTS arena_solved (
+                person_id   INTEGER NOT NULL,
+                question_id TEXT NOT NULL,
+                PRIMARY KEY (person_id, question_id)
+            )""")
         try:
-            cursor = conn.execute("SELECT COUNT(*) as count FROM certamen_questions;")
-            row = cursor.fetchone()
-            count = row[0] if row else 0
+            count = conn.execute("SELECT COUNT(*) FROM certamen_questions LIMIT 1").fetchone()[0]
             if count == 0 and INITIAL_QUESTIONS_PATH.exists():
                 with open(INITIAL_QUESTIONS_PATH, "r", encoding="utf-8") as f:
-                    seed_questions = json.load(f)
-                rows_to_insert = [
-                    (
-                        q["id"],
-                        q["category"],
-                        q["difficulty"],
-                        q["tossup"],
-                        json.dumps(q.get("answers", [])),
-                        q.get("explanation"),
-                        q.get("source"),
-                        q.get("powerMarkIndex"),
-                    )
-                    for q in seed_questions
-                ]
-                if rows_to_insert:
-                    conn.executemany(
-                        """INSERT OR IGNORE INTO certamen_questions (
-                            id, category, difficulty, tossup, answers, explanation, source, power_mark_index
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);""",
-                        rows_to_insert,
-                    )
+                    import_questions(json.load(f), _skip_init=True)
         except Exception as err:
             print(f"[certamen_db] Warning during auto-seed: {err}")
-
         _schema_initialized = True
 
 
 def ping() -> dict[str, Any]:
     try:
         init_schema()
-        rows = query("SELECT COUNT(*) as count FROM certamen_questions;")
-        count = rows[0]["count"] if rows else 0
+        top = query("SELECT MAX(rowid) AS n FROM certamen_questions")
+        count = (top[0]["n"] if top else 0) or 0
         _, _, is_remote = get_certamen_db_config()
-        return {
-            "success": True,
-            "count": count,
-            "is_remote": is_remote,
-            "message": f"Connected to {'Turso' if is_remote else 'SQLite'} ({count} questions ready)",
-        }
+        return {"success": True, "count": count, "is_remote": is_remote}
     except Exception as err:
-        return {
-            "success": False,
-            "count": 0,
-            "is_remote": False,
-            "error": str(err),
-        }
+        return {"success": False, "count": 0, "is_remote": False, "error": str(err)}
 
 
-def get_questions(
-    category: str = "all",
-    difficulty: str = "all",
-    limit: int = 50,
-    random_order: bool = True,
-    exclude_ids: list[str] | None = None,
-) -> list[dict[str, Any]]:
+# ---------------------------------------------------------------------------
+# Questions
+# ---------------------------------------------------------------------------
+
+def _answers(raw) -> list[str]:
+    try:
+        value = json.loads(raw)
+        if isinstance(value, list):
+            return [str(a) for a in value]
+    except Exception:
+        pass
+    return [a.strip() for a in str(raw or "").split(",") if a.strip()]
+
+
+def next_question(category: str | None = None,
+                  difficulty: str | None = None) -> dict[str, Any] | None:
+    """A random tossup, WITHOUT its answers. Two indexed seeks at most."""
     init_schema()
-    conditions: list[str] = []
-    args: list[Any] = []
-
-    if category and category != "all":
+    top = query("SELECT MAX(rowid) AS n FROM certamen_questions")
+    highest = (top[0]["n"] if top else 0) or 0
+    if not highest:
+        return None
+    conditions, args = ["rowid >= ?"], []
+    if category in CATEGORIES:
         conditions.append("category = ?")
         args.append(category)
-
-    if difficulty and difficulty != "all":
+    if difficulty in DIFFICULTIES:
         conditions.append("difficulty = ?")
         args.append(difficulty)
-
-    where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-    order_clause = "ORDER BY RANDOM()" if random_order else "ORDER BY id ASC"
-    limit_clause = f"LIMIT {int(limit)}" if limit and limit > 0 else ""
-
-    sql = f"""SELECT id, category, difficulty, tossup, answers, explanation, source, power_mark_index
-              FROM certamen_questions {where_clause} {order_clause} {limit_clause};"""
-
-    rows = query(sql, tuple(args))
-    exclude_set = set(exclude_ids or [])
-
-    result: list[dict[str, Any]] = []
-    for r in rows:
-        if r["id"] in exclude_set:
-            continue
-        answers_raw = r.get("answers", "")
-        answers: list[str] = []
-        try:
-            answers = json.loads(answers_raw)
-        except Exception:
-            answers = [a.strip() for a in str(answers_raw).split(",") if a.strip()]
-
-        result.append({
-            "id": r["id"],
-            "category": r["category"],
-            "difficulty": r["difficulty"],
-            "tossup": r["tossup"],
-            "answers": answers,
-            "explanation": r.get("explanation"),
-            "source": r.get("source"),
-            "powerMarkIndex": r.get("power_mark_index"),
-        })
-
-    return result
+    sql = (f"SELECT id, category, difficulty, tossup FROM certamen_questions "
+           f"WHERE {' AND '.join(conditions)} ORDER BY rowid LIMIT 1")
+    start = random.randint(1, highest)
+    rows = query(sql, (start, *args))
+    if not rows:                       # ran off the end: wrap round once
+        rows = query(sql, (1, *args))
+    return rows[0] if rows else None
 
 
-# Chapter names players have not chosen themselves: the arena's guest
-# profile and the fallback for a blank field. They are not chapters, so their
-# points count toward no one.
-PLACEHOLDER_CHAPTERS = ("independent", "roma antiqua academy")
+def question(question_id: str) -> dict[str, Any] | None:
+    init_schema()
+    rows = query("SELECT id, category, difficulty, tossup, answers, explanation "
+                 "FROM certamen_questions WHERE id = ?", (question_id,))
+    if not rows:
+        return None
+    row = rows[0]
+    row["answers"] = _answers(row["answers"])
+    return row
 
-LEADERBOARD_COLUMNS = {
-    "all": "total_points",
-    "grammar": "grammar_pts",
-    "mythology": "mythology_pts",
-    "history": "history_pts",
-    "culture": "culture_pts",
-    "literature": "literature_pts",
+
+def import_questions(questions: list[dict[str, Any]], replace: bool = False,
+                     _skip_init: bool = False) -> dict[str, Any]:
+    if not _skip_init:
+        init_schema()
+    conn = _get_connection()
+    if replace:
+        conn.execute("DELETE FROM certamen_questions")
+    rows = [(q["id"], q["category"], q["difficulty"], q["tossup"],
+             json.dumps(q.get("answers", [])), q.get("explanation"),
+             q.get("source"), q.get("powerMarkIndex")) for q in questions]
+    if rows:
+        conn.executemany(
+            "INSERT OR REPLACE INTO certamen_questions (id, category, difficulty, "
+            "tossup, answers, explanation, source, power_mark_index) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    return {"success": True, "imported": len(rows)}
+
+
+# ---------------------------------------------------------------------------
+# Checking an answer (ported from the old arena's answerChecker.ts)
+# ---------------------------------------------------------------------------
+
+_NUMBERS = {
+    "1": ["first", "one", "i", "primus", "prima", "primum", "unus", "una", "unum"],
+    "2": ["second", "two", "ii", "secundus", "secunda", "secundum", "duo", "duae"],
+    "3": ["third", "three", "iii", "tertius", "tertia", "tertium", "tres", "tria"],
+    "4": ["fourth", "four", "iv", "quartus", "quarta", "quartum", "quattuor"],
+    "5": ["fifth", "five", "v", "quintus", "quinta", "quintum", "quinque"],
+    "6": ["sixth", "six", "vi", "sextus", "sexta", "sextum", "sex"],
+    "7": ["seventh", "seven", "vii", "septimus", "septima", "septimum", "septem"],
+    "8": ["eighth", "eight", "viii", "octavus", "octava", "octavum", "octo"],
+    "9": ["ninth", "nine", "ix", "nonus", "nona", "nonum", "novem"],
+    "10": ["tenth", "ten", "x", "decimus", "decima", "decimum", "decem"],
 }
 
 
-def get_leaderboard(
-    category: str = "all",
-    level: str = "all",
-    limit: int = 100,
-) -> list[dict[str, Any]]:
-    """Chapters ranked by the XP their players have earned, summed.
+def normalize(text: str) -> str:
+    """Lower case, no macrons, æ/œ spelled out, punctuation to spaces."""
+    text = unicodedata.normalize("NFD", (text or "").lower())
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = text.replace("æ", "ae").replace("œ", "oe")
+    text = re.sub(r"[^\w\s]|_", " ", text)
+    return " ".join(text.split())
 
-    There is no individual leaderboard: nothing here names a player. Chapter
-    names are free text, so they are matched without regard to case or
-    surrounding spaces.
-    """
+
+def _strip_fillers(text: str) -> str:
+    for filler in ("the ", "a ", "an ", "to "):
+        if text.startswith(filler):
+            text = text[len(filler):].strip()
+    return text
+
+
+def check_answer(given: str, accepted: list[str]) -> bool:
+    """Generous, like a friendly moderator: the answer counts if it equals an
+    accepted answer, contains one, or is a whole word of one (4+ letters,
+    "Caesar" for "Julius Caesar"); numbers match their words."""
+    user = normalize(given)
+    if not user:
+        return False
+    user_bare = _strip_fillers(user)
+    for answer in accepted:
+        want = normalize(answer)
+        if not want:
+            continue
+        want_bare = _strip_fillers(want)
+        if user in (want, ) or user_bare == want_bare:
+            return True
+        if want in user or (want_bare and want_bare in user):
+            return True
+        if len(user) >= 4 and want.find(user) >= 0 and (
+                user in want.split(" ") or user_bare in want.split(" ")):
+            return True
+        for digit, words in _NUMBERS.items():
+            if (want == digit or want in words) and (user == digit or user in words):
+                return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Scores
+# ---------------------------------------------------------------------------
+
+def record(person_id: int, school_id: int, question_id: str, correct: bool,
+           now: str) -> bool:
+    """Count one answer. Returns True when it earned a point: right, and a
+    question this person had not already got right."""
     init_schema()
-    placeholders = ", ".join("?" for _ in PLACEHOLDER_CHAPTERS)
-    conditions = [
-        "TRIM(COALESCE(school, '')) <> ''",
-        f"LOWER(TRIM(school)) NOT IN ({placeholders})",
-    ]
-    args: list[Any] = list(PLACEHOLDER_CHAPTERS)
-
-    if level and level != "all":
-        conditions.append("level = ?")
-        args.append(level)
-
-    sort_col = LEADERBOARD_COLUMNS.get(category, "total_points")
-    sql = f"""SELECT MAX(TRIM(school)) AS school,
-                     COUNT(*) AS players,
-                     SUM(total_points) AS total_points,
-                     SUM(grammar_pts) AS grammar_pts,
-                     SUM(mythology_pts) AS mythology_pts,
-                     SUM(history_pts) AS history_pts,
-                     SUM(culture_pts) AS culture_pts,
-                     SUM(literature_pts) AS literature_pts,
-                     SUM(total_answered) AS total_answered,
-                     SUM(total_correct) AS total_correct
-              FROM certamen_users
-              WHERE {' AND '.join(conditions)}
-              GROUP BY LOWER(TRIM(school))
-              ORDER BY SUM({sort_col}) DESC, school
-              LIMIT {int(limit)};"""
-
-    rows = query(sql, tuple(args))
-    leaderboard = []
-    for idx, r in enumerate(rows):
-        answered = r.get("total_answered") or 0
-        correct = r.get("total_correct") or 0
-        leaderboard.append({
-            "rank": idx + 1,
-            "school": r["school"],
-            "players": r.get("players") or 0,
-            "totalPoints": r.get("total_points") or 0,
-            "grammarPoints": r.get("grammar_pts") or 0,
-            "mythologyPoints": r.get("mythology_pts") or 0,
-            "historyPoints": r.get("history_pts") or 0,
-            "culturePoints": r.get("culture_pts") or 0,
-            "literaturePoints": r.get("literature_pts") or 0,
-            "accuracy": round(correct * 100 / answered) if answered else 0,
-            "totalAnswered": answered,
-        })
-    return leaderboard
+    earned = False
+    if correct:
+        earned = execute("INSERT OR IGNORE INTO arena_solved (person_id, question_id) "
+                         "VALUES (?, ?)", (person_id, question_id)) > 0
+    execute("""INSERT INTO arena_scores (person_id, school_id, answered, correct, updated_at)
+               VALUES (?, ?, 1, ?, ?)
+               ON CONFLICT (person_id) DO UPDATE SET
+                 school_id = excluded.school_id,
+                 answered = answered + 1,
+                 correct = correct + excluded.correct,
+                 updated_at = excluded.updated_at""",
+            (person_id, school_id, 1 if earned else 0, now))
+    return earned
 
 
-def sync_user(user: dict[str, Any]) -> dict[str, Any]:
+def my_score(person_id: int) -> dict[str, int]:
     init_schema()
-    username = str(user.get("username", "")).strip()
-    pin = str(user.get("pin", "")).strip()
-    if not username or not pin:
-        return {"success": False, "message": "Username and PIN are required"}
-
-    school = user.get("school") or "Independent"
-    level = user.get("level") or "novice"
-    stats = user.get("stats") or {}
-    by_cat = stats.get("byCategory") or {}
-
-    total_answered = stats.get("totalAnswered") or 0
-    total_correct = stats.get("totalCorrect") or 0
-    accuracy = round((total_correct / total_answered) * 100) if total_answered > 0 else 0
-
-    sql = """INSERT INTO certamen_users (
-        username, pin, school, level,
-        total_points, grammar_pts, mythology_pts, history_pts, culture_pts, literature_pts,
-        total_answered, total_correct, accuracy, best_streak, power_buzzes, avg_buzz_pct,
-        last_active, raw_stats_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)
-    ON CONFLICT(username) DO UPDATE SET
-        pin = excluded.pin,
-        school = excluded.school,
-        level = excluded.level,
-        total_points = excluded.total_points,
-        grammar_pts = excluded.grammar_pts,
-        mythology_pts = excluded.mythology_pts,
-        history_pts = excluded.history_pts,
-        culture_pts = excluded.culture_pts,
-        literature_pts = excluded.literature_pts,
-        total_answered = excluded.total_answered,
-        total_correct = excluded.total_correct,
-        accuracy = excluded.accuracy,
-        best_streak = excluded.best_streak,
-        power_buzzes = excluded.power_buzzes,
-        avg_buzz_pct = excluded.avg_buzz_pct,
-        last_active = datetime('now'),
-        raw_stats_json = excluded.raw_stats_json;"""
-
-    params = (
-        username,
-        pin,
-        school,
-        level,
-        stats.get("totalPoints", 0),
-        by_cat.get("grammar", {}).get("points", 0),
-        by_cat.get("mythology", {}).get("points", 0),
-        by_cat.get("history", {}).get("points", 0),
-        by_cat.get("culture", {}).get("points", 0),
-        by_cat.get("literature", {}).get("points", 0),
-        total_answered,
-        total_correct,
-        accuracy,
-        stats.get("bestStreak", 0),
-        stats.get("powerBuzzes", 0),
-        stats.get("averageBuzzPercentage", 0),
-        json.dumps(stats),
-    )
-
-    execute(sql, params)
-    return {"success": True, "message": "Synced to Turso database"}
+    rows = query("SELECT answered, correct FROM arena_scores WHERE person_id = ?",
+                 (person_id,))
+    return rows[0] if rows else {"answered": 0, "correct": 0}
 
 
-def log_attempt(attempt: dict[str, Any]) -> dict[str, Any]:
+def chapter_totals() -> list[dict[str, Any]]:
+    """Per chapter: points (questions got right, each once per person), players."""
     init_schema()
-    sql = """INSERT OR REPLACE INTO certamen_attempts (
-        id, timestamp, username, category, difficulty,
-        question_text, user_answer, acceptable_answers,
-        is_correct, points_earned, buzz_percentage
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);"""
-
-    params = (
-        str(attempt.get("id", "")),
-        int(attempt.get("timestamp", 0)),
-        str(attempt.get("username", "")),
-        str(attempt.get("category", "")),
-        str(attempt.get("difficulty", "")),
-        str(attempt.get("questionText", "")),
-        str(attempt.get("userAnswer", "")),
-        json.dumps(attempt.get("acceptableAnswers", [])),
-        1 if attempt.get("isCorrect") else 0,
-        int(attempt.get("pointsEarned", 0)),
-        int(attempt.get("buzzPercentage", 0)),
-    )
-    execute(sql, params)
-    return {"success": True}
+    return query("""SELECT school_id, SUM(correct) AS correct, SUM(answered) AS answered,
+                           COUNT(*) AS players
+                    FROM arena_scores GROUP BY school_id""")
 
 
-def login_user(username: str, pin: str) -> dict[str, Any] | None:
+def forget_person(person_id: int) -> None:
+    """Redaction: their points leave their chapter's total."""
     init_schema()
-    uname = username.strip()
-    upin = pin.strip()
-    rows = query(
-        "SELECT username, pin, school, level, raw_stats_json FROM certamen_users WHERE LOWER(username) = LOWER(?) AND pin = ?;",
-        (uname, upin),
-    )
-    if not rows:
-        return None
-
-    r = rows[0]
-    stats = None
-    if r.get("raw_stats_json"):
-        try:
-            stats = json.loads(r["raw_stats_json"])
-        except Exception:
-            pass
-
-    return {
-        "username": r["username"],
-        "pin": r["pin"],
-        "school": r.get("school") or "Independent",
-        "level": r.get("level") or "novice",
-        "stats": stats,
-    }
+    execute("DELETE FROM arena_scores WHERE person_id = ?", (person_id,))
+    execute("DELETE FROM arena_solved WHERE person_id = ?", (person_id,))
 
 
-def import_questions(questions: list[dict[str, Any]], replace: bool = False) -> dict[str, Any]:
+def drop_legacy_tables() -> list[str]:
+    """The old arena's own accounts (usernames, plaintext PINs, free-text
+    chapters) and its attempt log. Nothing reads them any more."""
     init_schema()
-    conn = _get_connection()
-    if replace:
-        conn.execute("DELETE FROM certamen_questions;")
-
-    rows_to_insert = [
-        (
-            q["id"],
-            q["category"],
-            q["difficulty"],
-            q["tossup"],
-            json.dumps(q.get("answers", [])),
-            q.get("explanation"),
-            q.get("source"),
-            q.get("powerMarkIndex"),
-        )
-        for q in questions
-    ]
-
-    if rows_to_insert:
-        conn.executemany(
-            """INSERT OR REPLACE INTO certamen_questions (
-                id, category, difficulty, tossup, answers, explanation, source, power_mark_index
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);""",
-            rows_to_insert,
-        )
-
-    return {"success": True, "imported": len(rows_to_insert)}
+    dropped = []
+    for table in ("certamen_users", "certamen_attempts"):
+        execute(f"DROP TABLE IF EXISTS {table}")
+        dropped.append(table)
+    return dropped

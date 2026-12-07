@@ -1,152 +1,149 @@
-"""Tests for Certamen Arena API endpoints and Turso database proxy."""
+"""The Certamen practice arena: a signed-in page, chapter points, no accounts
+of its own."""
+
+from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 
 from backend import api
 from backend.lib import certamen_db
 
+from .helpers import Fixture
+
 
 @pytest.fixture
-def certamen_client(tmp_path, monkeypatch):
-    test_db_path = str(tmp_path / "test_certamen.db")
-    monkeypatch.setenv("TURSO_CERTAMEN_DATABASE_URL", test_db_path)
+def fx(tmp_path, monkeypatch):
+    monkeypatch.setenv("TURSO_CERTAMEN_DATABASE_URL", str(tmp_path / "arena.db"))
     monkeypatch.delenv("TURSO_CERTAMEN_AUTH_TOKEN", raising=False)
     certamen_db._reset_connection()
     certamen_db._schema_initialized = False
-
-    with TestClient(api.app, raise_server_exceptions=True) as client:
-        yield client
-
+    with Fixture(tmp_path) as f:
+        monkeypatch.setattr(api, "_db", f.db)
+        yield f
     certamen_db._reset_connection()
     certamen_db._schema_initialized = False
 
 
-def test_certamen_ping(certamen_client):
-    res = certamen_client.get("/certamen/ping")
-    assert res.status_code == 200
-    data = res.json()
-    assert data["success"] is True
-    assert data["count"] > 0
-    assert data["is_remote"] is False
+@pytest.fixture
+def client(fx):
+    from fastapi.testclient import TestClient
+    with TestClient(api.app, raise_server_exceptions=False) as c:
+        yield c
 
 
-def test_certamen_questions(certamen_client):
-    res = certamen_client.get("/certamen/questions?limit=10")
-    assert res.status_code == 200
-    data = res.json()
-    assert "questions" in data
-    assert len(data["questions"]) <= 10
-    if data["questions"]:
-        q = data["questions"][0]
-        assert "id" in q
-        assert "category" in q
-        assert "difficulty" in q
-        assert "tossup" in q
-        assert isinstance(q["answers"], list)
-
-    # Test category filter
-    cat_res = certamen_client.get("/certamen/questions?category=grammar&limit=5")
-    assert cat_res.status_code == 200
-    for q in cat_res.json()["questions"]:
-        assert q["category"] == "grammar"
+def as_(fx, key):
+    return {"Authorization": f"Bearer {fx.sign_in(key)}"}
 
 
-def test_certamen_sync_and_login(certamen_client):
-    user_payload = {
-        "user": {
-            "username": "CiceroTest",
-            "pin": "1234",
-            "school": "Tusculum Academy",
-            "level": "intermediate",
-            "stats": {
-                "totalPoints": 250,
-                "totalAnswered": 25,
-                "totalCorrect": 20,
-                "bestStreak": 7,
-                "powerBuzzes": 3,
-                "averageBuzzPercentage": 65,
-                "byCategory": {
-                    "grammar": {"points": 100},
-                    "mythology": {"points": 80},
-                    "history": {"points": 70},
-                },
-            },
-        }
-    }
-    sync_res = certamen_client.post("/certamen/sync-user", json=user_payload)
-    assert sync_res.status_code == 200
-    assert sync_res.json()["success"] is True
-
-    # Login with correct PIN
-    login_res = certamen_client.post("/certamen/login", json={"username": "cicerotest", "pin": "1234"})
-    assert login_res.status_code == 200
-    login_data = login_res.json()
-    assert login_data["user"] is not None
-    assert login_data["user"]["username"] == "CiceroTest"
-    assert login_data["user"]["school"] == "Tusculum Academy"
-    assert login_data["user"]["stats"]["totalPoints"] == 250
-
-    # Login with incorrect PIN
-    bad_login = certamen_client.post("/certamen/login", json={"username": "CiceroTest", "pin": "9999"})
-    assert bad_login.status_code == 200
-    assert bad_login.json()["user"] is None
+def submit_sheet(client, fx, key="delegate"):
+    sheet = client.get("/me/activity-sheet", headers=as_(fx, key)).json()
+    tests = [c for c in sheet["catalog"] if c["name"] == "Academic Testing"][0]
+    first = [i["id"] for i in tests["items"] if i["eligible_now"]][:1]
+    response = client.put("/me/activity-sheet", headers=as_(fx, key), json={
+        "grade": 10, "latin_level": "HS-2", "meal": "regular", "selected": first})
+    assert response.status_code == 200, response.text
 
 
-def _seed_player(client, username, school, level, points, answered, correct):
-    client.post("/certamen/sync-user", json={
-        "user": {
-            "username": username,
-            "pin": "1111",
-            "school": school,
-            "level": level,
-            "stats": {"totalPoints": points, "totalAnswered": answered, "totalCorrect": correct},
-        }
-    })
+# --- who may play ---------------------------------------------------------------
+
+def test_the_arena_waits_for_the_activity_sheet(fx, client):
+    home = client.get("/me/certamen", headers=as_(fx, "delegate")).json()
+    assert home["can_play"] is False
+    assert "Activity Sheet" in home["reason"]
+    refused = client.get("/me/certamen/question", headers=as_(fx, "delegate"))
+    assert refused.status_code == 422
 
 
-def test_certamen_leaderboard_ranks_chapters(certamen_client):
-    _seed_player(certamen_client, "Leader1", "Rome High", "advanced", 500, 50, 45)
-    _seed_player(certamen_client, "Leader2", "rome high ", "advanced", 400, 50, 35)
-    _seed_player(certamen_client, "Leader3", "Athens Academy", "advanced", 800, 80, 75)
-    _seed_player(certamen_client, "Novice1", "Athens Academy", "novice", 100, 10, 5)
-    _seed_player(certamen_client, "Guest", "Roma Antiqua Academy", "advanced", 9000, 10, 10)
-
-    res = certamen_client.get("/certamen/leaderboard?level=advanced")
-    assert res.status_code == 200
-    entries = res.json()["leaderboard"]
-
-    # One row per chapter, whatever the case or spacing players typed.
-    assert [e["school"].lower() for e in entries] == ["rome high", "athens academy"]
-    rome, athens = entries
-    assert (rome["rank"], rome["players"], rome["totalPoints"]) == (1, 2, 900)
-    assert rome["accuracy"] == 80  # 80 of 100, not the mean of 90% and 70%
-    assert (athens["players"], athens["totalPoints"]) == (1, 800)
-
-    # No individual appears anywhere in the response.
-    assert all("username" not in e for e in entries)
-    assert "Leader" not in res.text
-
-    everyone = certamen_client.get("/certamen/leaderboard").json()["leaderboard"]
-    assert [e["totalPoints"] for e in everyone] == [900, 900]
-    assert {e["school"].lower(): e["players"] for e in everyone}["athens academy"] == 2
+def test_a_delegate_with_a_sheet_can_play(fx, client):
+    submit_sheet(client, fx)
+    assert client.get("/me/certamen", headers=as_(fx, "delegate")).json()["can_play"]
+    question = client.get("/me/certamen/question", headers=as_(fx, "delegate")).json()
+    assert question["tossup"]
+    assert "answers" not in question, "the answer is never sent before answering"
 
 
-def test_certamen_log_attempt(certamen_client):
-    res = certamen_client.post("/certamen/log-attempt", json={
-        "attempt": {
-            "id": "att-12345",
-            "timestamp": 1720000000,
-            "username": "CiceroTest",
-            "category": "grammar",
-            "difficulty": "novice",
-            "questionText": "What is amo?",
-            "userAnswer": "love",
-            "acceptableAnswers": ["to love", "love"],
-            "isCorrect": True,
-            "pointsEarned": 10,
-            "buzzPercentage": 40,
-        }
-    })
-    assert res.status_code == 200
-    assert res.json()["success"] is True
+def test_adults_cannot_play(fx, client):
+    assert client.get("/me/certamen/question",
+                      headers=as_(fx, "chaperone")).status_code == 403
+
+
+def test_there_are_no_unauthenticated_arena_routes(client):
+    for path in ("/certamen/questions", "/certamen/leaderboard", "/certamen/login"):
+        assert client.get(path).status_code in (404, 405)
+
+
+# --- answering and points ---------------------------------------------------------
+
+def a_question():
+    certamen_db.import_questions([{
+        "id": "t-1", "category": "mythology", "difficulty": "novice",
+        "tossup": "Who carried the sky for Atlas?", "answers": ["Hercules", "Heracles"]}])
+    return "t-1"
+
+
+def test_a_right_answer_is_one_point_for_the_chapter_once(fx, client):
+    submit_sheet(client, fx)
+    qid = a_question()
+    headers = as_(fx, "delegate")
+    first = client.post("/me/certamen/answer", headers=headers,
+                        json={"question_id": qid, "answer": "hercules"}).json()
+    assert first["correct"] and first["earned"]
+    again = client.post("/me/certamen/answer", headers=headers,
+                        json={"question_id": qid, "answer": "Hēracles"}).json()
+    assert again["correct"] and not again["earned"], "once per question per person"
+    board = client.get("/me/certamen", headers=headers).json()["leaderboard"]
+    uni = [row for row in board if row["chapter"] == "University High School"][0]
+    assert uni["correct"] == 1 and uni["players"] == 1 and uni["rank"] == 1
+
+
+def test_a_wrong_answer_or_a_pass_reveals_the_answer(fx, client):
+    submit_sheet(client, fx)
+    qid = a_question()
+    out = client.post("/me/certamen/answer", headers=as_(fx, "delegate"),
+                      json={"question_id": qid, "answer": ""}).json()
+    assert out["correct"] is False
+    assert "Hercules" in out["answers"]
+    assert out["me"] == {"answered": 1, "correct": 0}
+
+
+def test_the_leaderboard_names_chapters_not_players(fx, client):
+    submit_sheet(client, fx)
+    a_question()
+    client.post("/me/certamen/answer", headers=as_(fx, "delegate"),
+                json={"question_id": "t-1", "answer": "Hercules"})
+    text = client.get("/me/certamen", headers=as_(fx, "delegate")).text
+    assert "Dana" not in text and "Delegate" not in text
+
+
+def test_redaction_removes_the_points(fx, client):
+    submit_sheet(client, fx)
+    a_question()
+    client.post("/me/certamen/answer", headers=as_(fx, "delegate"),
+                json={"question_id": "t-1", "answer": "Hercules"})
+    client.post(f"/sponsor/people/{fx.delegate_id}/redact", json={},
+                headers=as_(fx, "uni_sponsor"))
+    assert certamen_db.chapter_totals() == []
+
+
+# --- the checker ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("given, accepted, ok", [
+    ("amō", ["amo"], True),
+    ("the Aeneid", ["Aeneid"], True),
+    ("Caesar", ["Julius Caesar"], True),
+    ("Jul", ["Julius Caesar"], False),
+    ("III", ["3"], True),
+    ("tertius", ["third"], True),
+    ("Odysseus", ["Ulysses"], False),
+    ("", ["anything"], False),
+])
+def test_the_answer_checker_is_generous_but_not_silly(given, accepted, ok):
+    assert certamen_db.check_answer(given, accepted) is ok
+
+
+def test_a_random_question_never_reads_the_whole_bank(fx):
+    """It seeks on rowid; ORDER BY RANDOM() would read all 370,000 rows."""
+    import inspect
+    source = inspect.getsource(certamen_db.next_question)
+    assert "RANDOM()" not in source.upper()
+    assert certamen_db.next_question()["tossup"]

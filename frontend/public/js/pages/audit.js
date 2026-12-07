@@ -179,8 +179,12 @@ export async function auditPage(host) {
     return nodes;
   }
 
-  const fullName = (first, last) =>
-    [first, last].filter(Boolean).join(" ");
+  // A declaration, not a `const`: it is hoisted, so code above it that runs
+  // first (the summary links) can call it. The `const` version threw
+  // "Cannot access 'fullName' before initialization" and the Log never loaded.
+  function fullName(first, last) {
+    return [first, last].filter(Boolean).join(" ");
+  }
 
   /* Where `name` first appears in `text` outside a stretch already claimed by
    * the other person, so two people sharing a name are not both pinned to the

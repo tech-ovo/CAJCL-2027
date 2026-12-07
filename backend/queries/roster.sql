@@ -26,7 +26,7 @@ SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
        -- When they were added or joined: the roster sorts on it, so a sponsor
        -- or chair can spot whoever joined last.
        p.created_at    AS joined_at,
-       p.login_email, p.login_email_locked_at,
+       p.login_email, p.login_email_locked_at, p.is_substitute,
        fs.status       AS form_status,
        fs.submitted_at AS form_submitted_at,
        COALESCE(pf_w.received, 0) AS waiver_received,

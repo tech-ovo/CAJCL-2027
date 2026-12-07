@@ -208,19 +208,15 @@ export async function signInPage(host) {
           "Your login token comes by email from a Registration Chair, after "
           + "your chapter has started Convention registration on the ",
           el("a", { href: "https://n442.fmphost.com/fmi/webd#", target: "_blank",
-                    rel: "noopener noreferrer" }, "CAJCL database"),
+                    rel: "noopener noreferrer" }, "CAJCL Database"),
           " and is confirmed in good standing. Questions about standing go to "
           + "Ms. Masoni at ",
           el("a", { href: "mailto:treasurer@cajcl.org" }, "treasurer@cajcl.org"),
           "."),
         el("p", {},
-          "The email comes from ",
-          el("strong", {}, "state@uhsjcl.org"),
-          " within 24 hours of finishing that step. It holds your login token "
-          + "and your chapter's join code. If 24 hours have passed and nothing "
-          + "has arrived (check your spam folder first), write to ",
-          el("a", { href: "mailto:state@uhsjcl.org" }, "state@uhsjcl.org"),
-          "."),
+          "It comes from state@uhsjcl.org within 24 hours of that step, with "
+          + "your login token and your chapter's join code. Nothing after 24 "
+          + "hours (and nothing in spam)? state@uhsjcl.org"),
         el("p", {},
           "Each time you sign in on a new device we also email you a six-digit "
           + "code from the same address. Add state@uhsjcl.org to your contacts, "

@@ -73,7 +73,7 @@ Doc ──► Publish: one request per page ──► Apps Script `convert` ─�
 | "The site rebuild is not switched on yet" | `GITHUB_DISPATCH_TOKEN` is missing from the Modal secret. Docs were converted; run **Actions → Deploy → Run workflow** (tick *site only*) by hand. See `DEPLOY.md` Phase 5b. |
 | "GitHub refused to start the rebuild (401/403/404)" | The token expired or lacks *Actions: read and write* on this repository. Make a new one. |
 | The Deploy run fails in *Build the text pages* | A page could not be fetched or came back empty (the log names it). A failed build keeps the previous site up. Usually the Drive file is not shared with "anyone with the link", or the Doc is empty. |
-| Every deploy (even code pushes) fails at *Build the text pages* | The API is down or the Drive copy was deleted. Fix it, or remove the page on **Site pages**. |
+| Every deploy (even code pushes) fails at *Build the text pages* | The API is down or the Drive copy was deleted. Fix it, or remove the page on **Pages**. |
 
 ## Limits and decisions
 

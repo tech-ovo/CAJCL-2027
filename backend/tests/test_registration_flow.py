@@ -249,3 +249,106 @@ def test_recording_a_payment_returns_a_draft_not_an_email(fx, client, outbox):
     assert "$140.00" in email["body"]
     assert "February 1, 2027" in email["body"]
     assert outbox == []
+
+
+# --- substitutes (after activity sheets are due) ------------------------------
+
+def set_setting(fx, key, value):
+    from backend.lib import settings
+    with fx.db.tx() as tx:
+        tx.run("settings.update", (value, "2026-12-06T00:00:00Z", None, key))
+        tx.audit("settings.update", "Test moved a deadline.")
+    settings.invalidate()
+
+
+def past_due(fx, substitutions_open=True):
+    set_setting(fx, "deadline.forms_due", "2026-01-01T07:59:59Z")
+    set_setting(fx, "deadline.substitutions",
+                "2099-01-01T07:59:59Z" if substitutions_open else "2026-01-02T07:59:59Z")
+
+
+def add(client, fx, first, key="uni_sponsor", **extra):
+    return client.post("/sponsor/people", headers=as_(fx, key), json={
+        "person_type": "delegate", "first_name": first, "last_name": "Sub",
+        "grade": 10, "latin_level": "HS-2", **extra})
+
+
+def roster_row(client, fx, first):
+    rows = client.get("/sponsor/roster", headers=as_(fx, "uni_sponsor")).json()["people"]
+    return [p for p in rows if p["first_name"] == first][0]
+
+
+def test_before_the_due_date_nobody_is_a_substitute(fx, client):
+    assert add(client, fx, "Early").status_code == 200
+    assert roster_row(client, fx, "Early")["is_substitute"] == 0
+
+
+def test_after_the_due_date_a_sponsor_must_remove_someone_first(fx, client):
+    past_due(fx)
+    refused = add(client, fx, "Late")
+    assert refused.status_code == 409
+    assert "Remove the student they replace first" in refused.text
+
+    cancel = client.post(f"/sponsor/people/{fx.delegate_id}/cancel", json={},
+                         headers=as_(fx, "uni_sponsor"))
+    assert cancel.status_code == 200, cancel.text
+    status = client.get("/sponsor/roster",
+                        headers=as_(fx, "uni_sponsor")).json()["substitutions"]
+    assert status["active"] and status["delegates"] == 1
+
+    assert add(client, fx, "Late").status_code == 200
+    assert roster_row(client, fx, "Late")["is_substitute"] == 1
+    assert add(client, fx, "Another").status_code == 409, "one removal, one place"
+
+
+def test_a_substitute_in_a_paid_place_is_not_charged_again(fx, client):
+    client.post("/admin/payments", headers=as_(fx, "chair"),
+                json={"school_id": fx.uni_id, "amount_cents": 100})
+    before = fx.stats_for(fx.uni_id)["amount_owed_cents"]
+    past_due(fx)
+    client.post(f"/sponsor/people/{fx.delegate_id}/cancel", json={},
+                headers=as_(fx, "uni_sponsor"))
+    assert fx.stats_for(fx.uni_id)["amount_owed_cents"] == before, "no refunds"
+    assert add(client, fx, "Paidseat").status_code == 200
+    after = fx.stats_for(fx.uni_id)
+    assert after["amount_owed_cents"] == before, "the substitute takes the paid place"
+    assert after["substitutes"] == 1
+
+
+def test_no_substitutions_after_the_last_day(fx, client):
+    past_due(fx, substitutions_open=False)
+    client.post(f"/sponsor/people/{fx.delegate_id}/cancel", json={},
+                headers=as_(fx, "uni_sponsor"))
+    refused = add(client, fx, "Toolate")
+    assert refused.status_code == 409
+    assert "Substitutions closed" in refused.text
+
+
+def test_a_chair_may_add_after_the_due_date_and_it_is_marked(fx, client):
+    past_due(fx)
+    made = client.post("/sponsor/people", headers=as_(fx, "chair"), json={
+        "school_id": fx.uni_id, "person_type": "delegate", "first_name": "Desk",
+        "last_name": "Walkon", "grade": 10, "latin_level": "HS-2"})
+    assert made.status_code == 200, made.text
+    assert roster_row(client, fx, "Desk")["is_substitute"] == 1
+
+
+def test_approving_a_late_joiner_needs_a_free_place(fx, client):
+    past_due(fx)
+    joined = join_adult(client, fx, first="Latecomer")
+    assert joined.status_code == 200
+    person = roster_row(client, fx, "Latecomer")
+    refused = client.post(f"/sponsor/people/{person['id']}/approve", json={},
+                          headers=as_(fx, "uni_sponsor"))
+    assert refused.status_code == 409
+    client.post(f"/sponsor/people/{fx.chaperone_id}/cancel", json={},
+                headers=as_(fx, "uni_sponsor"))
+    ok = client.post(f"/sponsor/people/{person['id']}/approve", json={},
+                     headers=as_(fx, "uni_sponsor"))
+    assert ok.status_code == 200, ok.text
+    assert roster_row(client, fx, "Latecomer")["is_substitute"] == 1
+
+
+def test_the_sheet_shows_the_advertised_date_not_the_real_close(fx, client):
+    sheet = client.get("/me/activity-sheet", headers=as_(fx, "delegate")).json()
+    assert sheet["deadline"].startswith("2027-02-14")

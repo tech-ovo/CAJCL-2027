@@ -248,13 +248,13 @@ def change_email(db, raw: str, new_email: str) -> dict:
         sent = _emails_this_hour(tx, challenge["person_id"])
     if not may_change_email(scopes, account):
         raise auth.ForbiddenError(
-            "This account's email address cannot be changed here. Write to "
+            "This account's email address cannot be changed here. Contact "
             "state@uhsjcl.org.")
     if not valid_email(new_email):
         raise ValidationError(["Enter a whole email address, like name@school.org."])
     if challenge["email_changes"] >= MAX_EMAIL_CHANGES:
         raise auth.RateLimited("That is as many addresses as you can try for "
-                               "now. Write to state@uhsjcl.org for help.")
+                               "now. For help: state@uhsjcl.org.")
     if challenge["sends"] >= MAX_SENDS or sent >= MAX_EMAILS_PER_HOUR:
         raise auth.RateLimited("That is as many codes as we can send for now. "
                                "Wait an hour and sign in again.")

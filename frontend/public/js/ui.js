@@ -34,8 +34,36 @@ export function el(tag, attrs = {}, ...children) {
 function append(node, children) {
   for (const child of children.flat(Infinity)) {
     if (child === null || child === undefined || child === false) continue;
-    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    if (child instanceof Node) node.append(child);
+    else appendText(node, String(child));
   }
+}
+
+/* EVERY EMAIL ADDRESS IS A LINK. Text that contains one -- "state@uhsjcl.org"
+ * in a sentence, or in an error message from the server -- gets a mailto link
+ * for it, everywhere on the site, without each page having to remember.
+ * Skipped where a link cannot or should not go: inside a link already, and in
+ * form controls (an <option>, a <textarea>, a <button>). */
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+const NO_LINKS = new Set(["A", "OPTION", "TEXTAREA", "BUTTON", "SELECT", "TITLE",
+                          "SCRIPT", "STYLE", "LABEL"]);
+
+function appendText(node, text) {
+  if (NO_LINKS.has(node.tagName) || (node.closest && node.closest("a, button"))
+      || text.indexOf("@") < 0) {
+    node.append(document.createTextNode(text));
+    return;
+  }
+  let last = 0;
+  for (const match of text.matchAll(EMAIL)) {
+    if (match.index > last) node.append(document.createTextNode(text.slice(last, match.index)));
+    const link = document.createElement("a");
+    link.href = `mailto:${match[0]}`;
+    link.textContent = match[0];
+    node.append(link);
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) node.append(document.createTextNode(text.slice(last)));
 }
 
 /**

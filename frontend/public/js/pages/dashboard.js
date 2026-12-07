@@ -434,7 +434,7 @@ export async function dashboardPage(host) {
     return host_;
   }
 
-  /* Adding a chapter is what the chair copies from the CAJCL database: its
+  /* Adding a chapter is what the chair copies from the CAJCL Database: its
    * name and level, a city only when two chapters share a name, and each
    * sponsor's name, email and phone. Everything else the sponsors do.
    *
@@ -506,7 +506,7 @@ export async function dashboardPage(host) {
           editing
             ? "Changing the name changes it everywhere, including on sheets "
               + "printed from now on. Nobody's login token is affected."
-            : "Copy these from the CAJCL database once the chapter is in good "
+            : "Copy these from the CAJCL Database once the chapter is in good "
               + "standing. A school with both middle and high school delegates "
               + "registers twice."),
         errors.length ? errorSummary(errors) : null,

@@ -75,7 +75,25 @@ SELECT
   SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.adult_type = 'sponsor'   THEN 1 ELSE 0 END) AS adults_sponsors,
   SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.adult_type = 'chaperone' THEN 1 ELSE 0 END) AS adults_chaperones,
   SUM(CASE WHEN p.approval = 'approved' AND p.status IN ('active', 'cancelled_paid')
-            AND p.adult_type = 'scl' THEN 1 ELSE 0 END) AS adults_scl
+            AND p.adult_type = 'scl' THEN 1 ELSE 0 END) AS adults_scl,
+
+  -- SUBSTITUTES (migration 004). Active substitutes, and the people removed
+  -- AFTER forms were due whose place was already paid for. A substitute fills
+  -- such a place first and is then not charged again (lib/stats.py).
+  -- The two `?` before the school id are the due date.
+  SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.is_substitute = 1
+           THEN 1 ELSE 0 END) AS substitutes,
+  SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.is_substitute = 1
+            AND p.person_type = 'delegate' THEN 1 ELSE 0 END) AS delegates_subs,
+  SUM(CASE WHEN p.approval = 'approved' AND p.status = 'active' AND p.is_substitute = 1
+            AND p.person_type = 'adult' AND p.adult_type IS NOT 'scl'
+           THEN 1 ELSE 0 END) AS adults_subs,
+  SUM(CASE WHEN p.approval = 'approved' AND p.status = 'cancelled_paid'
+            AND p.person_type = 'delegate' AND p.cancelled_at > ?
+           THEN 1 ELSE 0 END) AS delegates_freed_paid,
+  SUM(CASE WHEN p.approval = 'approved' AND p.status = 'cancelled_paid'
+            AND p.person_type = 'adult' AND p.adult_type IS NOT 'scl' AND p.cancelled_at > ?
+           THEN 1 ELSE 0 END) AS adults_freed_paid
 FROM people p
 LEFT JOIN form_submissions fs
        ON fs.person_id = p.id
@@ -103,8 +121,9 @@ INSERT INTO school_stats (
   delegates_complete, adults_complete,
   meal_regular, meal_vegetarian, meal_gluten_free, meal_unanswered, meal_none,
   adults_sponsors, adults_chaperones, adults_scl, delegates_pending,
+  substitutes, delegates_sub_free, adults_sub_free,
   discount_cents, amount_owed_cents, amount_paid_cents, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (school_id) DO UPDATE SET
   delegates_active         = excluded.delegates_active,
   delegates_cancelled      = excluded.delegates_cancelled,
@@ -122,6 +141,9 @@ ON CONFLICT (school_id) DO UPDATE SET
   adults_sponsors          = excluded.adults_sponsors,
   adults_chaperones        = excluded.adults_chaperones,
   adults_scl               = excluded.adults_scl,
+  substitutes              = excluded.substitutes,
+  delegates_sub_free       = excluded.delegates_sub_free,
+  adults_sub_free          = excluded.adults_sub_free,
   delegates_pending        = excluded.delegates_pending,
   discount_cents           = excluded.discount_cents,
   amount_owed_cents        = excluded.amount_owed_cents,

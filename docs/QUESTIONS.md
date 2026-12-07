@@ -27,14 +27,14 @@ wins**.
 | Drive | Not used for the December launch. |
 | Lost and found | No link. |
 | Feedback | A link to an external form (later). |
-| Later, as promised in the Book | Chapter leaders, sponsors grading contests, candidate statements, event sign-ups, live Open Certamen brackets, That's Entertainment auditions, name tags with volunteer assignments. Tracked in `docs/carl/todo.md`. |
+| Later, as promised in the Book | Chapter leaders, sponsors grading contests, candidate statements, event sign-ups, live Open Certamen brackets, That's Entertainment auditions, name tags with volunteer assignments. Tracked in `docs/carl/launch-plan.md` → Later. |
 | Open source | **CAJCL keeps the code public** (3 Dec 2026). If that is ever reconsidered, `docs/HOSTING.md` says how to move off GitHub Pages. |
 | Check payee | **University High School** (migration 003; invoice "Remit to" and wording). |
 | Catalog | Moved to the Convention Book's Olympika and Ludi lists (migration 003). The chairs will keep editing it on Settings → Catalog. |
-| Substitutions | A sponsor presses **Substitute** on a person (to build: `docs/carl/launch-plan.md`, next steps). |
+| Substitutions | After Feb 13, a sponsor removes someone, which opens a place; the newcomer is marked as a substitute (built, migration 004). Last day Feb 26. |
 | Contest deadlines | The site will support more than one (later). |
 | Schedule | Waits for room assignments. |
-| Contest/photo storage | On hold. |
+| Activity sheets | Shown as due Feb 13; actually open until Mar 6 (not advertised). |
 
 ## Open
 

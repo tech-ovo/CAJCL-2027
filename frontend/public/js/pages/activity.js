@@ -314,8 +314,8 @@ export async function activitySheetPage(host, params = []) {
    */
   function paperNote() {
     const paper = sheet.paper || {};
-    const forms = [["student_waiver", "Waiver"],
-                   ["student_medical", "Medical form"]];
+    const forms = [["student_waiver", "CAJCL Waiver"],
+                   ["student_medical", "Medical Form"]];
     const outstanding = forms.filter(([key]) => !paper[key]);
 
     return el("div", { class: "panel", style: "margin-bottom:1.5rem" },
@@ -327,12 +327,10 @@ export async function activitySheetPage(host, params = []) {
             ? el("span", { class: "pill pill--done" }, "✓ Received")
             : el("span", { class: "pill" }, "Not yet")),
         ])),
-      el("p", { class: "small muted" },
+      el("p", { class: "small muted", style: "margin:var(--space-3) 0 0" },
         outstanding.length
-          ? "Your sponsor ticks these off as they reach them. Until both are "
-            + "in you are not fully registered, however much of this form you "
-            + "have filled in."
-          : "Both are in. Nothing further is needed on paper."));
+          ? "Your sponsor will check these off when you turn them in."
+          : "Both are in."));
   }
 
   function deadlineNote() {

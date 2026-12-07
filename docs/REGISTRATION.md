@@ -47,7 +47,7 @@ Registration and Logistics Chairs also have a **Phone lookup** on Overview and C
 ## 3. Adding a Chapter (and its sponsors)
 
 A chapter is added only after its sponsor has started Convention registration on
-the **CAJCL database** (https://n442.fmphost.com/fmi/webd#) and is confirmed in
+the **CAJCL Database** (https://n442.fmphost.com/fmi/webd#) and is confirmed in
 good standing (questions about standing: Ms. Masoni, treasurer@cajcl.org). The
 sign-in page tells sponsors to expect your email **within 24 hours** of that.
 

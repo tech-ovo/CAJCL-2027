@@ -40,7 +40,7 @@ export const DOCUMENTS = [
   { name: "Hotel information",
     href: "https://docs.google.com/document/d/1KFRwIat7SU7E4bZ84ZAnC0SmDp5Tikq9/edit?usp=sharing&ouid=101748031599437881606&rtpof=true&sd=true",
     what: "Hotels near University High School, with any group rates." },
-  { name: "CAJCL chapter database",
+  { name: "CAJCL Database",
     href: "https://n442.fmphost.com/fmi/webd#",
     what: "Sponsors start Convention registration here first." },
 ];
@@ -51,13 +51,12 @@ export const DOCUMENTS = [
  * `internal` links stay inside this site; the rest leave it, and say so. */
 const RESOURCES = [
   {
-    name: "Certamen Arena",
-    where: "state.uhsjcl.org/certamen",
-    href: "certamen/",
+    name: "Certamen practice",
+    where: "on this site",
+    href: "#/certamen",
     internal: true,
-    what: "Practice buzzing on real questions, alone or against the clock. "
-        + "Built by the University High School JCL technology chairs, and "
-        + "hosted here.",
+    what: "Tossups read a word at a time. Opens once your activity sheet is "
+        + "in; every right answer is a point for your chapter.",
   },
   {
     name: "Celerius",
@@ -126,8 +125,5 @@ export async function resourcesPage(host) {
         el("li", {}, el("a", { href: page.path }, page.title))))) : null,
 
     el("p", { class: "small muted" },
-      "More to come. If you have made something other chapters would use, or "
-      + "know of something that belongs here, write to ",
-      el("a", { href: "mailto:state@uhsjcl.org" }, "state@uhsjcl.org"),
-      "."));
+      "Something that belongs here? state@uhsjcl.org"));
 }

@@ -663,6 +663,8 @@ def invoice_context(tx: Tx, school: dict) -> dict:
         "adults_active": counters.get("adults_active", 0),
         "adults_cancelled_paid": counters.get("adults_cancelled_paid", 0),
         "adults_scl": counters.get("adults_scl", 0),
+        "delegates_sub_free": counters.get("delegates_sub_free", 0) or 0,
+        "adults_sub_free": counters.get("adults_sub_free", 0) or 0,
     })
     scl = counters.get("adults_scl", 0) or 0
 

@@ -120,6 +120,9 @@ ROUTES = [
     ("me.activity_sheet", "GET", "/me/activity-sheet", None),
     ("me.activity_sheet.save", "PUT", "/me/activity-sheet", {"selected": []}),
     ("me.withdraw", "POST", "/me/withdraw", {}),
+    ("me.certamen", "GET", "/me/certamen", None),
+    ("me.certamen.question", "GET", "/me/certamen/question", None),
+    ("me.certamen.answer", "POST", "/me/certamen/answer", {"question_id": "x"}),
 
     ("admin.schools.list", "GET", "/admin/schools", None),
     ("admin.schools.create", "POST", "/admin/schools",
@@ -350,14 +353,6 @@ def test_no_route_is_accidentally_public():
         "/auth/me", "/auth/logout", "/auth/impersonate/end",
         "/me/adult-sheet",
         "/auth/sessions/{session_id}/revoke",
-        # Certamen public routes:
-        "/certamen/ping",
-        "/certamen/questions",
-        "/certamen/leaderboard",
-        "/certamen/sync-user",
-        "/certamen/log-attempt",
-        "/certamen/login",
-        "/certamen/questions/batch",
     }
     guarded_paths = set()
     for name, method, path, _ in ROUTES:

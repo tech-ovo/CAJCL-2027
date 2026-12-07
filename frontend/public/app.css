@@ -92,7 +92,9 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .on-dark :focus-visible { outline-color: var(--focus-on-dark); }
 
-::selection { background: var(--tint); color: var(--text); }
+/* Not --tint: panels, banners and the error box use --tint as a background,
+ * and a selection the same colour as its background looks uncopyable. */
+::selection { background: var(--link); color: var(--on-link); }
 
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -560,7 +562,8 @@ footer.page > .hair { margin-top: 0; }
 }
 
 input[type="text"], input[type="email"], input[type="tel"], input[type="number"],
-input[type="search"], input[type="date"], input[type="time"], select, textarea {
+input[type="url"], input[type="search"], input[type="date"], input[type="time"],
+select, textarea {
   width: 100%;
   font-family: var(--font-sans); font-size: var(--size-base);
   color: var(--text); background: var(--panel-bg);
@@ -1331,3 +1334,15 @@ details > summary {
 .doc pre { overflow-x: auto; margin: 0 0 var(--space-4); }
 .doc hr { border: 0; border-top: var(--border); margin: var(--space-5) 0; }
 .doc sub, .doc sup { font-size: 0.75em; }
+
+/* ===========================================================================
+ * Certamen practice (js/pages/certamen.js)
+ * ======================================================================== */
+.arena { margin: var(--space-5) 0 var(--space-3); }
+.arena__text {
+  font-family: var(--font-serif); font-size: 1.375rem; line-height: 1.5;
+  min-height: 6.5em; margin: var(--space-3) 0 var(--space-5); max-width: 42rem;
+}
+.arena__verdict { font-weight: var(--weight-semi); margin: 0 0 var(--space-3); }
+.arena__verdict.is-right { color: var(--status-done); }
+

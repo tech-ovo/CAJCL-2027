@@ -8,7 +8,7 @@
 import * as api from "../api.js";
 import { add, el, clear, tabula, table, button, emptyState, loadingRows,
          fullName, personNumber, ask, check, tell,
-         field, input, select } from "../ui.js";
+         field, input, select, localDate } from "../ui.js";
 import { state, route, hasScope, adopt } from "../main.js";
 import { joinCodePanel } from "./joincode.js";
 import { whenText } from "../when.js";
@@ -129,6 +129,8 @@ export async function rosterPage(host, params = []) {
               onclick: () => shareSponsor(school),
             }))
         : null,
+
+      substitutionBanner(),
 
       el("section", { class: "grid" },
         el("div", { class: "span-8" },
@@ -605,6 +607,31 @@ export async function rosterPage(host, params = []) {
   /* One code, shown once, with nothing else on the screen to compete with it.
    * Used by everything that mints a code: a new sponsor, a new person, and a
    * reissue. */
+  /* SUBSTITUTES. After activity sheets are due, each person removed opens one
+   * place (student or adult) for a substitute; whoever fills it is marked.
+   * There is no swap: remove, then add. See roster.check_substitution. */
+  function substitutePill(row) {
+    return row.is_substitute
+      ? el("span", { class: "pill", style: "margin-left:.5rem" }, "Substitute")
+      : null;
+  }
+
+  function substitutionBanner() {
+    const subs = data.substitutions || {};
+    if (!subs.active) return null;
+    const closes = subs.closes ? localDate(subs.closes) : null;
+    return el("div", { class: "banner banner--info", style: "margin-bottom:1.5rem" },
+      el("span", { class: "banner__label" }, "Substitutions"),
+      el("span", {}, subs.closed
+        ? `Substitutions closed on ${closes}.`
+        : "Activity sheets are past due. To bring someone new, remove the "
+          + "person they replace first; the new person is marked as a "
+          + `substitute. Open places: ${subs.delegates} student`
+          + `${subs.delegates === 1 ? "" : "s"}, ${subs.adults} adult`
+          + `${subs.adults === 1 ? "" : "s"}.`
+          + (closes ? ` Last day: ${closes}.` : "")));
+  }
+
   function showCode(name, code, note, personId = null, email = null) {
     clear(host);
     add(host, el("section", { class: "panel", role: "alertdialog",
@@ -1024,7 +1051,8 @@ export async function rosterPage(host, params = []) {
             row.is_chapter_leader
               ? el("span", { class: "pill pill--done", style: "margin-left:.5rem" },
                   "Chapter leader")
-              : null) },
+              : null,
+            substitutePill(row)) },
         { key: "id", label: "ID", sortable: true,
           render: (row) => el("span", { class: "mono" },
             personNumber(data.school, row)) },
@@ -1049,7 +1077,8 @@ export async function rosterPage(host, params = []) {
           row.is_chapter_leader
             ? el("span", { class: "pill pill--done", style: "margin-left:.5rem" },
                 "Chapter leader")
-            : null) },
+            : null,
+          substitutePill(row)) },
       // The same number printed on their sheet and shown on their account, so
       // a sponsor reading one out over the phone is reading the same thing.
       { key: "id", label: "ID", sortable: true,

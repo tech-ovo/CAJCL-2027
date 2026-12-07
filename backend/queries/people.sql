@@ -231,3 +231,20 @@ JOIN schools s ON s.id = p.school_id
 WHERE p.person_type = 'adult'
   AND p.adult_type IN ('sponsor', 'chaperone', 'scl', 'other')
   AND p.status = 'active' AND p.approval <> 'denied';
+
+-- name: people.substitution_room
+-- Places open for substitutes of one kind in one chapter: people removed after
+-- the due date (the third `?`), minus substitutes already added. Both halves
+-- read idx_people_school. May be negative after a restore; callers floor it.
+SELECT
+  (SELECT COUNT(*) FROM people
+   WHERE school_id = ? AND person_type = ? AND approval = 'approved'
+     AND status IN ('cancelled', 'cancelled_paid') AND cancelled_at > ?)
+  -
+  (SELECT COUNT(*) FROM people
+   WHERE school_id = ? AND person_type = ? AND approval = 'approved'
+     AND status = 'active' AND is_substitute = 1) AS room
+FROM schools WHERE id = ?;
+
+-- name: people.set_substitute
+UPDATE people SET is_substitute = ?, updated_at = ? WHERE id = ?;

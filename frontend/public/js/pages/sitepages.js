@@ -48,7 +48,7 @@ export async function sitePagesPage(host) {
   let progress = null;     // while Publish is walking the list, where it is up to
 
   add(host,
-    el("h1", {}, "Site pages"),
+    el("h1", {}, "Pages"),
     el("p", { class: "lede" },
       "Long pages — the hotel list, the white book, instructions — are written "
       + "in Google Docs and shown on this site. Add a Doc's link here once. "

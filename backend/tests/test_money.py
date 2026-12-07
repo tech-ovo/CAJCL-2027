@@ -306,7 +306,10 @@ def stored_vs_actual(db):
     with db.read() as tx:
         for school in tx.all("schools.all_including_organizations"):
             stored = dict(tx.one("stats.for_school", (school["id"],)) or {})
-            actual = dict(tx.one("stats.count_school", (school["id"],)) or {})
+            from backend.lib import stats as _stats
+            due = _stats._due(tx)
+            actual = dict(tx.one("stats.count_school",
+                                 (due, due, school["id"])) or {})
             out.append((
                 school["name"],
                 {k: stored.get(k) or 0 for k in COUNTER_KEYS},

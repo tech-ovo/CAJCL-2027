@@ -192,8 +192,8 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | `landing_coming_soon` | title | 72nd CAJCL State Convention | |
 | `landing_coming_soon` | ¶1 | University High School, Irvine · March 12–13, 2027 | |
 | `landing_coming_soon` | ¶2 | *aequam mementō rēbus in arduīs servāre mentem* | |
-| `landing_coming_soon` | ¶3 | Registration on this website opens in December. Sponsors can start now: begin Convention registration on the CAJCL database, and a Registration Chair will email your login token. | |
-| `landing_coming_soon` | ¶4 | [Convention Book](https://docs.google.com/document/d/1q5xBGyAozf3JtL6N8blXZFfsGHOnn_J1VQzP8TvCXeY/edit?usp=sharing) [CAJCL database](https://n442.fmphost.com/fmi/webd#) [White Book](https://www.cajcl.org/uploads/1/0/2/9/102953942/white_book_2026_updated.pdf) | |
+| `landing_coming_soon` | ¶3 | Registration on this website opens in December. Sponsors can start now: begin Convention registration on the CAJCL Database, and a Registration Chair will email your login token. | |
+| `landing_coming_soon` | ¶4 | [Convention Book](https://docs.google.com/document/d/1q5xBGyAozf3JtL6N8blXZFfsGHOnn_J1VQzP8TvCXeY/edit?usp=sharing) [CAJCL Database](https://n442.fmphost.com/fmi/webd#) [White Book](https://www.cajcl.org/uploads/1/0/2/9/102953942/white_book_2026_updated.pdf) | |
 | `landing_next_year` | title | Grātiās vōbīs agimus | |
 | `landing_next_year` | ¶1 | The 72nd CAJCL State Convention was held at University High School, Irvine, on March 12–13, 2027. Thank you to every delegate, sponsor and chaperone who came. | |
 | `landing_next_year` | ¶2 | See you next year. | |
@@ -964,7 +964,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 431 | Could not load the history: {…} | |
 | 507 | Changing the name changes it everywhere, including on sheets printed from now on. Nobody's login token is affected. | |
 | 508 | printed from now on. Nobody's login token is affected. | |
-| 509 | Copy these from the CAJCL database once the chapter is in good standing. A school with both middle and high school delegates registers twice. | |
+| 509 | Copy these from the CAJCL Database once the chapter is in good standing. A school with both middle and high school delegates registers twice. | |
 | 510 | standing. A school with both middle and high school delegates | |
 | 520 | Only if another chapter has the same name. | |
 | 524 | Each sponsor gets their own login token. Their sign-in codes go to the email you type here. The phone is for emergencies only. | |
@@ -1399,7 +1399,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 37 | Every attendee, on paper. Mailed with the chapter's check. | |
 | 39 | Every student, on paper, signed by a parent. Coming soon. | |
 | 42 | Hotels near University High School, with any group rates. | |
-| 43 | CAJCL chapter database | |
+| 43 | CAJCL Database | |
 | 45 | Sponsors start Convention registration here first. | |
 | 58 | Practice buzzing on real questions, alone or against the clock. Built by the University High School JCL technology chairs, and hosted here. | |
 | 59 | Built by the University High School JCL technology chairs, and | |

@@ -224,9 +224,14 @@ def test_the_forms_deadline_is_end_of_day_in_california(db):
     14th. Storing '2027-02-13T23:59:59Z' would lock delegates out eight hours
     early, in the middle of the last afternoon anyone actually uses."""
     value = db.execute(
-        "SELECT value FROM settings WHERE key = 'deadline.forms_lock'"
+        "SELECT value FROM settings WHERE key = 'deadline.forms_due'"
     ).fetchone()[0]
     assert value == "2027-02-14T07:59:59Z"
+    # And the unadvertised real close, March 6, is end of day too (PST).
+    lock = db.execute(
+        "SELECT value FROM settings WHERE key = 'deadline.forms_lock'"
+    ).fetchone()[0]
+    assert lock == "2027-03-07T07:59:59Z"
 
 
 def test_the_theme_needs_latin_extended_a(db):

@@ -25,6 +25,16 @@ class FormLocked(ForbiddenError):
     """Past the deadline, and this person has no individual exception."""
 
 
+def due_date(tx: Tx) -> str:
+    """The date everybody is TOLD forms are due (`deadline.forms_due`).
+
+    The forms actually stay open until `deadline.forms_lock` (2027: due
+    February 13, open until March 6), which is not advertised, to discourage
+    leaving the sheet to the last minute. Show this one; enforce the other.
+    """
+    return settings.get(tx, "deadline.forms_due") or settings.get(tx, "deadline.forms_lock")
+
+
 def is_locked(tx: Tx, person: dict) -> bool:
     if person.get("forms_unlocked"):
         return False
@@ -77,7 +87,7 @@ def activity_sheet(tx: Tx, person: dict) -> dict:
         "locked": is_locked(tx, person),
         # Sent so the form can say when it closes. A delegate who does not know
         # the date has no reason to finish today.
-        "deadline": settings.get(tx, "deadline.forms_lock"),
+        "deadline": due_date(tx),
         "selected": [r["item_id"] for r in selections],
         "selected_options": chosen_options,
         # THE PAPER HALF, on the delegate's own screen.
@@ -126,7 +136,7 @@ def adult_sheet(tx: Tx, person: dict) -> dict:
         "status": submission["status"] if submission else "draft",
         "submitted_at": submission["submitted_at"] if submission else None,
         "locked": is_locked(tx, person),
-        "deadline": settings.get(tx, "deadline.forms_lock"),
+        "deadline": due_date(tx),
         "selected": [r["item_id"] for r in roles],
         "catalog": catalog.for_person(
             tx, person_type="adult", school_level=person["school_level"],
