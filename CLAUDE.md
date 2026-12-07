@@ -278,6 +278,34 @@ rules), then `docs/design.md` for the visual rules.
   `GET /sponsor/roster` returns `substitutions`. Activity sheets: the shown date
   is `deadline.forms_due` (`forms.due_date`), the real lock `deadline.forms_lock`
   (Mar 6), unadvertised.
+- Backups (`lib/backup.py`, migration 005): Modal cron `nightly_backup` (and
+  `autoexport` every 10 min when `LIVE_GRADING`) mirrors the DB, writes the
+  full SQL export gzipped to `<drive.contests_root>/Backups/` via the puppet,
+  prunes files older than `backup.keep_days` (10) by their name's timestamp,
+  sets `backup.last_at`. Settings → Operations shows them (`GET/POST
+  /admin/backups`, scope `*`). `drive.Drive.list` (the puppet's `list` op).
+- Post-convention deletion (`lib/retention.py`, `queries/retention.sql`,
+  Settings → Retention, `GET/POST /admin/retention` with `confirm: "DELETE"`,
+  only after `convention.end_date`): last backup → trash uploaded files → ONE
+  tx blanks names/contacts/notes/logins/uploads, deletes sessions/photos/
+  potluck sign-ups, sets every audit summary to "REDACTED ..." (the trigger's
+  allowed path), sets `retention.purged_at` and `site.mode = next_year` → trash
+  older backups, save an anonymised archive to `Archive/` → rebuild. On Modal it
+  is spawned as `close_convention` (`MODAL_TASK_ID` set); elsewhere inline.
+  Cron `retention_reminder` emails conventionpresident@cajcl.org daily from a
+  week before `retention.purge_on` until done. Retention queries are exempt
+  in `check_query_plans.py`.
+- Contest deadlines (migration 005): `contests.deadline` (UTC, NULL = the
+  general `deadline.contests`); `contests.load` puts the effective one in
+  `deadline`, the column in `own_deadline`, and `closed`; `_contests_open(tx,
+  contest)`; edited on Rules and places (`PUT /admin/contests/{id}` with
+  `deadline` date + optional `deadline_time`). 005 also adds the chapter LINK
+  contests `scrapbook` and `digital_scrapbook` (Mar 13, 10 AM); a link contest
+  without facets needs no categories.
+- `scripts/add_board.py`: a student in board.json with an email but no chair
+  role gets no sign-in email (noted in the report, not an error);
+  `modal run backend/app.py::board --new-codes` reissues every board token.
+  `catalog.ValidationError` accepts a single string.
 - Every email address in text is a mailto link automatically (`ui.js`
   `appendText`; the landing page via `build_site._emphasis`).
 - Privacy and compliance: `docs/PRIVACY.md`, `docs/PRIVACY_POLICY.md`,
@@ -328,9 +356,7 @@ rules), then `docs/design.md` for the visual rules.
   photos and site pages go there once those features open. Mail shows "via
   gmail.com" (consumer Gmail signs with gmail.com's DKIM; fixing it needs
   Workspace for uhsjcl.org or a mail API).
-- The Apps Script key was committed once (Nov 2026, `apps-script/README.md`);
-  it must be rotated. Never put real URLs/keys in committed files.
-- Post-convention purge/archive ("Close the convention" panel) is not built
-  yet; per-person redaction is (`lib/roster.py:redact`) — `PRIVACY.md` §8.
+- Never put real Apps Script URLs/keys (or any secret) in committed files; the
+  repository is public. (A key committed in Nov 2026 was rotated in Dec 2026.)
 - `scripts/render_samples.py` writes every PDF/email from a throwaway seeded
   database (Chromium-printed; production uses WeasyPrint).

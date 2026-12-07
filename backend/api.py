@@ -1223,12 +1223,20 @@ def _contest_error(message: str) -> catalog.ValidationError:
     return catalog.ValidationError([message])
 
 
-def _contests_open(tx) -> None:
-    deadline = settings.get(tx, "deadline.contests")
+def contest_deadline(tx, contest: dict | None) -> str:
+    """A contest's own deadline (e.g. Digital Scrapbook: March 13, 10 AM), or
+    the general one, `deadline.contests` (March 6). contests.load has already
+    put the effective one in `deadline`."""
+    return ((contest or {}).get("deadline")
+            or settings.get(tx, "deadline.contests"))
+
+
+def _contests_open(tx, contest: dict | None = None) -> None:
+    deadline = contest_deadline(tx, contest)
     if deadline and clock.is_past(deadline):
+        name = (contest or {}).get("name") or "Pre-convention contests"
         raise _contest_error(
-            f"Pre-convention contests closed on "
-            f"{clock.render_local(deadline, with_time=False)}. Entries can no "
+            f"{name} closed on {clock.render_local(deadline)}. Entries can no "
             f"longer be submitted, changed or withdrawn.")
 
 
@@ -1351,7 +1359,7 @@ def _write_entry(request: Request, principal: auth.Principal, contest: dict,
         f"{person['first_name']} {person['last_name']}'s")
     try:
         with database().tx(request_id=request_id(request)) as tx:
-            _contests_open(tx)
+            _contests_open(tx, contest)
             existing = (tx.one("contests.entry_for_person", (person_id, contest["item_id"]))
                         if person else
                         tx.one("contests.entry_for_chapter", (school["id"], contest["item_id"])))
@@ -1420,7 +1428,7 @@ def _unrank(tx, entry_id: int, now: str) -> None:
 def _withdraw_entry(request: Request, principal: auth.Principal, contest: dict,
                     school: dict, person: dict | None) -> dict:
     with database().tx(request_id=request_id(request)) as tx:
-        _contests_open(tx)
+        _contests_open(tx, contest)
         existing = (tx.one("contests.entry_for_person", (person["id"], contest["item_id"]))
                     if person else
                     tx.one("contests.entry_for_chapter", (school["id"], contest["item_id"])))
@@ -1511,7 +1519,7 @@ def submit_my_entry(item_id: int, request: Request, payload: dict = Body(...),
                                                       school_rule="self", writes=True)):
     with database().read() as tx:
         person, school, contest = _my_contest(tx, principal, item_id)
-        _contests_open(tx)
+        _contests_open(tx, contest)
         division = contests.division_for(contest, school, person)
         existing = tx.one("contests.entry_for_person", (person["id"], item_id))
     fields = _prepare_entry(contest, payload, existing, person, school)
@@ -1642,7 +1650,7 @@ def submit_chapter_entry(item_id: int, request: Request, payload: dict = Body(..
                                                            writes=True)):
     with database().read() as tx:
         school, contest = _chapter_contest(tx, principal, payload.get("school_id"), item_id)
-        _contests_open(tx)
+        _contests_open(tx, contest)
         division = contests.division_for(contest, school, None)
         existing = tx.one("contests.entry_for_chapter", (school["id"], item_id))
     fields = _prepare_entry(contest, payload, existing, None, school)
@@ -1881,6 +1889,24 @@ def update_contest(item_id: int, request: Request, payload: dict = Body(...),
             rules = str(payload.get("rules_md") or "").strip()[:20000]
             tx.run("contests.update_rules", (rules or None, item_id))
             changed.append("rules_md")
+
+        if "deadline" in payload:
+            # A California date and an optional "HH:MM" (blank = end of day);
+            # an empty date returns the contest to the general deadline.
+            date = str(payload.get("deadline") or "").strip()
+            time_ = str(payload.get("deadline_time") or "").strip()
+            if not date:
+                deadline = None
+            else:
+                try:
+                    deadline = (clock.local_to_utc(date, time_) if time_
+                                else clock.end_of_day_utc(date))
+                except ValueError:
+                    raise _contest_error("Give the deadline as a date, and a time "
+                                         "like 10:00 if it is not end of day.")
+            if deadline != contest.get("own_deadline"):
+                tx.run("contests.update_deadline", (deadline, item_id))
+                changed.append("deadline")
 
         if "places" in payload:
             try:
@@ -5078,18 +5104,76 @@ def export(payload: dict = Body(default={}),
 
 
 def _local_database_copy(work: str) -> str:
-    """A real .db file to export from, whichever backend is in use.
+    from .lib import backup
+    return backup.local_database_copy(work)
 
-    Local development already has one. On Turso this mirrors the live database
-    into a file first -- libSQL *is* SQLite, so the result opens in DB Browser
-    and loads into a Colab, which is the property the fallbacks depend on.
-    """
-    url = os.environ.get("TURSO_DATABASE_URL", "dev.db")
-    if not url.startswith(("libsql://", "https://", "http://", "wss://", "ws://")):
-        return url[5:] if url.startswith("file:") else url
 
-    from .workers.export import mirror_turso_to_file
-    return mirror_turso_to_file(work)
+# ---------------------------------------------------------------------------
+# Backups (lib/backup.py) and the post-convention deletion (lib/retention.py)
+# ---------------------------------------------------------------------------
+
+@app.get("/admin/backups")
+def list_backups(principal: auth.Principal = guard("admin.backups", "*",
+                                                   school_rule="any")):
+    """The backups in Drive, newest first, and when the last one was taken."""
+    from .lib import backup
+    with database().read() as tx:
+        last = settings.get(tx, "backup.last_at")
+        keep = settings.get_int(tx, "backup.keep_days", 10)
+        root = settings.get(tx, "drive.contests_root")
+    try:
+        client = drive.client("Backups")
+        rows = backup.listing(client, backup.folder_id(client, root))
+        error = None
+    except drive.DriveUnavailable as problem:
+        rows, error = [], str(problem)
+    return {"last_at": last or None, "keep_days": keep, "backups": rows,
+            "error": error}
+
+
+@app.post("/admin/backups")
+def backup_now(principal: auth.Principal = guard("admin.backups.run", "*",
+                                                 school_rule="any", writes=True)):
+    from .lib import backup
+    try:
+        return backup.run(database(), actor_person_id=principal.person_id,
+                          reason=f"by {principal.display_name}")
+    except drive.DriveUnavailable as problem:
+        raise catalog.ValidationError([str(problem)])
+
+
+@app.get("/admin/retention")
+def retention_status(principal: auth.Principal = guard("admin.retention", "*",
+                                                       school_rule="any")):
+    from .lib import retention
+    with database().read() as tx:
+        return retention.status(tx)
+
+
+@app.post("/admin/retention")
+def retention_run(payload: dict = Body(...),
+                  principal: auth.Principal = guard("admin.retention.run", "*",
+                                                    school_rule="any", writes=True)):
+    """The deletion. Needs `confirm: "DELETE"`. On Modal it runs as its own
+    job (it may take minutes); elsewhere, inline."""
+    from .lib import retention
+    if str(payload.get("confirm") or "").strip() != retention.CONFIRM:
+        raise catalog.ValidationError([f"Type {retention.CONFIRM} to confirm."])
+    with database().read() as tx:
+        state = retention.status(tx)
+    if not state["can_run"]:
+        raise catalog.ValidationError([
+            "Already done." if state["purged_at"] else
+            "This opens the day after the convention ends."])
+    if os.environ.get("MODAL_TASK_ID"):
+        import modal
+        modal.Function.from_name("cajcl-2027", "close_convention").spawn(
+            principal.person_id)
+        return {"started": True}
+    try:
+        return {"started": True, "report": retention.run(database(), principal.person_id)}
+    except ValueError as problem:
+        raise catalog.ValidationError([str(problem)])
 
 
 @app.get("/admin/usage")

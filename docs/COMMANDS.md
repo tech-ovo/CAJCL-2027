@@ -22,6 +22,7 @@ python scripts/check_query_plans.py
 ```
 modal run backend/app.py::doctor
 modal run backend/app.py::board --create-schools
+modal run backend/app.py::board --new-codes
 modal deploy backend/app.py
 ```
 

@@ -110,10 +110,8 @@ wording (database defaults)**, **C. Website pages**. Server error messages
 
 | Line | Current text | Your version |
 |---|---|---|
-| 34 | state@uhsjcl.org | |
 | 82 | The mail service did not answer ({…}). | |
 | 84 | The mail service refused: {…} | |
-| 97 | %Y-%m-%dT%H:%M:%SZ | |
 | 127 | Email is not configured on the server. | |
 
 ## B. Stored wording (database defaults)
@@ -219,6 +217,10 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | `ops.demo_mode` | Demonstration data marker | 0 | |
 | `drive.contests_root` | Drive folder ID for contest entries | 1jOJ5Reu2epkRI338-VrDGtRhmaPXlbxk | |
 | `auth.two_factor` | Email sign-in codes to sponsors and chairs | 1 | |
+| `backup.keep_days` | Days to keep nightly backups | 10 | |
+| `backup.last_at` | Last backup (set by the backup) |  | |
+| `retention.purge_on` | Delete names and contact details on | 2027-04-12T07:00:00Z | |
+| `retention.purged_at` | Deleted on (set by the deletion, never by hand) |  | |
 | `site.mode` | What the public sees | coming_soon | |
 
 ### `catalog_categories`
@@ -255,6 +257,8 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | publicity ¶3 | Submit **one portfolio**: a shared Google document holding your best entry for each category, in the order listed, each clearly labelled. Every item needs a picture or a working link and up to 150 words saying why it was the best in the state — how many people saw it, how many were made, how it was received. | |
 | publicity ¶4 | - **Media** — newspapers, radio, TV, websites, podcasts, and outside social media accounts sharing your posts. Not school media. - **School-Affiliated Media** — school or district media, but not your chapter's own accounts. - **School-Affiliated Posters/Displays outside of school** - **Posters/Displays at school** - **Miscellaneous** — parade floats, answering-machine messages, flyers, decorated pumpkins, bookmarks. - **Best Club Swag** — clothing, key chains, bumper stickers, made or ordered by your club. Nothing bought from others at State or Nationals. - **Best Recruitment Presentation** — on or off campus, recruiting students or promoting Latin, Greek or JCL. - **Best Overall Portfolio** — three places. | |
 | publicity ¶5 | Portfolios submitted after the deadline are not judged. Falsifying an entry makes the school ineligible for the whole contest that year. | |
+| scrapbook ¶1 | A link to your scrapbook pictures (a Google Drive folder or Google Photos album), viewable by anyone with the link. The physical scrapbook is turned in at Chapter Registration at the convention. See the White Book for the rules. | |
+| digital_scrapbook ¶1 | A link to your chapter's Digital Scrapbook, viewable by anyone with the link. Due Saturday, March 13 at 10 AM. See the White Book for the rules. | |
 
 ### `roles`
 
@@ -289,7 +293,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 153 | High school chapters | |
 | 163 | Middle school chapters | |
 | 203 | California Junior Classical League · | |
-| 204 | state@uhsjcl.org | |
 
 ### `frontend/public/js/api.js`
 
@@ -304,9 +307,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 208 | Could not reach the server. Check your connection and try again. | |
 | 212 | Could not load that file ({…}). | |
 | 258 | Waking up the server… | |
-| 264 | waking waking--late | |
 | 268 | This is taking longer than usual. Still trying… | |
-| 274 | waking waking--failed | |
 | 277 | The server is not responding | |
 | 279 | Nothing you entered has been lost. Wait a minute and try again. If it keeps happening: state@uhsjcl.org. | |
 | 280 | keeps happening: state@uhsjcl.org. | |
@@ -324,23 +325,18 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 |---|---|---|
 | 237 | The {…} California Junior Classical League State Convention | |
 | 424 | Signing you in | |
-| 427 | waking waking--failed | |
 | 428 | That code did not scan cleanly | |
 | 429 | Try scanning again, or type the code from your sheet. | |
-| 443 | waking waking--failed | |
 | 444 | That code did not work | |
 | 446 | Type your code instead | |
 | 486 | Switch to dark mode | |
 | 486 | Switch to light mode | |
 | 686 | You have unsaved answers. Sign out and lose them? | |
 | 687 | Sign out and lose them? | |
-| 741 | banner banner--demo | |
 | 743 | Every chapter, delegate, and parent on this site is invented. No real student appears anywhere. | |
 | 744 | invented. No real student appears anywhere. | |
-| 751 | banner banner--info | |
 | 754 | Your sponsor has not approved your registration yet. You can fill in your forms now; you will be counted in your chapter's total once they do. | |
 | 755 | your forms now; you will be counted in your chapter's total once | |
-| 761 | banner banner--impersonating on-dark | |
 | 762 | Viewing as another person | |
 | 764 | {…} is viewing the site as {…} {…}{…} | |
 | 766 | and can make changes. | |
@@ -350,7 +346,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 806 | If it should: state@uhsjcl.org, with the page you were trying to open. | |
 | 810 | Go to your own page | |
 | 811 | Back to the welcome page | |
-| 817 | waking waking--failed | |
 | 818 | This page could not load | |
 | 820 | Something went wrong. Nothing you entered has been lost. | |
 | 823 | Back to the welcome page | |
@@ -360,10 +355,8 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | Line | Current text | Your version |
 |---|---|---|
 | 68 | Open a row to see which chapters, and who. | |
-| 77 | totals__row totals__row--final | |
 | 94 | No test or activity has a name like that. | |
 | 148 | Counts exclude cancelled delegates. | |
-| 166 | input[type="search"] | |
 | 210 | Test number for {…} | |
 | 270 | open to any Latin level | |
 | 273 | Print the sign-in sheet | |
@@ -398,7 +391,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 32 | No meal — I am bringing my own | |
 | 88 | unsaved changes to your activity sheet | |
 | 127 | Latin level not set | |
-| 132 | waking waking--failed | |
 | 133 | Forms are closed | |
 | 134 | The deadline has passed. If something needs to change, ask your sponsor — they can ask a chair to reopen your form. | |
 | 135 | your sponsor — they can ask a chair to reopen your form. | |
@@ -410,13 +402,11 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 152 | **Save whenever you like.** This is not a one-time submission: save | |
 | 153 | what you have decided so far and come back as often as you want | |
 | 154 | before the deadline. | |
-| 156 | banner banner--info | |
 | 157 | On their behalf | |
 | 158 | This is {…} {…}'s form, not yours. Anything you save here is recorded in the log as your doing, which is what it is. | |
 | 159 | {…}'s form, not yours. | |
 | 160 | Anything you save here is recorded in the log as | |
 | 161 | your doing, which is what it is. | |
-| 166 | banner banner--info | |
 | 168 | These are the answers you had open last time on this device, which were never saved. Check them over and press Save my answers. | |
 | 169 | this device, which were never saved. Check them | |
 | 170 | over and press Save my answers. | |
@@ -425,18 +415,13 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 224 | Your chapter's team entries | |
 | 226 | Your sponsor enters these for the whole chapter. You cannot change them here. | |
 | 264 | Forms are closed. | |
-| 268 | form-note form-note--unsaved | |
 | 269 | Unsaved changes — press Save my answers. | |
 | 271 | Saved. You can change any of this until the deadline. | |
 | 322 | Your paper forms | |
-| 327 | pill pill--done | |
 | 332 | Your sponsor will check these off when you turn them in. | |
 | 333 | Both are in. | |
 | 341 | Due {…}. You can change your answers freely until then. | |
-| 353 | choices choices--two | |
 | 419 | Choose up to {…} | |
-| 421 | display:flex; gap:1rem; flex-wrap:wrap; margin-top:.25rem | |
-| 424 | display:inline-flex; gap:.35rem; align-items:center | |
 | 480 | Choose between {…} and {…}. You have {…}. | |
 | 481 | Choose at least {…}. You have {…}. | |
 | 482 | Choose no more than {…}. You have {…}. | |
@@ -473,204 +458,221 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 59 | Leave this tab and lose your changes? | |
 | 60 | You have unsaved changes to the convention settings. | |
 | 61 | Leave and lose them | |
-| 124 | Tests, events and activities | |
-| 126 | Everything a delegate can enter. Changes take effect at once — a delegate with the form already open sees them the next time they load it. | |
-| 127 | delegate with the form already open sees them the next time they | |
-| 130 | Categories and their rules — how many you must pick, and whether that is a block or a warning — are set in a migration, because a wrong rule stops delegates submitting for a reason nobody can find. Everything inside a category is editable here. | |
-| 131 | that is a block or a warning — are set in a migration, because a | |
-| 132 | wrong rule stops delegates submitting for a reason nobody can | |
-| 133 | find. Everything inside a category is editable here. | |
-| 142 | No limit on how many. | |
-| 155 | Nothing in this category yet. | |
-| 158 | Add to this category | |
-| 167 | Choose between {…} and {…}. | |
-| 168 | Choose at least {…}. | |
-| 169 | Choose no more than {…}. | |
-| 175 | Any Latin level | |
-| 176 | Entered by the chapter | |
-| 179 | Up to {…} sub-choices | |
-| 194 | display:flex;gap:.5rem;flex-wrap:wrap | |
-| 219 | choices choices--two | |
-| 252 | Shown under the name on the form. Optional. | |
-| 254 | Open to which Latin levels | |
-| 256 | All of them means anybody may enter. Unticking some hides it from everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
-| 257 | everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
-| 260 | Sub-choices allowed | |
-| 262 | How many sub-choices somebody may pick — a medium under Drawing/Painting. Leave empty for none; you will be asked for the choices themselves next. | |
-| 263 | under Drawing/Painting. Leave empty for none; you | |
-| 264 | will be asked for the choices themselves next. | |
-| 267 | Entered by the chapter | |
-| 269 | For team events. A chapter enters these from its Teams page; a delegate does not see them on their own form. | |
-| 270 | delegate does not see them on their own form. | |
-| 299 | That needs a name | |
-| 300 | Give it a name, then try again. | |
-| 359 | Nobody will be able to choose it from now on. Anybody who has already chosen it keeps their entry, and the chairs still see them in the counts. | |
-| 360 | already chosen it keeps their entry, and the chairs still | |
-| 361 | see them in the counts. | |
-| 362 | You can offer it again at any time. | |
-| 363 | Stop offering it | |
-| 369 | {…} is offered again. | |
-| 370 | {…} is no longer offered. | |
-| 400 | Sub-choices for {…} | |
-| 402 | Somebody entering {…} may pick up to {…} of these. | |
-| 446 | Nothing had changed. | |
-| 451 | Saved. That value is live everywhere on the site. | |
-| 452 | Saved {…} values. They are live everywhere on the site. | |
-| 511 | The end of this day, California time. | |
-| 536 | Every block of wording that gets printed or displayed. | |
-| 542 | Blank lines make paragraphs. | |
-| 544 | A line starting with - makes a bullet. | |
-| 576 | Certamen has moved to the gym. Follow the signs from the quad. | |
-| 585 | Put a banner on every page | |
-| 593 | For a schedule change, a room change, or anything that cannot wait. It appears at the top of every page for anyone arriving, and for anyone already on the site the next time they move between pages. A page sitting open and untouched will not change on its own — so this reaches people as they use the site, not the instant you save it. | |
-| 594 | It appears at the top of every page for anyone arriving, and for | |
-| 595 | anyone already on the site the next time they move between | |
-| 596 | pages. A page sitting open and untouched will not change on its | |
-| 597 | own — so this reaches people as they use the site, not the | |
-| 598 | instant you save it. | |
-| 599 | What it should say | |
-| 605 | Take it down after | |
-| 606 | Optional. A California date; it disappears at the end of that day whether or not anyone remembers. | |
-| 607 | end of that day whether or not anyone remembers. | |
-| 613 | Write the announcement first. | |
-| 619 | Published. It comes down after {…}. | |
-| 620 | Published. It stays up until you take it down. | |
-| 626 | If the server is down entirely, edit | |
-| 631 | on GitHub and commit it. That file is the second layer: it is part of the site itself, so it shows even with nothing running behind it. | |
-| 632 | of the site itself, so it shows even with nothing running behind it. | |
-| 642 | pill pill--done | |
-| 657 | Taken down. It is gone from every page. | |
-| 658 | Back up on every page. | |
-| 705 | Who holds what | |
-| 707 | Everyone with a role beyond delegate or chapter leader. Changes take effect the next time that person loads a page — there is no second code and nothing to reissue. To retire somebody from the board, remove their roles: they keep the account and the code they still need as a sponsor or a delegate. | |
-| 708 | effect the next time that person loads a page — there is no | |
-| 709 | second code and nothing to reissue. To retire somebody from the | |
-| 710 | board, remove their roles: they keep the account and the code they | |
-| 711 | still need as a sponsor or a delegate. | |
-| 723 | none (cannot sign in) | |
-| 730 | display:flex;gap:.5rem;flex-wrap:wrap | |
-| 748 | Board members and their roles | |
-| 749 | Nobody has been given a role yet. | |
-| 762 | Give somebody their first role | |
-| 764 | Anybody on any roster. They keep their own code and their own registration; the role is granted on top. | |
-| 765 | registration; the role is granted on top. | |
-| 769 | Add a board member who is on no roster yet | |
-| 771 | The first job of a new year: the host chapter's chairs. They get a login token, shown once, and their sign-in codes go to the email you give. Chairs cannot change that address themselves. | |
-| 772 | login token, shown once, and their sign-in codes go to the email | |
-| 773 | you give. Chairs cannot change that address themselves. | |
-| 787 | A scope reaches a person only through a role. Create a role with the combination a new chair needs, then grant it to their account. | |
-| 788 | combination a new chair needs, then grant it to their account. | |
-| 807 | choices choices--two | |
-| 821 | Created the role {…}. | |
-| 842 | Choose a chapter… | |
-| 843 | Choose a chapter first | |
-| 859 | Choose a chapter first | |
-| 867 | Choose a person… | |
-| 867 | Nobody on this roster | |
-| 886 | Choose their roles | |
-| 891 | Pick somebody first | |
-| 952 | Each change is saved as you make it, and each one is logged. | |
-| 953 | choices choices--two | |
-| 955 | Sponsor, delegate and chapter leader are not here. Those say what somebody IS and follow from the roster — a chapter leader is set on the chapter's own roster, where you can see who they are. | |
-| 956 | somebody IS and follow from the roster — a chapter leader is set on | |
-| 957 | the chapter's own roster, where you can see who they are. | |
-| 959 | Somebody who has left the board keeps their account and their code — they are a real person who may still be a sponsor or a delegate. Take away the roles and you have taken away the powers. | |
-| 960 | — they are a real person who may still be a sponsor or a | |
-| 961 | delegate. Take away the roles and you have taken away the powers. | |
-| 963 | Remove every role | |
-| 968 | Remove every role from {…}? | |
-| 969 | Their account and their code keep working. They simply lose the powers those roles carried. | |
-| 970 | lose the powers those roles carried. | |
-| 971 | Remove them all | |
-| 999 | Sign in as {…} | |
-| 1000 | You will see exactly what they see, read-only, for thirty minutes. Both names appear in a banner on every page, and this is recorded in the log. | |
-| 1001 | minutes. Both names appear in a banner on every page, and this is | |
-| 1002 | recorded in the log. | |
-| 1003 | Your own login token | |
-| 1040 | Shown on their access sheet and in this list. | |
-| 1087 | Everything, including the audit log, exports, roles, impersonation, and the Drive folder links. | |
-| 1088 | and the Drive folder links. | |
-| 1090 | Tests and activities, contests, grading, Certamen. | |
-| 1091 | Score entry, test printing, tabulation. | |
-| 1092 | One chapter's roster. Always limited to their own school. | |
-| 1093 | Their own activity sheet. | |
-| 1094 | Chapter team entries and the Publicity portfolio for their own school. | |
-| 1095 | Scores pre-convention contest entries, without seeing whose they are. | |
-| 1096 | Runs the photo contest: its categories, and every photo with whose it is. | |
-| 1097 | Runs Olympika: its events, every sign-up with a name, heats, brackets and results. | |
-| 1098 | Keeps the master convention schedule. Sees no people. | |
-| 1128 | The public sees the landing page below. This full site is at state.uhsjcl.org/_admin/ for chairs getting ready. Use it until registration opens. | |
-| 1129 | state.uhsjcl.org/_admin/ for chairs getting ready. Use it until | |
-| 1132 | Registration is open: the full site is at state.uhsjcl.org. | |
-| 1133 | See you next year | |
-| 1134 | After the convention: the second landing page below. The full site stays at /_admin/. | |
-| 1145 | Blank lines separate paragraphs. *Italic*, **bold**, and [a link](https://...). A paragraph of only links becomes a row of buttons. | |
-| 1146 | [a link](https://...). A paragraph of only links becomes | |
-| 1150 | What the public sees | |
-| 1152 | Saving rebuilds the site, which takes about two minutes. Signing in here as the Convention Presidents sends a code to {…}. | |
-| 1153 | here as the Convention Presidents sends a code to | |
-| 1164 | Coming soon page | |
-| 1165 | See you next year page | |
-| 1167 | Save and rebuild the site | |
-| 1179 | Saved. The site is rebuilding and should change within about two minutes. | |
-| 1180 | within about two minutes. | |
-| 1182 | Watch the rebuild | |
-| 1183 | Saved, but the rebuild did not start: {…} | |
-| 1196 | Sign-in email for {…} {…} | |
-| 1197 | Their six-digit sign-in codes go here. They cannot change it themselves. | |
-| 1217 | Choose a chapter… | |
-| 1261 | {…} {…} added. Their login token, shown once: | |
-| 1262 | login token, shown once: | |
-| 1263 | tabula__code mono | |
-| 1265 | Send it to them yourself. Sign-in codes will go to {…}. | |
-| 1291 | Keep the server warm | |
-| 1293 | The server sleeps when nobody is using it, which is what keeps it free. Before a live event, keep it awake so nobody waits. | |
-| 1294 | free. Before a live event, keep it awake so nobody waits. | |
-| 1299 | pill pill--done | |
-| 1302 | Sleeping when idle | |
-| 1303 | Hours from now. | |
-| 1303 | Keep warm for | |
-| 1310 | Containers will stay warm for {…} hours. | |
-| 1320 | Containers will sleep when idle. | |
-| 1329 | Exceeding the read quota does not slow the site down — it stops answering, and no amount of money fixes that during a convention. This is the early warning. | |
-| 1330 | answering, and no amount of money fixes that during a | |
-| 1331 | convention. This is the early warning. | |
-| 1334 | Reads are the one to watch. A row read is a row SCANNED, not a row returned, which is why every list on this site is one indexed query and no total is ever counted live. | |
-| 1335 | row returned, which is why every list on this site is one | |
-| 1336 | indexed query and no total is ever counted live. | |
-| 1341 | Opening a connection to the database costs a handshake, and a page that opens two waits twice. They are kept open and reused instead. | |
-| 1342 | page that opens two waits twice. They are kept open and reused | |
-| 1349 | Open a read-only view of exactly what another person sees. You will be asked for your own code, and both names appear in a banner on every page and in the log. | |
-| 1350 | be asked for your own code, and both names appear in a banner on | |
-| 1351 | every page and in the log. | |
-| 1357 | Downloads immediately. The full files contain names and guardian contact details; the anonymised ones do not, and are the ones you can share or hand to someone helping out. | |
-| 1358 | contact details; the anonymised ones do not, and are the ones you | |
-| 1359 | can share or hand to someone helping out. | |
-| 1373 | This database holds invented data. Resetting rebuilds it exactly as it started — useful after trying something out. | |
-| 1374 | exactly as it started — useful after trying something out. | |
-| 1376 | Rebuild sample data | |
-| 1380 | Erase everything and rebuild the demonstration data? | |
-| 1382 | This drops every table. It is only possible because this database is flagged as demonstration data. | |
-| 1383 | because this database is flagged as | |
-| 1385 | Erase and rebuild | |
-| 1389 | Sample data rebuilt. New codes were issued. | |
-| 1394 | This database is not flagged as demonstration data, so the reset is disabled. | |
-| 1411 | — every page opens its own connections. DB_POOL=0 is set in the Modal secret. | |
-| 1414 | {…} opened since this container started. | |
-| 1428 | Preparing the export… | |
-| 1441 | The export failed. Try again. | |
-| 1456 | Downloaded the {…} {…} export. | |
-| 1479 | Open the database dashboard | |
-| 1483 | form-note form-note--unsaved | |
-| 1486 | Open the database dashboard | |
-| 1511 | form-note form-note--unsaved | |
-| 1512 | Could not read the quota: {…} | |
-| 1520 | Your own code | |
-| 1524 | The number printed on their sheet. | |
-| 1525 | Re-enter your own code | |
-| 1526 | Proves it is you at the keyboard, not someone who found your laptop unlocked. | |
-| 1527 | your laptop unlocked. | |
-| 1529 | View as this person | |
+| 125 | Tests, events and activities | |
+| 127 | Everything a delegate can enter. Changes take effect at once — a delegate with the form already open sees them the next time they load it. | |
+| 128 | delegate with the form already open sees them the next time they | |
+| 131 | Categories and their rules — how many you must pick, and whether that is a block or a warning — are set in a migration, because a wrong rule stops delegates submitting for a reason nobody can find. Everything inside a category is editable here. | |
+| 132 | that is a block or a warning — are set in a migration, because a | |
+| 133 | wrong rule stops delegates submitting for a reason nobody can | |
+| 134 | find. Everything inside a category is editable here. | |
+| 143 | No limit on how many. | |
+| 156 | Nothing in this category yet. | |
+| 159 | Add to this category | |
+| 168 | Choose between {…} and {…}. | |
+| 169 | Choose at least {…}. | |
+| 170 | Choose no more than {…}. | |
+| 176 | Any Latin level | |
+| 177 | Entered by the chapter | |
+| 180 | Up to {…} sub-choices | |
+| 253 | Shown under the name on the form. Optional. | |
+| 255 | Open to which Latin levels | |
+| 257 | All of them means anybody may enter. Unticking some hides it from everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
+| 258 | everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
+| 261 | Sub-choices allowed | |
+| 263 | How many sub-choices somebody may pick — a medium under Drawing/Painting. Leave empty for none; you will be asked for the choices themselves next. | |
+| 264 | under Drawing/Painting. Leave empty for none; you | |
+| 265 | will be asked for the choices themselves next. | |
+| 268 | Entered by the chapter | |
+| 270 | For team events. A chapter enters these from its Teams page; a delegate does not see them on their own form. | |
+| 271 | delegate does not see them on their own form. | |
+| 300 | That needs a name | |
+| 301 | Give it a name, then try again. | |
+| 360 | Nobody will be able to choose it from now on. Anybody who has already chosen it keeps their entry, and the chairs still see them in the counts. | |
+| 361 | already chosen it keeps their entry, and the chairs still | |
+| 362 | see them in the counts. | |
+| 363 | You can offer it again at any time. | |
+| 364 | Stop offering it | |
+| 370 | {…} is offered again. | |
+| 371 | {…} is no longer offered. | |
+| 401 | Sub-choices for {…} | |
+| 403 | Somebody entering {…} may pick up to {…} of these. | |
+| 449 | Nothing had changed. | |
+| 454 | Saved. That value is live everywhere on the site. | |
+| 455 | Saved {…} values. They are live everywhere on the site. | |
+| 514 | The end of this day, California time. | |
+| 539 | Every block of wording that gets printed or displayed. | |
+| 545 | Blank lines make paragraphs. | |
+| 547 | A line starting with - makes a bullet. | |
+| 579 | Certamen has moved to the gym. Follow the signs from the quad. | |
+| 588 | Put a banner on every page | |
+| 596 | For a schedule change, a room change, or anything that cannot wait. It appears at the top of every page for anyone arriving, and for anyone already on the site the next time they move between pages. A page sitting open and untouched will not change on its own — so this reaches people as they use the site, not the instant you save it. | |
+| 597 | It appears at the top of every page for anyone arriving, and for | |
+| 598 | anyone already on the site the next time they move between | |
+| 599 | pages. A page sitting open and untouched will not change on its | |
+| 600 | own — so this reaches people as they use the site, not the | |
+| 601 | instant you save it. | |
+| 602 | What it should say | |
+| 608 | Take it down after | |
+| 609 | Optional. A California date; it disappears at the end of that day whether or not anyone remembers. | |
+| 610 | end of that day whether or not anyone remembers. | |
+| 616 | Write the announcement first. | |
+| 622 | Published. It comes down after {…}. | |
+| 623 | Published. It stays up until you take it down. | |
+| 629 | If the server is down entirely, edit | |
+| 634 | on GitHub and commit it. That file is the second layer: it is part of the site itself, so it shows even with nothing running behind it. | |
+| 635 | of the site itself, so it shows even with nothing running behind it. | |
+| 660 | Taken down. It is gone from every page. | |
+| 661 | Back up on every page. | |
+| 708 | Who holds what | |
+| 710 | Everyone with a role beyond delegate or chapter leader. Changes take effect the next time that person loads a page — there is no second code and nothing to reissue. To retire somebody from the board, remove their roles: they keep the account and the code they still need as a sponsor or a delegate. | |
+| 711 | effect the next time that person loads a page — there is no | |
+| 712 | second code and nothing to reissue. To retire somebody from the | |
+| 713 | board, remove their roles: they keep the account and the code they | |
+| 714 | still need as a sponsor or a delegate. | |
+| 726 | none (cannot sign in) | |
+| 751 | Board members and their roles | |
+| 752 | Nobody has been given a role yet. | |
+| 765 | Give somebody their first role | |
+| 767 | Anybody on any roster. They keep their own code and their own registration; the role is granted on top. | |
+| 768 | registration; the role is granted on top. | |
+| 772 | Add a board member who is on no roster yet | |
+| 774 | The first job of a new year: the host chapter's chairs. They get a login token, shown once, and their sign-in codes go to the email you give. Chairs cannot change that address themselves. | |
+| 775 | login token, shown once, and their sign-in codes go to the email | |
+| 776 | you give. Chairs cannot change that address themselves. | |
+| 790 | A scope reaches a person only through a role. Create a role with the combination a new chair needs, then grant it to their account. | |
+| 791 | combination a new chair needs, then grant it to their account. | |
+| 824 | Created the role {…}. | |
+| 845 | Choose a chapter… | |
+| 846 | Choose a chapter first | |
+| 862 | Choose a chapter first | |
+| 870 | Choose a person… | |
+| 870 | Nobody on this roster | |
+| 889 | Choose their roles | |
+| 894 | Pick somebody first | |
+| 955 | Each change is saved as you make it, and each one is logged. | |
+| 958 | Sponsor, delegate and chapter leader are not here. Those say what somebody IS and follow from the roster — a chapter leader is set on the chapter's own roster, where you can see who they are. | |
+| 959 | somebody IS and follow from the roster — a chapter leader is set on | |
+| 960 | the chapter's own roster, where you can see who they are. | |
+| 962 | Somebody who has left the board keeps their account and their code — they are a real person who may still be a sponsor or a delegate. Take away the roles and you have taken away the powers. | |
+| 963 | — they are a real person who may still be a sponsor or a | |
+| 964 | delegate. Take away the roles and you have taken away the powers. | |
+| 966 | Remove every role | |
+| 971 | Remove every role from {…}? | |
+| 972 | Their account and their code keep working. They simply lose the powers those roles carried. | |
+| 973 | lose the powers those roles carried. | |
+| 974 | Remove them all | |
+| 1002 | Sign in as {…} | |
+| 1003 | You will see exactly what they see, read-only, for thirty minutes. Both names appear in a banner on every page, and this is recorded in the log. | |
+| 1004 | minutes. Both names appear in a banner on every page, and this is | |
+| 1005 | recorded in the log. | |
+| 1006 | Your own login token | |
+| 1043 | Shown on their access sheet and in this list. | |
+| 1090 | Everything, including the audit log, exports, roles, impersonation, and the Drive folder links. | |
+| 1091 | and the Drive folder links. | |
+| 1093 | Tests and activities, contests, grading, Certamen. | |
+| 1094 | Score entry, test printing, tabulation. | |
+| 1095 | One chapter's roster. Always limited to their own school. | |
+| 1096 | Their own activity sheet. | |
+| 1097 | Chapter team entries and the Publicity portfolio for their own school. | |
+| 1098 | Scores pre-convention contest entries, without seeing whose they are. | |
+| 1099 | Runs the photo contest: its categories, and every photo with whose it is. | |
+| 1100 | Runs Olympika: its events, every sign-up with a name, heats, brackets and results. | |
+| 1101 | Keeps the master convention schedule. Sees no people. | |
+| 1131 | The public sees the landing page below. This full site is at state.uhsjcl.org/_admin/ for chairs getting ready. Use it until registration opens. | |
+| 1132 | state.uhsjcl.org/_admin/ for chairs getting ready. Use it until | |
+| 1135 | Registration is open: the full site is at state.uhsjcl.org. | |
+| 1136 | See you next year | |
+| 1137 | After the convention: the second landing page below. The full site stays at /_admin/. | |
+| 1148 | Blank lines separate paragraphs. *Italic*, **bold**, and [a link](https://...). A paragraph of only links becomes a row of buttons. | |
+| 1149 | [a link](https://...). A paragraph of only links becomes | |
+| 1153 | What the public sees | |
+| 1155 | Saving rebuilds the site, which takes about two minutes. Signing in here as the Convention Presidents sends a code to {…}. | |
+| 1156 | here as the Convention Presidents sends a code to | |
+| 1167 | Coming soon page | |
+| 1168 | See you next year page | |
+| 1170 | Save and rebuild the site | |
+| 1182 | Saved. The site is rebuilding and should change within about two minutes. | |
+| 1183 | within about two minutes. | |
+| 1185 | Watch the rebuild | |
+| 1186 | Saved, but the rebuild did not start: {…} | |
+| 1199 | Sign-in email for {…} {…} | |
+| 1200 | Their six-digit sign-in codes go here. They cannot change it themselves. | |
+| 1220 | Choose a chapter… | |
+| 1264 | {…} {…} added. Their login token, shown once: | |
+| 1265 | login token, shown once: | |
+| 1266 | tabula__code mono | |
+| 1268 | Send it to them yourself. Sign-in codes will go to {…}. | |
+| 1286 | 30 days after the convention | |
+| 1289 | Deleting personal information after the convention | |
+| 1290 | The privacy policy promises this on {…}. Names, emails, phone numbers, logins, uploaded contest files and photos, and every free-text note are deleted. What stays: each person's number, chapter, grade, Latin level and placings, and each chapter's payments. An anonymous copy is kept in Drive (Archive), every older backup is trashed, and the public site switches to “See you next year”. | |
+| 1291 | phone numbers, logins, uploaded contest files and photos, and every | |
+| 1292 | free-text note are deleted. What stays: each person's number, chapter, | |
+| 1293 | grade, Latin level and placings, and each chapter's payments. An | |
+| 1294 | anonymous copy is kept in Drive (Archive), every older backup is | |
+| 1295 | trashed, and the public site switches to “See you next year”. | |
+| 1301 | What would be deleted now | |
+| 1303 | People with a name on file | |
+| 1304 | People with an email or phone | |
+| 1307 | Contest entries (their work) | |
+| 1309 | Log entries naming someone | |
+| 1310 | What the deletion removes | |
+| 1313 | Type {…} to confirm | |
+| 1314 | This cannot be undone. | |
+| 1316 | Delete it all now | |
+| 1324 | Started. It takes a few minutes; reload this page to see when it has finished. | |
+| 1325 | this page to see when it has finished. | |
+| 1334 | The button appears the day after the convention ends. A reminder is emailed to the Convention Presidents every day from a week before the date until it is done. | |
+| 1335 | is emailed to the Convention Presidents every day from a week | |
+| 1336 | before the date until it is done. | |
+| 1349 | A full copy of the database goes to Google Drive (Backups) every night and is kept for {…} days. It contains names and contact details: never share that folder. To restore one, see docs/RUNBOOK.md. | |
+| 1350 | and is kept for {…} days. It contains names and contact | |
+| 1351 | details: never share that folder. To restore one, see | |
+| 1355 | No backup yet. | |
+| 1400 | Keep the server warm | |
+| 1402 | The server sleeps when nobody is using it, which is what keeps it free. Before a live event, keep it awake so nobody waits. | |
+| 1403 | free. Before a live event, keep it awake so nobody waits. | |
+| 1411 | Sleeping when idle | |
+| 1412 | Hours from now. | |
+| 1412 | Keep warm for | |
+| 1419 | Containers will stay warm for {…} hours. | |
+| 1429 | Containers will sleep when idle. | |
+| 1438 | Exceeding the read quota does not slow the site down — it stops answering, and no amount of money fixes that during a convention. This is the early warning. | |
+| 1439 | answering, and no amount of money fixes that during a | |
+| 1440 | convention. This is the early warning. | |
+| 1443 | Reads are the one to watch. A row read is a row SCANNED, not a row returned, which is why every list on this site is one indexed query and no total is ever counted live. | |
+| 1444 | row returned, which is why every list on this site is one | |
+| 1445 | indexed query and no total is ever counted live. | |
+| 1450 | Opening a connection to the database costs a handshake, and a page that opens two waits twice. They are kept open and reused instead. | |
+| 1451 | page that opens two waits twice. They are kept open and reused | |
+| 1458 | Open a read-only view of exactly what another person sees. You will be asked for your own code, and both names appear in a banner on every page and in the log. | |
+| 1459 | be asked for your own code, and both names appear in a banner on | |
+| 1460 | every page and in the log. | |
+| 1466 | Downloads immediately. The full files contain names and guardian contact details; the anonymised ones do not, and are the ones you can share or hand to someone helping out. | |
+| 1467 | contact details; the anonymised ones do not, and are the ones you | |
+| 1468 | can share or hand to someone helping out. | |
+| 1482 | This database holds invented data. Resetting rebuilds it exactly as it started — useful after trying something out. | |
+| 1483 | exactly as it started — useful after trying something out. | |
+| 1485 | Rebuild sample data | |
+| 1489 | Erase everything and rebuild the demonstration data? | |
+| 1491 | This drops every table. It is only possible because this database is flagged as demonstration data. | |
+| 1492 | because this database is flagged as | |
+| 1494 | Erase and rebuild | |
+| 1498 | Sample data rebuilt. New codes were issued. | |
+| 1503 | This database is not flagged as demonstration data, so the reset is disabled. | |
+| 1520 | — every page opens its own connections. DB_POOL=0 is set in the Modal secret. | |
+| 1523 | {…} opened since this container started. | |
+| 1537 | Preparing the export… | |
+| 1550 | The export failed. Try again. | |
+| 1565 | Downloaded the {…} {…} export. | |
+| 1588 | Open the database dashboard | |
+| 1595 | Open the database dashboard | |
+| 1621 | Could not read the quota: {…} | |
+| 1629 | Your own code | |
+| 1633 | The number printed on their sheet. | |
+| 1634 | Re-enter your own code | |
+| 1635 | Proves it is you at the keyboard, not someone who found your laptop unlocked. | |
+| 1636 | your laptop unlocked. | |
+| 1638 | View as this person | |
 
 ### `frontend/public/js/pages/adult.js`
 
@@ -680,13 +682,10 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 40 | Latin teacher or sponsor | |
 | 86 | unsaved changes to your registration form | |
 | 109 | Forms are closed. | |
-| 111 | form-note form-note--unsaved | |
 | 112 | Unsaved changes — press Save my answers. | |
 | 114 | Saved. You can change any of this until the deadline. | |
-| 153 | banner banner--info | |
 | 156 | These are the answers you had open last time on this device, which were never saved. Check them over and press Save my answers. | |
 | 157 | device, which were never saved. Check them over and | |
-| 162 | waking waking--failed | |
 | 163 | Forms are closed | |
 | 164 | The deadline has passed. Ask a registration chair if something needs to change. | |
 | 165 | something needs to change. | |
@@ -701,7 +700,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 226 | How much Latin do you know? | |
 | 227 | Some roles need advanced Latin. Answering honestly here is what opens or closes them below. | |
 | 228 | what opens or closes them below. | |
-| 241 | choices choices--two | |
 | 255 | Notes for the chairs | |
 | 256 | When you can and cannot be there, what you would rather not do, anyone you need to be near — anything at all. | |
 | 257 | anyone you need to be near — anything at all. | |
@@ -716,7 +714,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 43 | pill pill--done | |
 | 43 | ✓ Sign-up open | |
 | 93 | Every athletic event, who has entered, and when each is played. Open an event to set its heats or draw its bracket; whatever you schedule appears on the convention Schedule by itself. | |
 | 94 | an event to set its heats or draw its bracket; whatever you | |
@@ -816,7 +813,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 96 | and shown here as the first twelve characters of it — enough to | |
 | 97 | tell two places apart, and not enough to say where either is. | |
 | 98 | Nothing here, including this site, can turn one back into an | |
-| 106 | pill pill--done | |
 | 112 | Recent sign-in attempts | |
 | 113 | Nothing in the last seven days. | |
 | 116 | That is all {…} entries. | |
@@ -846,7 +842,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 39 | Loading the desk | |
 | 50 | {…} of {…} arrived · {…} people on site | |
 | 51 | {…} people on site | |
-| 67 | input[type="search"] | |
 | 111 | checkin__when small muted | |
 | 112 | Not yet registered | |
 | 114 | checkin__note-preview small | |
@@ -856,8 +851,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 176 | leaves the chapter unregistered. | |
 | 177 | Discard and close | |
 | 202 | Nothing saved for this chapter yet. | |
-| 219 | form-note form-note--unsaved | |
-| 240 | banner banner--info | |
 | 242 | From the chapter | |
 | 274 | Unregistered. This chapter is not marked as arrived. | |
 | 296 | Open the roster | |
@@ -877,63 +870,55 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | Line | Current text | Your version |
 |---|---|---|
 | 27 | plain text (.txt) | |
-| 36 | form-note form-note--unsaved | |
-| 38 | Entries closed on {…}. Nothing can be submitted, changed or withdrawn. | |
-| 39 | Due by {…}, California time. You can replace or withdraw an entry until then. | |
-| 44 | Rules and judging | |
-| 47 | judges read every entry in a division without knowing whose it is, and each picks their top {…}. {…} awarded in each division. | |
-| 48 | each picks their top {…}. | |
-| 50 | awarded in each division. | |
-| 55 | pill pill--done | |
-| 112 | Open the portfolio | |
-| 121 | display:flex;flex-direction:column;gap:var(--space-1) | |
-| 156 | Pre-convention contests | |
-| 158 | Digital art, a modern myth, a poem and two slogans, submitted here before convention. Judges see your work without your name or your chapter. | |
-| 159 | before convention. Judges see your work without your name or your | |
-| 164 | These are for delegates | |
-| 165 | Pre-convention contests are entered by delegates. Your chapter's Publicity portfolio is on the chapter's Contests page. | |
-| 166 | Publicity portfolio is on the chapter's Contests page. | |
-| 182 | You must attend convention to win. | |
-| 191 | Replace this entry | |
-| 218 | (as you told us) | |
-| 228 | Download what you sent | |
-| 263 | Your slogan, in Latin | |
-| 264 | Short enough for a bumper sticker or a button. | |
-| 278 | A new file (leave empty to keep yours) | |
-| 281 | Use the highest resolution you have — 300 dpi at the least. | |
-| 283 | Leave your name and chapter out of the file itself. | |
-| 292 | How many words? | |
-| 293 | Only for a PDF, which cannot be counted automatically. A Word or | |
-| 294 | text file is counted for you. The limit is {…}– | |
-| 296 | points per 100 words. | |
-| 338 | That file is {…}. The limit is | |
-| 363 | Withdraw your {…} entry? | |
-| 364 | It is removed from judging. You can enter again before the deadline. | |
-| 399 | {…}'s Publicity portfolio, and the pre-convention entries your delegates have submitted. | |
-| 400 | entries your delegates have submitted. | |
-| 433 | Change the portfolio | |
-| 433 | Submit your portfolio | |
-| 458 | Link to the portfolio | |
-| 459 | A Google document shared so that anyone with the link can view it. | |
-| 462 | Categories your portfolio includes | |
-| 463 | choices choices--two | |
-| 465 | Save the portfolio | |
-| 465 | Submit the portfolio | |
-| 492 | Withdraw {…}'s {…} portfolio? | |
-| 493 | It is removed from judging. You can submit again before the deadline. | |
-| 510 | Your delegates' entries | |
-| 525 | Pre-convention entries from this chapter | |
-| 526 | No entries yet | |
-| 527 | When your delegates submit a contest entry from their own Contests page, it appears here. | |
-| 528 | page, it appears here. | |
-| 566 | Every pre-convention entry from every chapter, with who sent it. Placings are on Results. | |
-| 567 | Placings are on Results. | |
-| 603 | margin-top:var(--space-6);align-items:flex-end | |
-| 622 | No entries yet | |
-| 623 | When delegates and sponsors submit pre-convention entries, they appear here. | |
-| 641 | small muted mono | |
-| 653 | Pre-convention contest submissions | |
-| 654 | Try a different contest, chapter or search. | |
+| 47 | Entries closed on {…}. Nothing can be submitted, changed or withdrawn. | |
+| 48 | Due by {…}, California time. You can replace or withdraw an entry until then. | |
+| 53 | Rules and judging | |
+| 56 | judges read every entry in a division without knowing whose it is, and each picks their top {…}. {…} awarded in each division. | |
+| 57 | each picks their top {…}. | |
+| 59 | awarded in each division. | |
+| 121 | Open the portfolio | |
+| 165 | Pre-convention contests | |
+| 167 | Digital art, a modern myth, a poem and two slogans, submitted here before convention. Judges see your work without your name or your chapter. | |
+| 168 | before convention. Judges see your work without your name or your | |
+| 173 | These are for delegates | |
+| 174 | Pre-convention contests are entered by delegates. Your chapter's Publicity portfolio is on the chapter's Contests page. | |
+| 175 | Publicity portfolio is on the chapter's Contests page. | |
+| 191 | You must attend convention to win. | |
+| 201 | Replace this entry | |
+| 228 | (as you told us) | |
+| 238 | Download what you sent | |
+| 273 | Your slogan, in Latin | |
+| 274 | Short enough for a bumper sticker or a button. | |
+| 288 | A new file (leave empty to keep yours) | |
+| 291 | Use the highest resolution you have — 300 dpi at the least. | |
+| 293 | Leave your name and chapter out of the file itself. | |
+| 302 | How many words? | |
+| 303 | Only for a PDF, which cannot be counted automatically. A Word or | |
+| 304 | text file is counted for you. The limit is {…}– | |
+| 306 | points per 100 words. | |
+| 348 | That file is {…}. The limit is | |
+| 373 | Withdraw your {…} entry? | |
+| 374 | It is removed from judging. You can enter again before the deadline. | |
+| 409 | {…}'s chapter entries (Publicity, Scrapbook pictures, Digital Scrapbook), and the pre-convention entries your delegates have submitted. | |
+| 410 | Digital Scrapbook), and the pre-convention entries your delegates | |
+| 446 | Change the {…} entry | |
+| 472 | Google Docs, Slides, Drive or Photos, shared so that anyone with the link can view it. | |
+| 473 | with the link can view it. | |
+| 476 | Categories your portfolio includes | |
+| 506 | Withdraw {…}'s {…} entry? | |
+| 507 | It is removed from judging. You can submit again before the deadline. | |
+| 524 | Your delegates' entries | |
+| 539 | Pre-convention entries from this chapter | |
+| 540 | No entries yet | |
+| 541 | When your delegates submit a contest entry from their own Contests page, it appears here. | |
+| 542 | page, it appears here. | |
+| 580 | Every pre-convention entry from every chapter, with who sent it. Placings are on Results. | |
+| 581 | Placings are on Results. | |
+| 636 | No entries yet | |
+| 637 | When delegates and sponsors submit pre-convention entries, they appear here. | |
+| 655 | small muted mono | |
+| 667 | Pre-convention contest submissions | |
+| 668 | Try a different contest, chapter or search. | |
 
 ### `frontend/public/js/pages/dashboard.js`
 
@@ -941,14 +926,10 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 |---|---|---|
 | 42 | How large each chapter is, how far along its attendees are, and what it has paid. | |
 | 43 | what it has paid. | |
-| 63 | totals__row totals__row--final | |
-| 120 | pill pill--done | |
-| 132 | display:flex;gap:.5rem;flex-wrap:wrap | |
 | 190 | Payment recorded for {…} | |
 | 191 | The Convention Book promises sponsors an email when their check arrives. Here it is, ready to send. | |
 | 192 | check arrives. Here it is, ready to send. | |
 | 193 | Payment received email | |
-| 211 | banner banner--info | |
 | 213 | Copy the email below before you leave this page. The login tokens cannot be shown again; if they are lost, issue new ones from the chapter's roster. | |
 | 214 | login tokens cannot be shown again; if they are lost, issue new | |
 | 215 | ones from the chapter's roster. | |
@@ -997,7 +978,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 32 | Several columns here. Check the fields are in the right place. | |
 | 33 | This looks like a header row rather than a person. | |
 | 79 | These people are | |
-| 80 | choices choices--two | |
 | 82 | Adults — sponsors and chaperones | |
 | 101 | {…} on the roster | |
 | 104 | Paste your roster | |
@@ -1028,7 +1008,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 336 | longer have them, issue new ones from the roster. | |
 | 338 | Everyone now has a login token. Print the sheets now and hand each one to the person named on it. | |
 | 339 | each one to the person named on it. | |
-| 342 | banner banner--info | |
 | 345 | This is the only time these codes can be printed. Nothing can recover them afterwards — you would have to issue new ones. | |
 | 346 | printed. Nothing can recover them afterwards — | |
 | 347 | you would have to issue new ones. | |
@@ -1044,7 +1023,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 40 | Your registration is complete once your attendees have finished their | |
 | 41 | forms and returned their signed paper waivers and medical forms. | |
 | 52 | This invoice will update as your roster changes. | |
-| 85 | totals__row totals__row--final | |
 | 91 | {…} attendee{…} withdrew after your payment was received. There are no refunds, so they remain on this invoice. | |
 | 93 | after your payment was received. There are no refunds, so they | |
 | 94 | remain on this invoice. | |
@@ -1078,7 +1056,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 197 | This is the only time this code is shown, and it is how you sign in again. Write it down or take a screenshot now. If you lose it, your sponsor can issue you a new one. | |
 | 198 | again. Write it down or take a screenshot now. If you lose it, | |
 | 199 | your sponsor can issue you a new one. | |
-| 200 | banner banner--info | |
 | 203 | Your sponsor still has to approve you. Until then you can fill in your forms, but you are not yet counted in your chapter's total. | |
 | 204 | your forms, but you are not yet counted in your chapter's total. | |
 | 208 | I have saved my login token | |
@@ -1096,8 +1073,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 67 | you approve them | |
 | 70 | Join code for {…} | |
 | 72 | tabula__code mono | |
-| 73 | font-size:1.75rem;letter-spacing:.08em | |
-| 74 | pill pill--done | |
 | 79 | Send this code to the sponsor, or print the handout for them. | |
 | 80 | Print one handout for every student who might come. | |
 | 81 | Students go to the site, choose | |
@@ -1142,7 +1117,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 189 | per 100 words under the Convention Book's rule. Weigh that in your ranking. | |
 | 195 | A portfolio is ranked separately in each category it includes. | |
 | 216 | Handed in · now needs {…} | |
-| 222 | pill pill--done | |
 | 283 | Fewer than {…}, so rank all {…}. | |
 | 284 | Rank your top {…}. | |
 | 305 | Notes for the chairs | |
@@ -1158,8 +1132,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 426 | Open the portfolio | |
 | 428 | Categories in this portfolio: {…}. | |
 | 442 | Loading the file… | |
-| 445 | form-note form-note--unsaved | |
-| 457 | entry-preview entry-preview--document | |
 | 465 | This kind of file cannot be shown here. Download it to read it. | |
 | 506 | Standings for the pre-convention contests, with names. Judges rank their top entries in each division without seeing whose they are; judging is done by people holding the Contest Judge role, not by the chairs. | |
 | 507 | their top entries in each division without seeing whose they are; | |
@@ -1182,21 +1154,22 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 568 | No entries yet | |
 | 569 | Standings appear here once entries arrive and judges hand in their lists. | |
 | 579 | No judge has handed in a list yet. | |
-| 648 | Places awarded in each division | |
-| 649 | Also how many entries each judge ranks. It can change after judges have handed in: a longer list counts only its first places, and a shorter one is shown to its judge as needing more. | |
-| 650 | judges have handed in: a longer list counts only its first | |
-| 651 | places, and a shorter one is shown to its judge as needing more. | |
-| 654 | Shown to everybody entering. **Bold** and lines starting with a dash work as they do in the rest of the site. | |
-| 655 | with a dash work as they do in the rest of the site. | |
-| 658 | Divisions: {…}. These are set by the Convention Book and are not changed here. | |
-| 659 | Book and are not changed here. | |
-| 661 | Save the contest | |
+| 651 | Places awarded in each division | |
+| 652 | Also how many entries each judge ranks. It can change after judges have handed in: a longer list counts only its first places, and a shorter one is shown to its judge as needing more. | |
+| 653 | judges have handed in: a longer list counts only its first | |
+| 654 | places, and a shorter one is shown to its judge as needing more. | |
+| 658 | Blank: the general contest deadline on Settings. | |
+| 660 | Blank: end of the day. | |
+| 662 | Shown to everybody entering. **Bold** and lines starting with a dash work as they do in the rest of the site. | |
+| 663 | with a dash work as they do in the rest of the site. | |
+| 666 | Divisions: {…}. These are set by the Convention Book and are not changed here. | |
+| 667 | Book and are not changed here. | |
+| 669 | Save the contest | |
 
 ### `frontend/public/js/pages/olympika.js`
 
 | Line | Current text | Your version |
 |---|---|---|
-| 28 | pill pill--done | |
 | 41 | You are signed up. Your heat and lane are set by the Athletics Director once sign-up closes; they will appear here. | |
 | 42 | Athletics Director once sign-up closes; they will appear here. | |
 | 48 | Time not set yet | |
@@ -1210,7 +1183,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 97 | program is on the Schedule page. | |
 | 99 | Signing up is not binding. If you change your mind, withdraw here so someone else can have your place. | |
 | 100 | so someone else can have your place. | |
-| 103 | banner banner--warning | |
 | 107 | No events yet | |
 | 108 | The Athletics Director has not set up Olympika. Check back at convention. | |
 | 121 | Each chapter can enter {…} {…}{…} | |
@@ -1239,8 +1211,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 95 | active attendees only. | |
 | 105 | Bringing their own | |
 | 109 | Not answered yet | |
-| 111 | totals__row totals__row--final | |
-| 133 | display:inline-flex;gap:.5rem;align-items:center | |
 | 138 | Only chapters needing attention | |
 | 183 | Every registered chapter | |
 | 185 | Nothing needs attention | |
@@ -1255,7 +1225,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 87 | JPG or PNG, or pick it from your photo library instead of Files. | |
 | 90 | That photo is {…}. The limit is {…}. | |
 | 137 | The photo could not be loaded. | |
-| 154 | pill pill--done | |
 | 156 | Not taking photos | |
 | 175 | Loading the photo contest | |
 | 184 | Take a photo at convention for any category below and upload it here. One photo per category; sending another replaces it. | |
@@ -1281,7 +1250,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 365 | Loading the photo contest | |
 | 371 | Photos delegates send from their phones during convention, with whose they are. Open a category when it should start taking photos. | |
 | 372 | they are. Open a category when it should start taking photos. | |
-| 426 | margin-top:var(--space-6);align-items:flex-end | |
 | 443 | No photos yet | |
 | 445 | When delegates send photos, they appear here. | |
 | 446 | No category is taking photos. Open one on the Categories tab. | |
@@ -1294,7 +1262,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 513 | It is removed from {…} and put in Drive's trash. They can send another while the category is open. | |
 | 514 | They can send another while the category is open. | |
 | 545 | small muted photo-description | |
-| 549 | pill pill--done | |
 | 566 | Photo contest categories | |
 | 569 | Add the first one below, like “Best flower photo”. | |
 | 580 | Best stuffed animal photo | |
@@ -1315,7 +1282,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 47 | schedule for you. | |
 | 59 | small muted photo-description | |
 | 61 | When and where | |
-| 70 | pill pill--done | |
 | 101 | No activities yet | |
 | 102 | Add the first one below. Attendees see it on their sheets as soon as it is added. | |
 | 123 | Approved helpers for {…} | |
@@ -1333,7 +1299,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 14 | state@uhsjcl.org | |
 | 25 | The California Junior Classical League (CAJCL), a 501(c)(3) non-profit, collects a small amount of student information to run the State Convention, and deletes it afterward. This page says what, who sees it, and when it is deleted. | |
 | 26 | collects a small amount of student information to run the State | |
 | 27 | Convention, and deletes it afterward. This page says what, who sees | |
@@ -1427,12 +1392,9 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | Line | Current text | Your version |
 |---|---|---|
 | 40 | Loading the roster | |
-| 53 | tr[data-id="{…}"] | |
-| 55 | banner banner--info | |
 | 57 | Not on this roster | |
 | 58 | Person #{…} is not listed here. They may belong to another chapter, or be an administrator. | |
 | 59 | another chapter, or be an administrator. | |
-| 113 | banner banner--info | |
 | 115 | Nobody can sign in to manage this chapter's roster or receive its invoice. | |
 | 116 | or receive its invoice. | |
 | 120 | Add the sponsor | |
@@ -1462,7 +1424,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 276 | These students joined with your join code. Their registration is marked preliminary: it is not on your invoice and not in the totals until you approve it. Denying a student removes everything they entered. | |
 | 277 | marked preliminary: it is not on your invoice and not in the totals | |
 | 278 | until you approve it. Denying a student removes everything they | |
-| 294 | display:flex; gap:.5rem; flex-wrap:wrap | |
 | 308 | Students waiting for approval at {…} | |
 | 315 | Approve all {…} students? | |
 | 316 | They join your roster and your invoice. You can still cancel any of them afterwards. | |
@@ -1471,7 +1432,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 341 | Activities potluck: waiting for you ({…}) | |
 | 343 | These students offered to help run an activity at convention. The Activities chair sees only the ones you approve. | |
 | 344 | Activities chair sees only the ones you approve. | |
-| 357 | display:flex; gap:.5rem; flex-wrap:wrap | |
 | 366 | Potluck offers waiting at {…} | |
 | 405 | Everything they entered is removed, and their login token stops working. This cannot be undone. | |
 | 406 | working. This cannot be undone. | |
@@ -1503,7 +1463,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 582 | That needs a name | |
 | 583 | Give at least a first or last name, then try again. | |
 | 603 | Give this to {…} with their sheet. | |
-| 623 | banner banner--info | |
 | 626 | Substitutions closed on {…}. | |
 | 627 | Activity sheets are past due. To bring someone new, remove the | |
 | 628 | person they replace first; the new person is marked as a | |
@@ -1546,7 +1505,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 870 | Read by the registration chairs and at the desk on the Friday. Not about any one person — for that, use their row. | |
 | 871 | about any one person — for that, use their row. | |
 | 874 | Save the note | |
-| 884 | form-note form-note--unsaved | |
 | 897 | Issue new codes | |
 | 899 | Tick the people whose code has been lost, or who never received a sheet. Their old codes stop working at once and every device signed in with one is signed out, so leave everybody else alone. | |
 | 900 | sheet. Their old codes stop working at once and every device signed | |
@@ -1563,17 +1521,11 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 957 | now — nothing can recover a code after you leave this page. | |
 | 970 | Print these sheets | |
 | 1001 | Issue a new code for {…} | |
-| 1052 | pill pill--done | |
-| 1078 | pill pill--done | |
-| 1122 | pill pill--done | |
 | 1164 | Sign in as {…} | |
 | 1165 | You will see exactly what they see, read-only, for thirty minutes. Both names appear in a banner on every page, and this is recorded in the log. | |
 | 1166 | minutes. Both names appear in a banner on every page, and this is | |
 | 1167 | recorded in the log. | |
 | 1168 | Your own login token | |
-| 1198 | display:flex; gap:.75rem; flex-wrap:wrap | |
-| 1222 | display:inline-flex; gap:.35rem; align-items:center | |
-| 1228 | display:flex; gap:.5rem; flex-wrap:wrap | |
 | 1269 | Un-waive sheet | |
 | 1310 | They can be restored later, and the roster keeps their row. | |
 | 1311 | Leave them on | |
@@ -1607,7 +1559,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 118 | Nothing is scheduled yet | |
 | 119 | The schedule is posted here as it is settled. Check back closer to convention. | |
 | 125 | Nothing on the schedule mentions that. Clear the search to see all of it. | |
-| 137 | pill pill--done | |
 | 156 | Loading the schedule | |
 | 164 | Edit the schedule | |
 | 166 | Everything here is what delegates read on the Schedule page. Untick “Show on the schedule” to keep an entry back until it is ready. Heats and games the Athletics Director sets appear on their own; change those on the Athletics page. | |
@@ -1632,7 +1583,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 80 | code-box mono | |
 | 132 | Your login token, thirteen characters | |
 | 147 | Check that login token again. One character is not right. | |
-| 168 | field field--wide | |
 | 169 | Your login token | |
 | 172 | On your registration sheet, or shown once when you joined your chapter. Case does not matter, and you can paste the whole thing into the first box. | |
 | 173 | chapter. Case does not matter, and you can paste the whole thing | |
@@ -1651,7 +1601,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 208 | Your login token comes by email from a Registration Chair, after your chapter has started Convention registration on the | |
 | 209 | your chapter has started Convention registration on the | |
 | 212 | and is confirmed in good standing. Questions about standing go to Ms. Masoni at | |
-| 214 | mailto:treasurer@cajcl.org | |
 | 217 | It comes from state@uhsjcl.org within 24 hours of that step, with your login token and your chapter's join code. Nothing after 24 hours (and nothing in spam)? state@uhsjcl.org | |
 | 218 | your login token and your chapter's join code. Nothing after 24 | |
 | 219 | hours (and nothing in spam)? state@uhsjcl.org | |
@@ -1674,7 +1623,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | Line | Current text | Your version |
 |---|---|---|
 | 31 | Not published yet | |
-| 34 | pill pill--done | |
 | 40 | Loading the site pages | |
 | 53 | Long pages — the hotel list, the white book, instructions — are written in Google Docs and shown on this site. Add a Doc's link here once. After that, edit the Doc and press Publish. | |
 | 54 | in Google Docs and shown on this site. Add a Doc's link here once. | |
@@ -1740,8 +1688,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | Line | Current text | Your version |
 |---|---|---|
 | 33 | Join your chapter | |
-| 39 | [data-snapshot="venue"] | |
-| 59 | waking waking--quiet | |
 | 63 | Waking up the server, so these numbers may be a few days old… | |
 | 81 | Showing the most recent published figures. | |
 
@@ -1760,7 +1706,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 47 | “{…}” and “{…}” are at the same time. | |
 | 58 | {…} of {…} places left. | |
 | 59 | All {…} places are taken. | |
-| 86 | pill pill--done | |
 | 89 | Waiting for your sponsor | |
 | 131 | Your sponsor said no to this one. Tick it to ask again. | |
 | 133 | Not taking more helpers. | |
@@ -1768,15 +1713,12 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 144 | Your sponsor approves each one; until they do it shows as waiting. | |
 | 145 | Choosing one is a promise to help, so only tick what you can do. | |
 | 146 | Tick any activity you would like to help run at convention. | |
-| 148 | choices choices--two | |
 
 ### `frontend/public/js/ui.js`
 
 | Line | Current text | Your version |
 |---|---|---|
-| 199 | field field--wide | |
 | 288 | There are {…} things to fix | |
-| 382 | table table--responsive | |
 | 454 | You have {…}. Leave this page and lose them? | |
 | 571 | That did not work | |
 
@@ -1784,7 +1726,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 51 | max-width:9rem;font-size:1.5rem;letter-spacing:0.2em | |
 | 65 | The code is six digits. | |
 | 87 | Remember this browser for 14 days | |
 | 89 | Not on a shared or public computer. | |
@@ -1795,7 +1736,6 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 135 | This becomes the address your sign-in codes go to. The convention chairs are told about the change. | |
 | 136 | chairs are told about the change. | |
 | 145 | Check your email | |
-| 147 | banner banner--info | |
 | 150 | Enter the email address your sign-in codes should go to. | |
 | 152 | We sent a six-digit code to {…}. It works for 10 minutes. | |
 | 158 | Use a different email | |

@@ -48,7 +48,7 @@ export async function adminPage(host) {
         ...[["site", "Site"], ["settings", "Values"], ["documents", "Printed wording"],
             ["announcements", "Announcements"], ["catalog", "Catalog"],
             ["roles", "Roles"],
-            ["ops", "Operations"]].map(([key, label]) => {
+            ["ops", "Operations"], ["retention", "Retention"]].map(([key, label]) => {
           const a = el("a", { href: "#/admin", onclick: async (e) => {
             e.preventDefault();
             // Leaving the Values tab abandons whatever is typed into it just
@@ -83,6 +83,7 @@ export async function adminPage(host) {
     else if (tab === "announcements") renderAnnouncements();
     else if (tab === "catalog") renderCatalog();
     else if (tab === "roles") renderRoles();
+    else if (tab === "retention") renderRetention();
     else renderOps();
   }
 
@@ -433,6 +434,8 @@ export async function adminPage(host) {
     for (const row of settings.settings) {
       if (row.key.startsWith("ops.")) continue;   // Operations tab owns these
       if (row.key.startsWith("site.")) continue;  // and the Site tab these
+      // Written by the backup and the deletion themselves, never by hand.
+      if (row.key === "backup.last_at" || row.key === "retention.purged_at") continue;
       if (!groups[row.group_name]) groups[row.group_name] = [];
       groups[row.group_name].push(row);
     }
@@ -1272,7 +1275,113 @@ export async function adminPage(host) {
       out);
   }
 
+  /* ---------------------------------------------------------------------
+   * Retention: the post-convention deletion (backend/lib/retention.py).
+   * ------------------------------------------------------------------ */
+  async function renderRetention() {
+    const state = await api.get("/admin/retention");
+    const c = state.counts || {};
+    const word = input({ id: "retention-word", autocomplete: "off" });
+    const out = el("div", { "aria-live": "polite" });
+    const when = state.purge_on ? localDate(state.purge_on) : "30 days after the convention";
+
+    add(host,
+      el("h2", {}, "Deleting personal information after the convention"),
+      el("p", {}, `The privacy policy promises this on ${when}. Names, emails, `
+        + "phone numbers, logins, uploaded contest files and photos, and every "
+        + "free-text note are deleted. What stays: each person's number, chapter, "
+        + "grade, Latin level and placings, and each chapter's payments. An "
+        + "anonymous copy is kept in Drive (Archive), every older backup is "
+        + "trashed, and the public site switches to “See you next year”."),
+      state.purged_at
+        ? el("div", { class: "banner banner--info" },
+            el("span", { class: "banner__label" }, "Done"),
+            el("span", {}, `Deleted on ${localDate(state.purged_at, { withTime: true })}.`))
+        : el("section", { class: "panel" },
+            el("h3", { class: "label label--ink" }, "What would be deleted now"),
+            table([{ key: "what", label: "What" }, { key: "n", label: "How many", num: true }], [
+              { what: "People with a name on file", n: c.named_people },
+              { what: "People with an email or phone", n: c.people_with_contact },
+              { what: "Signed-in devices", n: c.sessions },
+              { what: "Pasted rosters", n: c.pasted_rosters },
+              { what: "Contest entries (their work)", n: c.contest_entries },
+              { what: "Contest photos", n: c.photos },
+              { what: "Log entries naming someone", n: c.audit_entries },
+            ], { caption: "What the deletion removes" }),
+            state.can_run
+              ? el("div", {},
+                  field({ id: "retention-word", label: `Type ${state.confirm} to confirm`,
+                          help: "This cannot be undone.", control: word }),
+                  el("div", { class: "btn-row" },
+                    button("Delete it all now", {
+                      variant: "btn--danger",
+                      onclick: async () => {
+                        clear(out);
+                        try {
+                          const done = await api.post("/admin/retention",
+                                                      { confirm: word.value });
+                          add(out, el("p", {}, done.report
+                            ? "Done." : "Started. It takes a few minutes; reload "
+                              + "this page to see when it has finished."));
+                        } catch (error) {
+                          add(out, errorSummary(error.errors && error.errors.length
+                            ? error.errors : [error.message]));
+                        }
+                      },
+                    })),
+                  out)
+              : el("p", { class: "muted" },
+                  "The button appears the day after the convention ends. A reminder "
+                  + "is emailed to the Convention Presidents every day from a week "
+                  + "before the date until it is done.")));
+  }
+
+  /* Backups (backend/lib/backup.py): nightly, to Drive, kept ten days. */
+  async function backupPanel() {
+    const panel = el("section", { class: "panel", style: "margin-bottom:1.5rem" },
+      el("h2", {}, "Backups"), loadingRows(2, "Loading backups"));
+    api.get("/admin/backups").then((data) => {
+      clear(panel);
+      const result = el("div", { "aria-live": "polite" });
+      add(panel,
+        el("h2", {}, "Backups"),
+        el("p", { class: "muted" },
+          `A full copy of the database goes to Google Drive (Backups) every night `
+          + `and is kept for ${data.keep_days} days. It contains names and contact `
+          + "details: never share that folder. To restore one, see "
+          + "docs/RUNBOOK.md."),
+        el("p", {}, data.last_at
+          ? `Last backup: ${localDate(data.last_at, { withTime: true })}.`
+          : "No backup yet."),
+        data.error ? errorSummary([data.error]) : null,
+        data.backups.length
+          ? table([
+              { key: "name", label: "File" },
+              { key: "taken_at", label: "Taken",
+                render: (row) => localDate(row.taken_at, { withTime: true }) },
+              { key: "size", label: "Size", num: true,
+                render: (row) => row.size ? `${Math.ceil(row.size / 1024)} KB` : "—" },
+            ], data.backups, { caption: "Backups in Drive" })
+          : null,
+        el("div", { class: "btn-row" },
+          button("Back up now", {
+            onclick: async () => {
+              clear(result);
+              try {
+                const made = await api.post("/admin/backups", {});
+                add(result, el("p", {}, `Saved ${made.name}.`));
+              } catch (error) {
+                add(result, errorSummary([error.message]));
+              }
+            },
+          })),
+        result);
+    }).catch((error) => { clear(panel); add(panel, errorSummary([error.message])); });
+    return panel;
+  }
+
   async function renderOps() {
+    add(host, await backupPanel());
     const warm = await api.get("/admin/warm");
     const hours = input({ type: "number", value: "6", min: "0", max: "72" });
 

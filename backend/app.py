@@ -550,9 +550,70 @@ def autoexport():
         print("auto-export window has closed")
         return
 
-    run_export.spawn(fmt="sql", anonymized=False)
-    run_export.spawn(fmt="xlsx", anonymized=False)
-    print("auto-export spawned")
+    # A backup to Drive, not a file in this container's /tmp, which nobody
+    # could reach and which vanished with the container.
+    from backend.lib import backup
+    db = connect()
+    try:
+        print(backup.run(db, reason="during the convention"))
+    finally:
+        db.close()
+
+
+@app.function(image=fat_image, secrets=secrets, timeout=900,
+              schedule=modal.Cron("23 11 * * *"))
+def nightly_backup():
+    """A full backup to Drive every night, about 3-4 AM California time, and
+    the old ones pruned (lib/backup.py). Fails loudly in Modal's dashboard."""
+    import sys
+    sys.path.insert(0, "/root/cajcl")
+    from backend.lib import backup
+    from backend.lib.db import connect
+
+    db = connect()
+    try:
+        print(backup.run(db))
+    finally:
+        db.close()
+
+
+@app.function(image=slim_image, secrets=secrets, schedule=modal.Cron("41 16 * * *"))
+def retention_reminder():
+    """From a week before `retention.purge_on` until the deletion is done,
+    email the Convention Presidents a reminder every morning."""
+    import sys
+    sys.path.insert(0, "/root/cajcl")
+    from backend.lib import mail, retention
+    from backend.lib.db import connect
+
+    db = connect()
+    try:
+        with db.read() as tx:
+            if not retention.reminder_due(tx):
+                print("no reminder due")
+                return
+            subject, text = retention.reminder_text(tx)
+    finally:
+        db.close()
+    mail.client().send(retention.PRESIDENT_EMAIL, subject, text, None)
+    print("reminder sent")
+
+
+@app.function(image=fat_image, secrets=secrets, timeout=1800)
+def close_convention(actor_person_id: int | None = None) -> dict:
+    """The post-convention deletion, started from Settings -> Retention."""
+    import sys
+    sys.path.insert(0, "/root/cajcl")
+    from backend.lib import retention
+    from backend.lib.db import connect
+
+    db = connect()
+    try:
+        report = retention.run(db, actor_person_id)
+    finally:
+        db.close()
+    print(report)
+    return report
 
 
 @app.function(image=slim_image, secrets=secrets, schedule=modal.Cron("17 9 * * *"))

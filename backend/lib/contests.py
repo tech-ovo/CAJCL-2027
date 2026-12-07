@@ -69,9 +69,15 @@ MAX_TEXT_KEPT = 200_000        # characters of extracted writing kept for judges
 
 def load(tx) -> list[dict]:
     """Every active contest. Six rows."""
+    from . import clock, settings
+    general = settings.get(tx, "deadline.contests")
     contests = []
     for row in tx.all("contests.all"):
         contest = dict(row)
+        # Its own deadline if it has one, else the general one.
+        contest["own_deadline"] = contest["deadline"]
+        contest["deadline"] = contest["deadline"] or general or None
+        contest["closed"] = bool(contest["deadline"]) and clock.is_past(contest["deadline"])
         contest["facet_list"] = split_lines(contest["facets"])
         contest["accepted"] = [t for t in (contest["accepted_types"] or "").split(",") if t]
         contest["division_label"] = DIVISION_LABELS[contest["divisions"]]
@@ -96,7 +102,16 @@ def public_view(contest: dict) -> dict:
             "division_label", "accepted", "needs_title", "min_words",
             "max_words", "words_penalty", "max_chars", "needs_translation",
             "must_attend", "facet_list", "rules_md", "places")
-    return {k: contest[k] for k in keep}
+    view = {k: contest[k] for k in keep}
+    view["deadline"] = contest.get("deadline")
+    view["own_deadline"] = contest.get("own_deadline")
+    view["closed"] = contest.get("closed", False)
+    # California date and time, so the browser never does zone arithmetic.
+    from . import clock
+    day, time_ = clock.local_parts(contest.get("own_deadline"))
+    view["own_deadline_date"] = day
+    view["own_deadline_time"] = None if time_ == "23:59" else time_   # end of day
+    return view
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +316,8 @@ def check_text_entry(contest: dict, payload: dict) -> tuple[str, str | None]:
     return text, translation
 
 
-GOOGLE_HOSTS = ("https://docs.google.com/", "https://drive.google.com/")
+GOOGLE_HOSTS = ("https://docs.google.com/", "https://drive.google.com/",
+                "https://photos.google.com/", "https://photos.app.goo.gl/")
 
 
 def check_link_entry(contest: dict, payload: dict) -> tuple[str, str]:
@@ -310,10 +326,10 @@ def check_link_entry(contest: dict, payload: dict) -> tuple[str, str]:
     errors = []
     if not link.startswith(GOOGLE_HOSTS) or len(link) > 500 or any(c.isspace() for c in link):
         errors.append(
-            "Paste the link to your portfolio's Google document. It starts with "
-            "https://docs.google.com/.")
+            "Paste a Google Docs, Slides, Drive or Photos link, shared so that "
+            "anyone with the link can view it.")
     facets = [f for f in contest["facet_list"] if f in chosen]
-    if not facets:
+    if contest["facet_list"] and not facets:
         errors.append("Tick at least one category your portfolio includes.")
     if errors:
         raise ValidationError(errors)

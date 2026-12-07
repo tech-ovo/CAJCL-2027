@@ -22,6 +22,12 @@ def keep(t):
     if t.startswith(("http", "#/", "/", "SELECT", "INSERT", "UPDATE")): return False
     if re.search(r"(^|\s)(btn|span-\d|field__|grid|choice__|label--|rail__)", t): return False
     if "{" in t and "}" in t and ";" in t: return False   # css
+    # Not prose: one unbroken token (no space), a CSS custom property or
+    # declaration list ("max-width:9rem;font-size:..."), or a CSS variable.
+    if " " not in t.replace("{…}", "").strip(): return False
+    if "--" in t: return False
+    if re.search(r"[a-z-]+:\s*[^;]+;", t) and t.count(";") >= 1 and ":" in t.split()[0]:
+        return False
     return True
 
 def esc(t): return " ".join(t.split()).replace("|", "\\|")

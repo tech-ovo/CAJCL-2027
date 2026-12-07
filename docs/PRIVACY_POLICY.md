@@ -140,7 +140,8 @@ it.
 
 - Through the convention and 30 days after, so sponsors can see results.
 - **On April 12, 2027** we delete every name, email address, phone number,
-  login, contest file and photo.
+  login, contest file and photo. Our nightly backups (kept 10 days, in a
+  private Google Drive folder) are deleted at the same time.
 - We keep only an anonymous record for CAJCL's history: the year, a person
   number, chapter, grade, Latin level, and placements, with no names.
 - Chapter payment records (no student information) are kept as long as CAJCL

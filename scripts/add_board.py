@@ -55,6 +55,7 @@ BOARD_SCHOOL = "CAJCL State Board"
 # them is not a board.
 CONVENTION_ROLES = frozenset({
     "admin", "registration_chair", "academics_chair", "awards_chair",
+    "activities_chair", "athletics_director", "logistics_chair", "contest_judge",
 })
 
 
@@ -282,9 +283,19 @@ def run(db, people: list[dict], *,
             # database allows a student this one address only while they hold
             # a chair role -- which is why it is set after the roles. The file
             # wins, as with titles: chairs cannot change their own address.
+            # A student with NO chair role gets no sign-in codes, so has no use
+            # for an address and the database will not hold one (students give
+            # no contact details). Skipped with a note rather than stopping the
+            # whole file: give them a role, run again, and it is set.
+            email_note = None
             if (entry.get("email") or "").strip():
                 from backend.lib import twofactor
-                twofactor.set_login_email(tx, person_id, entry["email"])
+                from backend.lib.catalog import ValidationError
+                try:
+                    twofactor.set_login_email(tx, person_id, entry["email"])
+                except ValidationError:
+                    email_note = ("email not stored: a student needs a chair "
+                                  "role for sign-in codes")
 
             code = None
             if not existing or new_codes:
@@ -296,6 +307,7 @@ def run(db, people: list[dict], *,
             summary = (f"{'Added' if action == 'created' else 'Updated'} "
                        f"{first} {last} ({title}) at {school_name}"
                        + (f", roles {' '.join(changed)}" if changed else "")
+                       + (f" ({email_note})" if email_note else "")
                        + ".")
             tx.audit("person.create" if action == "created" else "person.update",
                      summary, school_id=school_id,
@@ -316,7 +328,7 @@ def run(db, people: list[dict], *,
         results.append({
             "name": f"{first} {last}", "title": title, "school": school_name,
             "action": action, "roles": roles, "role_changes": changed,
-            "code": code, "person_id": person_id,
+            "code": code, "person_id": person_id, "note": email_note,
         })
 
     return {"people": results}
@@ -388,7 +400,8 @@ def report(result: dict) -> str:
     lines = []
     for row in sorted(result["people"], key=lambda r: r["name"]):
         code = row["code"] or "(unchanged)"
-        lines.append(f"{code:15} — {row['title']}: {row['name']}")
+        lines.append(f"{code:15} — {row['title']}: {row['name']}"
+                     + (f"  [{row['note']}]" if row.get("note") else ""))
     return "\n".join(lines)
 
 

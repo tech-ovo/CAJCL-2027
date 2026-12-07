@@ -173,26 +173,45 @@ Modal spins down inactive compute instances to conserve resources. During high-p
 
 ## 8. Backup, Export & Disaster Recovery SOP
 
-### Data Export & Reliable Secondary Backup Procedures
-Per CAJCL leadership guidelines, the most important operational information (all registration data and the convention schedule) must be backed up/synced to a reliable secondary store (e.g., a restricted Google Sheet accessible only to convention hosts) in case of a tool outage. Rolling backups expire in 10 days and all PII backups are purged on **April 12, 2027**.
+### Nightly backups (automatic)
+Every night at about 3–4 AM California time, Modal's `nightly_backup` job
+writes a full copy of the database to Google Drive:
+`<drive.contests_root>/Backups/cajcl-backup-YYYYMMDD-HHMM.sql.gz`. Backups
+older than 10 days (Settings → Values → *Days to keep nightly backups*) go to
+Drive's trash. During the convention, with `LIVE_GRADING = True` in
+`backend/app.py` and Settings → Operations → auto-export on, the same backup
+runs every 10 minutes.
 
-From **Settings → Operations → Export** or via CLI:
-```bash
-python backend/workers/export.py --db cajcl.db --out ./exports
-```
-Generates 4 discrete artifacts:
-1. `cajcl-YYYYMMDD-HHMM-full.xlsx` (Complete human-readable workbook)
-2. `cajcl-YYYYMMDD-HHMM-full.sql` (Raw database SQL dump)
-3. `cajcl-YYYYMMDD-HHMM-anonymized.xlsx` (PII-stripped analytical workbook)
-4. `cajcl-YYYYMMDD-HHMM-anonymized.sql` (PII-stripped database dump)
+**Check it is working:** Settings → Operations → *Backups* shows the last
+backup and the files in Drive, with a *Back up now* button. If it is more than
+a day old, look at the `nightly_backup` logs on modal.com.
 
-*Data Privacy Constraint:* Anonymized exports remain **pseudonymous** (attendee sequence numbers correlate with printed badges). Distribute only under strict non-disclosure. All local exports must be purged post-convention by **April 12, 2027**.
+The Backups folder contains names and contact details. **Never share it.**
 
-### Database Restoration SOP
-To restore from an SQL dump into a new database:
-```bash
-sqlite3 restored.db < exports/cajcl-YYYYMMDD-HHMM-full.sql
-```
+### Restoring from a backup (practise this once before February)
+1. Download the newest `cajcl-backup-....sql.gz` from Drive (Backups).
+2. Unzip it: `python -c "import gzip,shutil;shutil.copyfileobj(gzip.open('cajcl-backup-....sql.gz'),open('backup.sql','wb'))"`
+3. Check it locally: `python -c "import sqlite3;c=sqlite3.connect('restored.db');c.executescript(open('backup.sql',encoding='utf-8').read());print(c.execute('select count(*) from people').fetchone())"`
+4. To put it back live, make a new Turso database from it and point the
+   site at it: `turso db create cajcl-restore --from-file restored.db`, then
+   put the new URL and a new token (`turso db tokens create cajcl-restore`) in
+   the `cajcl-2027` Modal secret and in GitHub's `TURSO_DATABASE_URL` /
+   `TURSO_AUTH_TOKEN`, and run `modal deploy backend/app.py`.
+   (Check `turso db create --help` first; the CLI's flags change.)
+
+Sessions are not in backups, so everyone signs in again after a restore.
+
+### Exports by hand
+Settings → Operations → *Export* downloads a full or anonymised SQL or Excel
+file straight to your computer; `python backend/workers/export.py --db cajcl.db
+--out ./exports` does the same from a `.db` file. The anonymised versions drop
+every name and contact detail (person numbers remain). Delete local copies of
+full exports when you are done with them.
+
+### After the convention
+Settings → Retention (see `docs/PRIVACY.md` §6): deletes the personal
+information, trashes every older backup, and keeps an anonymous archive in
+Drive (`Archive/`).
 
 ---
 

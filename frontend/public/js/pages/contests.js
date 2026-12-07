@@ -30,6 +30,15 @@ const FILE_LABELS = { jpg: "JPG", png: "PNG", gif: "GIF", tiff: "TIFF",
 /* Shared pieces. Top-level functions, so nothing reaches into a sibling.    */
 /* ------------------------------------------------------------------------ */
 
+/* Each contest's own deadline: the Digital Scrapbook's is March 13 at 10 AM,
+ * the rest share the general one. Shown under the rules. */
+function contestDeadline(contest) {
+  if (!contest.deadline) return null;
+  const when = localDate(contest.deadline, { withTime: true });
+  return el("p", { class: contest.closed ? "form-note form-note--unsaved" : "form-note" },
+    contest.closed ? `Closed on ${when}.` : `Due ${when}.`);
+}
+
 function deadlineLine(data) {
   if (!data.deadline) return null;
   const when = localDate(data.deadline, { withTime: true });
@@ -180,13 +189,14 @@ export async function contestsPage(host) {
           ? `Your division: ${contest.division}.`
           : contest.division_problem,
         contest.must_attend ? " You must attend convention to win." : ""),
-      rulesBlock(contest));
+      rulesBlock(contest),
+      contestDeadline(contest));
 
     if (entry && !open) add(node, entrySummary(contest, entry));
 
     if (open) {
       add(node, entryForm(contest));
-    } else if (!data.closed && contest.division) {
+    } else if (!contest.closed && contest.division) {
       add(node, el("div", { class: "btn-row" },
         button(entry ? "Replace this entry" : `Enter ${contest.name}`, {
           variant: entry ? "" : "btn--primary",
@@ -396,8 +406,9 @@ export async function chapterContestsPage(host, params = []) {
     add(host,
       el("h1", {}, "Chapter contests"),
       el("p", { class: "lede" },
-        `${data.school.name}'s Publicity portfolio, and the pre-convention `
-        + "entries your delegates have submitted."),
+        `${data.school.name}'s chapter entries (Publicity, Scrapbook pictures, `
+        + "Digital Scrapbook), and the pre-convention entries your delegates "
+        + "have submitted."),
       deadlineLine(data));
 
     for (const contest of data.contests) add(host, section(contest));
@@ -412,25 +423,27 @@ export async function chapterContestsPage(host, params = []) {
       el("h2", {}, contest.name, " ", statusPill(entry)),
       el("p", { class: "small muted" },
         contest.division ? `Division: ${contest.division}.` : contest.division_problem),
-      rulesBlock(contest));
+      rulesBlock(contest),
+      contestDeadline(contest));
 
     if (entry && !open) {
       add(node, el("div", { class: "panel" },
         el("dl", { class: "detail" },
-          el("dt", {}, "Portfolio"),
+          el("dt", {}, "Link"),
           el("dd", {}, el("a", { href: entry.link_url, target: "_blank",
                                  rel: "noopener noreferrer" }, entry.link_url)),
-          el("dt", {}, "Categories"),
-          el("dd", {}, entry.facets.join(", ")),
+          ...(entry.facets && entry.facets.length
+            ? [el("dt", {}, "Categories"), el("dd", {}, entry.facets.join(", "))]
+            : []),
           el("dt", {}, "Submitted"),
           el("dd", {}, localDate(entry.updated_at, { withTime: true })))));
     }
 
     if (open) {
       add(node, portfolioForm(contest));
-    } else if (!data.closed && contest.division) {
+    } else if (!contest.closed && contest.division) {
       add(node, el("div", { class: "btn-row" },
-        button(entry ? "Change the portfolio" : "Submit your portfolio", {
+        button(entry ? `Change the ${contest.name} entry` : `Submit ${contest.name}`, {
           variant: entry ? "" : "btn--primary",
           onclick: () => { editing = contest.item_id; errors = []; render(); },
         }),
@@ -455,14 +468,15 @@ export async function chapterContestsPage(host, params = []) {
 
     return el("div", { class: "panel" },
       errorSummary(errors),
-      field({ id: "portfolio-link", label: "Link to the portfolio",
-              help: "A Google document shared so that anyone with the link can view it.",
+      field({ id: "portfolio-link", label: "Link",
+              help: "Google Docs, Slides, Drive or Photos, shared so that anyone "
+                + "with the link can view it.",
               required: true, control: link, wide: true }),
-      el("fieldset", {},
+      boxes.length ? el("fieldset", {},
         el("legend", { class: "label" }, "Categories your portfolio includes"),
-        el("div", { class: "choices choices--two" }, ...boxes.map((b) => b[1]))),
+        el("div", { class: "choices choices--two" }, ...boxes.map((b) => b[1]))) : null,
       el("div", { class: "btn-row" },
-        button(entry ? "Save the portfolio" : "Submit the portfolio", {
+        button(entry ? "Save" : `Submit ${contest.name}`, {
           variant: "btn--primary",
           onclick: async () => {
             try {
@@ -489,9 +503,9 @@ export async function chapterContestsPage(host, params = []) {
 
   async function withdraw(contest) {
     const sure = await check({
-      title: `Withdraw ${data.school.name}'s ${contest.name} portfolio?`,
+      title: `Withdraw ${data.school.name}'s ${contest.name} entry?`,
       body: "It is removed from judging. You can submit again before the deadline.",
-      confirmLabel: "Withdraw portfolio",
+      confirmLabel: "Withdraw",
       danger: true,
     });
     if (!sure) return;

@@ -78,7 +78,28 @@ BIG_TABLES = {
 
 # Queries allowed to scan a large table, each with the reason. Keep this list
 # very short: every entry is a query nobody is checking any more.
+RETENTION_WHY = (
+    "The post-convention deletion (lib/retention.py): run once a year by a "
+    "President, after the convention, on purpose over whole tables. Its "
+    "preview is opened a handful of times. Neither is on any request path a "
+    "delegate touches.")
+
 EXEMPT: dict[str, str] = {
+    "retention.preview": RETENTION_WHY,
+    "retention.files": RETENTION_WHY,
+    "retention.people": RETENTION_WHY,
+    "retention.sessions": RETENTION_WHY,
+    "retention.challenges": RETENTION_WHY,
+    "retention.trusted": RETENTION_WHY,
+    "retention.attempts": RETENTION_WHY,
+    "retention.roster_imports": RETENTION_WHY,
+    "retention.contest_entries": RETENTION_WHY,
+    "retention.ballot_comments": RETENTION_WHY,
+    "retention.photos": RETENTION_WHY,
+    "retention.potluck": RETENTION_WHY,
+    "retention.payments": RETENTION_WHY,
+    "retention.schools": RETENTION_WHY,
+    "retention.audit": RETENTION_WHY,
     "auth.attempts_prune": (
         "Daily cron over login_attempts, which is pruned to 7 days and holds a "
         "few thousand rows at convention peak. An index on attempted_at would "

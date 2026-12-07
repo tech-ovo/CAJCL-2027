@@ -24,7 +24,7 @@ wins**.
 | New-school discount | A percentage discount on the chapter (75%), set by a chair. |
 | SCL | Adults of type SCL inside a chapter: never billed, outside the 1:10 ratio. |
 | Public site | Coming soon until registration opens; switched on Settings → Site by a Convention President (code to conventionpresident@cajcl.org). |
-| Drive | Not used for the December launch. |
+| Drive | The convention's Google Drive folder holds contest entries, photos, site pages and nightly backups (migration 004/005). Never paper forms. |
 | Lost and found | No link. |
 | Feedback | A link to an external form (later). |
 | Later, as promised in the Book | Chapter leaders, sponsors grading contests, candidate statements, event sign-ups, live Open Certamen brackets, That's Entertainment auditions, name tags with volunteer assignments. Tracked in `docs/carl/launch-plan.md` → Later. |
@@ -35,6 +35,7 @@ wins**.
 | Contest deadlines | The site will support more than one (later). |
 | Schedule | Waits for room assignments. |
 | Activity sheets | Shown as due Feb 13; actually open until Mar 6 (not advertised). |
+| Contest deadlines | One per contest (migration 005): Digital Scrapbook March 13 at 10 AM, the rest March 6. Scrapbook pictures and Digital Scrapbook are link entries. |
 
 ## Open
 
@@ -63,5 +64,5 @@ wins**.
 
 ### For the Technology Chairs
 
-7. **Export plan.** A clear, tested way to get everything out of the database
-   (and to restore it), on a schedule, kept somewhere other than Turso.
+7. **Export plan:** done (nightly backups to Drive, kept 10 days; restore drill
+   in `docs/RUNBOOK.md`). Try the restore once before February.

@@ -201,8 +201,13 @@ def chapter_items(tx: Tx, *, school_level: str) -> list[dict]:
 class ValidationError(Exception):
     """Blocking problems. The message is shown to the person as-is."""
 
-    def __init__(self, errors: list[str]):
-        self.errors = errors
+    def __init__(self, errors: list[str] | str):
+        # A single string is one message. Modal re-raises a remote exception
+        # with its joined text, and treating that string as a list printed it
+        # one letter at a time ("A; ; s; t; u; ...").
+        if isinstance(errors, str):
+            errors = [errors]
+        self.errors = list(errors)
         super().__init__("; ".join(errors))
 
 

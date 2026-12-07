@@ -10,7 +10,7 @@
 SELECT c.item_id, c.key, i.name, c.entry_kind, c.entered_by, c.divisions,
        c.accepted_types, c.needs_title, c.min_words, c.max_words,
        c.words_penalty, c.max_chars, c.needs_translation, c.must_attend,
-       c.facets, c.rules_md, c.places, c.sort_order
+       c.facets, c.rules_md, c.places, c.deadline, c.sort_order
 FROM contests c
 JOIN catalog_items i ON i.id = c.item_id
 WHERE i.active = 1
@@ -18,6 +18,10 @@ ORDER BY c.sort_order, i.name;
 
 -- name: contests.update_rules
 UPDATE contests SET rules_md = ? WHERE item_id = ?;
+
+-- name: contests.update_deadline
+-- NULL = the general contest deadline (`deadline.contests`).
+UPDATE contests SET deadline = ? WHERE item_id = ?;
 
 -- name: contests.update_places
 UPDATE contests SET places = ? WHERE item_id = ?;

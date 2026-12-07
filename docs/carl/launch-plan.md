@@ -25,35 +25,31 @@ Open questions for other people are in `docs/QUESTIONS.md`.
 - **Bobby Ihler** (Awards): awards and scoring (waiting on a conversation).
 - **Activities Chairs**: That's Entertainment, photo contest, potluck.
 
-## Next steps
+## Next steps (updated December 7, 2026)
 
 ### You
 
-1. Push this batch (`docs/COMMANDS.md` → *Save and publish*). It runs migration
-   004 (substitutes, the two activity-sheet dates, the Drive folder, the new
-   Coming soon text).
-2. **Rotate the Apps Script key** (it was committed in `apps-script/README.md`
-   in November and the repository is public): Script Properties → `SHARED_KEY`
-   → a new long random value; the same value as `APPS_SCRIPT_KEY` in the
-   `apps-script` Modal secret; `modal deploy backend/app.py`.
-3. `modal run backend/app.py::certamen_cleanup` once, to drop the old arena's
-   usernames and PINs from the Certamen database.
-4. Try the President sign-in and one board member's sign-in; add any missing
-   chair email on Settings → Roles → *Sign-in email*.
+1. Push this batch (`docs/COMMANDS.md` → *Save and publish*). Migration 005
+   adds per-contest deadlines, the two Scrapbook contests, and the backup and
+   retention settings.
+2. `modal run backend/app.py::board --create-schools` again (fixed). To give
+   everyone on the board a new token: `... ::board --new-codes`.
+3. `modal run backend/app.py::certamen_cleanup` once, if not done yet.
+4. Settings → Operations → *Back up now*, then try the restore steps in
+   `docs/RUNBOOK.md` once.
 5. Send `docs/carl/suggestions.md` to Mr. Muth.
-6. Registration Chairs: `docs/TEXT.md` (any time, even after launch).
-7. Academics Chairs: tests and Graphic Arts on Settings → Catalog.
+6. Registration Chairs: `docs/TEXT.md` (regenerated December 7).
+7. Academics/Creative Chairs: tests, Graphic Arts, and the two Scrapbook
+   contests' rules on Contests → Rules and places.
 8. When ready: Settings → Site → Open.
 
 ### Me (Claude)
 
 1. Apply the wording from `docs/TEXT.md` when it comes back.
-2. Export plan: a scheduled, tested export kept outside Turso, plus a restore
-   drill in `docs/RUNBOOK.md`.
-3. Browser walk-through of the whole sponsor path on a blank chapter.
-4. More than one contest deadline (Digital Scrapbook: March 13, 10 AM).
-5. Registration guide with annotated screenshots (`registration-guide.md` is the
-   text it will use). Not before you ask.
+2. Browser walk-through of the whole sponsor path on a blank chapter.
+3. Then the Later list, in the order you choose (name tags and volunteer
+   assignments are the next most useful before March).
+4. The screenshot guide, when you ask.
 
 ## Built (summary)
 
@@ -69,8 +65,11 @@ Open questions for other people are in `docs/QUESTIONS.md`.
 - Certamen practice is a site page (`#/certamen`) for approved delegates with a
   submitted activity sheet; chapter leaderboard; the React app is gone.
 - Every email address on the site is a link.
+- Nightly backups to Drive (kept 10 days) with a restore drill; Settings →
+  Retention for the April 12 deletion (preview, confirm, archive, reminder).
+- A deadline per contest; Scrapbook pictures and Digital Scrapbook contests.
 - Migrations: `001`/`002` baseline, `003` payee and catalog, `004` substitutes
-  and dates.
+  and dates, `005` contest deadlines, backups and retention.
 
 ## Decisions (do not reopen)
 
@@ -106,8 +105,5 @@ From the Convention Book's list of website features, and Carl's notes:
   phone view (schedule, map), Graphic Arts voting.
 - **Awards and scoring:** score tables, uploads from a Sheet, sponsors seeing
   results, slides. Waiting on Bobby.
-- **Close the convention** (by April 12): preview, archive (person number,
-  chapter, grade, level, placements), delete everything else, switch to See you
-  next year.
 - Static asset uploads (PDFs at predictable `/assets/` links) and Docs-driven
   pages for every static page.

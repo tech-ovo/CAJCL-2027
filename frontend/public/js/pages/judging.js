@@ -635,6 +635,9 @@ function renderRules(host, itemId, data) {
   const rules = el("textarea", { rows: 14 }, contest.rules_md || "");
   const places = el("input", { type: "number", class: "places-input", min: 1, max: 20, step: 1,
                                inputmode: "numeric", value: contest.places });
+  // Its own deadline, or blank for the general contest deadline (Settings).
+  const dueDate = el("input", { type: "date", value: contest.own_deadline_date || "" });
+  const dueTime = el("input", { type: "time", value: contest.own_deadline_time || "" });
   rules.addEventListener("input", () => { saved = false; });
   places.addEventListener("input", () => { saved = false; });
 
@@ -650,6 +653,11 @@ function renderRules(host, itemId, data) {
                 + "judges have handed in: a longer list counts only its first "
                 + "places, and a shorter one is shown to its judge as needing more.",
               control: places }),
+      el("div", { class: "grid" },
+        el("div", { class: "span-4" }, field({ id: "contest-due-date", label: "Own deadline",
+          help: "Blank: the general contest deadline on Settings.", control: dueDate })),
+        el("div", { class: "span-3" }, field({ id: "contest-due-time", label: "Time",
+          help: "Blank: end of the day.", control: dueTime }))),
       field({ id: "contest-rules", label: "Rules",
               help: "Shown to everybody entering. **Bold** and lines starting "
                 + "with a dash work as they do in the rest of the site.",
@@ -666,6 +674,8 @@ function renderRules(host, itemId, data) {
       await api.put(`/admin/contests/${itemId}`, {
         rules_md: rules.value,
         places: Number(places.value),
+        deadline: dueDate.value,
+        deadline_time: dueTime.value,
       });
       errors = [];
       saved = true;

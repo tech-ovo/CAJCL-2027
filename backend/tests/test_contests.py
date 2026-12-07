@@ -137,7 +137,11 @@ def test_the_seeded_contests_match_the_convention_book(fx):
     with fx.db.read() as tx:
         by_key = {c["key"]: c for c in contests.load(tx)}
     assert set(by_key) == {"digital_art", "modern_myth", "poetry",
-                           "slogan_english", "slogan_latin", "publicity"}
+                           "slogan_english", "slogan_latin", "publicity",
+                           "scrapbook", "digital_scrapbook"}
+    # Its own deadline (migration 005); the rest use the general one.
+    assert by_key["digital_scrapbook"]["own_deadline"] == "2027-03-13T18:00:00Z"
+    assert by_key["poetry"]["own_deadline"] is None
     assert len(by_key["publicity"]["facet_list"]) == 8
     assert by_key["publicity"]["must_attend"] == 0
     # Every contest awards three places until the Academics chairs say otherwise.
@@ -750,3 +754,31 @@ def test_replacing_or_withdrawing_an_entry_takes_it_off_ballots(fx, client):
     # Rory is now the only entry, so a complete list is one long.
     assert rank(client, fx, "judge", myth, {rory: 1}).status_code == 200
     assert ballot("judge")["complete"] is True
+
+
+def test_a_contest_can_have_its_own_deadline(fx):
+    """Digital Scrapbook closes March 13 at 10 AM; the rest March 6. A contest
+    past its own deadline refuses entries while the others stay open."""
+    from fastapi.testclient import TestClient
+    from backend import api
+    from backend.lib import clock
+
+    with fx.db.read() as tx:
+        poetry = [c for c in contests.load(tx) if c["key"] == "poetry"][0]
+    chair = {"Authorization": f"Bearer {fx.sign_in('admin')}"}
+    with TestClient(api.app, raise_server_exceptions=False) as client:
+        moved = client.put(f"/admin/contests/{poetry['item_id']}", headers=chair,
+                           json={"deadline": "2026-01-05", "deadline_time": "10:00"})
+        assert moved.status_code == 200, moved.text
+        with fx.db.read() as tx:
+            poetry = [c for c in contests.load(tx) if c["key"] == "poetry"][0]
+            other = [c for c in contests.load(tx) if c["key"] == "modern_myth"][0]
+        assert poetry["own_deadline"] == clock.local_to_utc("2026-01-05", "10:00")
+        assert poetry["closed"] is True
+        assert other["closed"] is False
+        back = client.put(f"/admin/contests/{poetry['item_id']}", headers=chair,
+                          json={"deadline": ""})
+        assert back.status_code == 200
+        with fx.db.read() as tx:
+            poetry = [c for c in contests.load(tx) if c["key"] == "poetry"][0]
+        assert poetry["own_deadline"] is None

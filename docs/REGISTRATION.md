@@ -148,6 +148,7 @@ From **Chapters → Roster**, administrators execute attendee-level intervention
 | **Reissue Login Token** | Regenerates login token on loss. Immediately invalidates former credential and active sessions. |
 | **Reopen Form** | Bypasses deadline lock for an individual registrant, allowing post-deadline modifications. |
 | **Waive Activity Sheet** | Applies exclusively to walk-on attendees registered at the Friday desk, removing completion blockers. |
+| **Substitutes (Feb 13–26)** | After activity sheets are due, a sponsor removes the person being replaced first; that opens one place, and the new person is marked **Substitute**. Chairs are not limited (walk-ons at the desk). Nothing can be added by a sponsor after February 26. A substitute in an already-paid place is not charged again. |
 | **Cancel Attendee** | Soft-deletes attendee from active headcounts while retaining billing audit integrity. Fully reversible. |
 
 ---

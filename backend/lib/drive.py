@@ -45,6 +45,11 @@ class Drive:
     def trash(self, file_id: str) -> None:
         raise NotImplementedError
 
+    def list(self, folder_id: str) -> list[dict]:
+        """The folder's contents: [{id, name, kind ('file'|'folder'), size,
+        updated (ISO)}]."""
+        raise NotImplementedError
+
     def convert(self, folder_id: str, name: str, doc_id: str) -> tuple[str, str]:
         """Turn a Google Doc into a cleaned HTML file called `name` in a folder
         that anyone with the link can read. The SAME file is rewritten on every
@@ -100,6 +105,9 @@ class AppsScriptDrive(Drive):
 
     def trash(self, file_id: str) -> None:
         self._call("trash", fileId=file_id)
+
+    def list(self, folder_id: str) -> list[dict]:
+        return list(self._call("list", folderId=folder_id).get("entries") or [])
 
     def convert(self, folder_id: str, name: str, doc_id: str) -> tuple[str, str]:
         # The Doc's id travels in `fileId`, which is signed (see verify() in
@@ -163,6 +171,20 @@ class LocalDrive(Drive):
             trash.mkdir(exist_ok=True)
             path.replace(trash / f"{int(time.time() * 1000)} {path.name}")
 
+    def list(self, folder_id: str) -> list[dict]:
+        folder = self._path(folder_id)
+        if not folder.is_dir():
+            return []
+        out = []
+        for path in sorted(folder.iterdir()):
+            if path.name == ".trash":
+                continue
+            out.append({"id": str(path.relative_to(self.root)), "name": path.name,
+                        "kind": "folder" if path.is_dir() else "file",
+                        "size": path.stat().st_size if path.is_file() else None,
+                        "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                 time.gmtime(path.stat().st_mtime))})
+        return out
 
     def convert(self, folder_id: str, name: str, doc_id: str) -> tuple[str, str]:
         """The "Doc" is a file already holding the exported HTML."""

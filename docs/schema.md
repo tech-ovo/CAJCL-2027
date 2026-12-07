@@ -459,7 +459,9 @@ CREATE TABLE contests (
   facets            TEXT,
   rules_md          TEXT,
   sort_order        INTEGER NOT NULL DEFAULT 0,
-  places            INTEGER NOT NULL DEFAULT 3 CHECK (places BETWEEN 1 AND 20)
+  places            INTEGER NOT NULL DEFAULT 3 CHECK (places BETWEEN 1 AND 20),
+  -- Migration 005: this contest's own deadline (UTC); NULL = `deadline.contests`.
+  deadline          TEXT
 );
 
 CREATE TABLE contest_entries (
