@@ -35,7 +35,7 @@ UNION ALL SELECT drive_thumb_id FROM photo_entries WHERE drive_thumb_id IS NOT N
 -- Latin level stay. The login token becomes unusable (no HMAC can match).
 UPDATE people
 SET first_name = '', middle_name = NULL, last_name = '', suffix = NULL,
-    raw_name_input = NULL, email = NULL, cell_phone = NULL,
+    raw_name_input = NULL, pronunciation = NULL, email = NULL, cell_phone = NULL,
     login_email = NULL, login_email_locked_at = NULL,
     latin_knowledge = NULL, availability_note = NULL, adult_type_other = NULL,
     board_title = NULL, meal = NULL,

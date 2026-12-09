@@ -407,3 +407,28 @@ def test_the_roster_says_when_each_person_joined(fx, client):
         assert people and all(p["joined_at"] for p in people)
         joiner = next(p for p in people if p["first_name"] == "Jo")
         assert joiner["joined_at"] == max(p["joined_at"] for p in people)
+
+
+def test_the_join_page_checks_the_code_first_and_shows_the_dates(fx, client):
+    """Step one of the join page: the chapter's name, the convention days and
+    the deadlines, before anyone types a name."""
+    found = client.post("/auth/join/check", json={"join_code": code_of(fx)})
+    assert found.status_code == 200, found.text
+    body = found.json()
+    assert body["name"] == "University High School"
+    assert body["convention"]["days"] and body["convention"]["year"]
+    assert any("activity sheet" in d["what"] for d in body["deadlines"])
+
+    wrong = client.post("/auth/join/check", json={"join_code": "ZZZZ-ZZZZ"})
+    assert wrong.status_code in (400, 422)
+
+
+def test_a_pronunciation_guide_is_kept_and_shown_on_the_roster(fx, client):
+    response = client.post("/auth/join", json={
+        "join_code": code_of(fx), "first_name": "Xavier", "last_name": "Quist",
+        "grade": 10, "latin_level": "HS-2", "pronunciation": "  ZAY-vee-er  KWIST "})
+    assert response.status_code == 200, response.text
+    person_id = response.json()["person"]["person_id"]
+    with fx.db.read() as tx:
+        row = tx.one("people.get", (person_id,))
+    assert row["pronunciation"] == "ZAY-vee-er KWIST"

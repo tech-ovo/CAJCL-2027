@@ -175,7 +175,8 @@ def reminder_text(tx) -> tuple[str, str]:
     subject = f"Reminder: delete the convention's personal data by {when}"
     text = (f"The privacy policy promises that names, contact details and uploads "
             f"from the convention are deleted on {when}.\n\n"
-            f"Sign in at https://state.uhsjcl.org/#/president and open "
+            f"Sign in at https://state.uhsjcl.org/#/sign-in with the login token "
+            f"DEL-PRESI-DENTS (a code goes to this address) and open "
             f"Settings -> Retention. It shows exactly what will be deleted, and "
             f"needs the word {CONFIRM} typed to run.\n\n"
             "This is the only reminder.\n")

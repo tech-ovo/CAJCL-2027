@@ -158,8 +158,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | `packet_instructions_sponsor` | ¶4 | 1. Collect each student's signed waiver and medical form. 2. Only then give that student the join sheet (or their own sheet), and approve them on your roster once they have joined. 3. Complete your own **Adult Registration Form**, the same as any other adult. 4. Scan each signed form into your chapter's Google Drive folder (the link is on your roster). The Registration Chairs mark it received. 5. Mail the paper forms and your chapter's check to the address on the invoice. | |
 | `packet_instructions_sponsor` | ¶5 | The **Medical Form** applies to you as well as to your chaperones. | |
 | `welcome_body` | title | Welcome page body | |
-| `welcome_body` | ¶1 | The California Junior Classical League gathers each spring for two days of Certamen, competition, and ceremony. The 72nd State Convention will be held at University High School in Irvine. | |
-| `welcome_body` | ¶2 | Registration runs through your chapter's sponsor. If you are a delegate, your sponsor will give you your chapter's join code once your signed waiver and medical form are turned in. | |
+| `welcome_body` | ¶1 | The California Junior Classical League gathers to celebrate the Classics over two days. The 72nd State Convention will be held at University High School in Irvine. | |
 | `activity_sheet_intro` | title | Activity sheet introduction | |
 | `activity_sheet_intro` | ¶1 | Choose the events you would like to enter. **None of these choices are binding** — they exist so the Academics, Activities, and Athletics chairs know how many students to prepare materials for. You can change your answers until the deadline. | |
 | `adult_sheet_intro` | title | Adult sheet introduction | |
@@ -296,7 +295,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 122 | Remember to keep an even mind in adversity | |
 | 125 | Horace, Odes II.3.1–2 | |
 | 139 | is hosted by University and Woodbridge High School | |
-| 142 | The California Junior Classical League gathers each spring for two days of Certamen, competition, and ceremony. The 72nd State Convention will be held at University High School in Irvine. | |
+| 142 | The California Junior Classical League gathers to celebrate the Classics over two days. The 72nd State Convention will be held at University High School in Irvine. | |
 | 153 | High school chapters | |
 | 163 | Middle school chapters | |
 | 203 | California Junior Classical League · | |
@@ -338,6 +337,12 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 277 | The server is not responding | |
 | 279 | Nothing you entered has been lost. Wait a minute and try again. If it keeps happening: state@uhsjcl.org. | |
 | 280 | keeps happening: state@uhsjcl.org. | |
+
+### `frontend/public/js/codeboxes.js`
+
+| Line | Current text | Your version |
+|---|---|---|
+| 38 | code-box mono | |
 
 ### `frontend/public/js/draft.js`
 
@@ -1048,32 +1053,41 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 79 | Enter your chapter's join code. | |
-| 80 | Enter your first name. | |
-| 81 | Enter your last name. | |
-| 83 | Choose your grade. | |
-| 84 | Choose your Latin level. | |
-| 86 | Choose chaperone or SCL member. | |
-| 125 | On the handout from your sponsor. | |
-| 151 | What happens next | |
-| 153 | You get a login token of your own, and can fill in your forms straight away. Your sponsor then approves you. | |
-| 154 | straight away. Your sponsor then approves you. | |
-| 158 | A student gives only their name, grade and Latin level. We delete them after the convention. | |
-| 159 | delete them after the convention. | |
-| 160 | Read the privacy notice | |
-| 164 | Sign in with your login token | |
-| 167 | Join your chapter | |
-| 169 | Your sponsor gives you the join code once your signed paper forms are turned in. Type it here, then tell us who you are. | |
-| 170 | are turned in. Type it here, then tell us who you are. | |
-| 192 | You have joined {…}. | |
-| 193 | Your login token | |
-| 194 | tabula__code mono | |
-| 197 | This is the only time this code is shown, and it is how you sign in again. Write it down or take a screenshot now. If you lose it, your sponsor can issue you a new one. | |
-| 198 | again. Write it down or take a screenshot now. If you lose it, | |
-| 199 | your sponsor can issue you a new one. | |
-| 203 | Your sponsor still has to approve you. Until then you can fill in your forms, but you are not yet counted in your chapter's total. | |
-| 204 | your forms, but you are not yet counted in your chapter's total. | |
-| 208 | I have saved my login token | |
+| 46 | Your chapter's join code, eight characters | |
+| 71 | What happens next | |
+| 73 | You get a login token of your own and can fill in your forms straight away. Your sponsor then approves you. | |
+| 74 | straight away. Your sponsor then approves you. | |
+| 78 | A student gives only their name, grade and Latin level. We delete them after the convention. | |
+| 79 | delete them after the convention. | |
+| 80 | Read the privacy notice | |
+| 84 | Sign in with your login token | |
+| 115 | Enter all eight characters of the join code. | |
+| 134 | On the handout from your sponsor. | |
+| 138 | Join your chapter | |
+| 140 | Your sponsor gives you the join code once your signed forms are turned in. | |
+| 160 | Before you go on, please confirm both of these. | |
+| 165 | I have given my sponsor my signed forms. | |
+| 167 | Students: the CAJCL Waiver and the Medical Form. Adults: the Medical Form. | |
+| 172 | I can attend the convention on {…}, {…}. | |
+| 183 | Your sponsor may set earlier dates for handing things to them. | |
+| 199 | Enter your first name. | |
+| 200 | Enter your last name. | |
+| 202 | Choose your grade. | |
+| 203 | Choose your Latin level. | |
+| 205 | Choose chaperone or SCL member. | |
+| 252 | How to say your name (optional) | |
+| 254 | Spell it the way it sounds, so whoever reads names aloud at awards gets it right. | |
+| 255 | aloud at awards gets it right. | |
+| 271 | Tell us who you are. | |
+| 293 | You have joined {…}. | |
+| 294 | Your login token | |
+| 295 | tabula__code mono | |
+| 298 | This is the only time this code is shown, and it is how you sign in again. Write it down or take a screenshot now. If you lose it, your sponsor can issue you a new one. | |
+| 299 | again. Write it down or take a screenshot now. If you lose it, | |
+| 300 | your sponsor can issue you a new one. | |
+| 304 | Your sponsor still has to approve you. Until then you can fill in your forms, but you are not yet counted in your chapter's total. | |
+| 305 | your forms, but you are not yet counted in your chapter's total. | |
+| 309 | I have saved my login token | |
 
 ### `frontend/public/js/pages/joincode.js`
 
@@ -1318,72 +1332,73 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 26 | collects a small amount of student information to run the State | |
 | 27 | Convention, and deletes it afterward. This page says what, who sees | |
 | 28 | it, and when it is deleted. | |
-| 33 | Student: legal name, grade (6–12), chapter, Latin level, the activities, tests and contests chosen, and meal preference. No contact details of any kind. Your school's Latin teacher (the sponsor) enters these, or the student enters their own name, grade and Latin level with the join code on the sponsor's handout. If the sponsor does not approve that registration, everything entered is deleted. | |
-| 34 | activities, tests and contests chosen, and meal preference. No | |
-| 35 | contact details of any kind. Your school's Latin teacher (the | |
-| 36 | sponsor) enters these, or the student enters their own name, grade | |
-| 37 | and Latin level with the join code on the sponsor's handout. If the | |
-| 38 | sponsor does not approve that registration, everything entered is | |
-| 40 | Adults: name, email address, phone number and chaperone availability. Phone numbers are seen only by their own sponsor and the convention's Registration and Logistics Chairs. | |
-| 41 | Phone numbers are seen only by their own sponsor and the convention's | |
-| 42 | Registration and Logistics Chairs. | |
-| 43 | Sponsors and convention chairs: the email address their sign-in codes are sent to. For a student who is a convention chair, this is the only email address we hold. | |
-| 44 | are sent to. For a student who is a convention chair, this is the | |
-| 45 | only email address we hold. | |
-| 46 | Optional: photos a student uploads to the convention photo contest, with a caption, and sign-ups for Olympika events and activities. Location and camera data are removed from each photo before it is stored. | |
-| 47 | with a caption, and sign-ups for Olympika events and activities. | |
-| 48 | Location and camera data are removed from each photo before it is | |
-| 50 | Paper forms: each signed waiver and medical form is mailed with the chapter's check, and the sponsor also uploads a scan of it to the chapter's own Google Drive folder, in case the mail is lost. That folder is shared only with the chapter's sponsors and the Registration Chairs, is not part of the website, and is deleted with everything else after the convention. | |
-| 51 | chapter's check, and the sponsor also uploads a scan of it to the | |
-| 52 | chapter's own Google Drive folder, in case the mail is lost. That | |
-| 53 | folder is shared only with the chapter's sponsors and the | |
-| 54 | Registration Chairs, is not part of the website, and is deleted with | |
-| 55 | everything else after the convention. | |
-| 56 | To keep the site secure: a scrambled copy of each login token, and a scrambled copy of the visitor's network address. We keep no readable record of either. | |
-| 57 | scrambled copy of the visitor's network address. We keep no | |
-| 58 | readable record of either. | |
-| 60 | What we never collect | |
-| 62 | Student email addresses (except a student convention chair's sign-in address), home street addresses, dates of birth, or Social Security numbers. | |
-| 63 | address), home street addresses, dates of birth, or Social Security | |
-| 65 | Credit or debit card numbers. Fees are paid by check. | |
-| 66 | Health information typed into the site. Medical forms and waivers are signed on paper (see above). | |
-| 67 | are signed on paper (see above). | |
-| 69 | Who can see it | |
-| 71 | A chapter's sponsor sees that chapter and no other. | |
-| 72 | The Convention Presidents and registration chairs see every chapter, in order to run registration. | |
-| 73 | in order to run registration. | |
-| 74 | Other chairs see only what their job needs: the Athletics Director sees Olympika entrants, and the Activities chair sees photos and the names of approved activity helpers. Contest judges see entries as “Entry N”, with no name or chapter. | |
-| 75 | sees Olympika entrants, and the Activities chair sees photos and | |
-| 76 | the names of approved activity helpers. Contest judges see entries | |
-| 77 | as “Entry N”, with no name or chapter. | |
-| 78 | The public sees only totals and the convention schedule, never names. | |
-| 83 | Every connection is encrypted, and the database is encrypted where it is stored. | |
-| 85 | Login tokens are stored only in scrambled form, and repeated wrong guesses lock the sign-in. | |
-| 86 | guesses lock the sign-in. | |
-| 87 | Sponsors and chairs also enter a code emailed to them when they sign in on a new browser. | |
-| 88 | in on a new browser. | |
-| 89 | Every change to a record is written to an audit log. | |
-| 90 | We use these services to run the site: GitHub (the website), Modal (the server), a hosted database service and Gmail (sign-in codes). The website's code is public; it contains no personal information or passwords. Full list: state@uhsjcl.org. | |
-| 91 | (the server), a hosted database service and Gmail (sign-in codes). The | |
-| 92 | website's code is public; it contains no personal information or | |
-| 93 | passwords. Full list: state@uhsjcl.org. | |
-| 95 | We never sell or profile | |
-| 97 | We never sell student data, show advertisements, or build marketing profiles. The site has no advertising or tracking code. | |
-| 98 | profiles. The site has no advertising or tracking code. | |
-| 102 | All names, contact details, uploaded files, scanned forms and photos are deleted on April 12, 2027, 30 days after the convention. We keep only the year, badge number, chapter, grade, Latin level and competition placements, with no names or contact details. A sponsor can delete a student's information sooner. Financial records are kept for the seven years required for non-profit tax purposes. | |
-| 103 | are deleted on | |
-| 104 | April 12, 2027, 30 days after the convention. We keep only the year, | |
-| 105 | badge number, chapter, grade, Latin level and competition | |
-| 106 | placements, with no names or contact details. A sponsor can delete | |
-| 107 | a student's information sooner. Financial records are kept for the | |
-| 108 | seven years required for non-profit tax purposes. | |
-| 110 | Parents and guardians | |
-| 112 | You may ask to see, correct or delete your child's information at any time, through your child's sponsor or by writing to | |
-| 113 | time, through your child's sponsor or by writing to | |
-| 115 | . If we ever find that personal information has been exposed, we will tell the affected sponsors and families in writing within 30 days. | |
-| 116 | tell the affected sponsors and families in writing within 30 days. | |
-| 119 | Join your chapter | |
-| 120 | Back to the welcome page | |
+| 33 | Student: legal name (and, if they choose, how to say it), grade (6–12), chapter, Latin level, the activities, tests and contests chosen, and meal preference. No contact details of any kind. Your school's Latin teacher (the sponsor) enters these, or the student enters their own name, grade and Latin level with the join code on the sponsor's handout. If the sponsor does not approve that registration, everything entered is deleted. | |
+| 34 | (6–12), chapter, Latin level, the | |
+| 35 | activities, tests and contests chosen, and meal preference. No | |
+| 36 | contact details of any kind. Your school's Latin teacher (the | |
+| 37 | sponsor) enters these, or the student enters their own name, grade | |
+| 38 | and Latin level with the join code on the sponsor's handout. If the | |
+| 39 | sponsor does not approve that registration, everything entered is | |
+| 41 | Adults: name, email address, phone number and chaperone availability. Phone numbers are seen only by their own sponsor and the convention's Registration and Logistics Chairs. | |
+| 42 | Phone numbers are seen only by their own sponsor and the convention's | |
+| 43 | Registration and Logistics Chairs. | |
+| 44 | Sponsors and convention chairs: the email address their sign-in codes are sent to. For a student who is a convention chair, this is the only email address we hold. | |
+| 45 | are sent to. For a student who is a convention chair, this is the | |
+| 46 | only email address we hold. | |
+| 47 | Optional: photos a student uploads to the convention photo contest, with a caption, and sign-ups for Olympika events and activities. Location and camera data are removed from each photo before it is stored. | |
+| 48 | with a caption, and sign-ups for Olympika events and activities. | |
+| 49 | Location and camera data are removed from each photo before it is | |
+| 51 | Paper forms: each signed waiver and medical form is mailed with the chapter's check, and the sponsor also uploads a scan of it to the chapter's own Google Drive folder, in case the mail is lost. That folder is shared only with the chapter's sponsors and the Registration Chairs, is not part of the website, and is deleted with everything else after the convention. | |
+| 52 | chapter's check, and the sponsor also uploads a scan of it to the | |
+| 53 | chapter's own Google Drive folder, in case the mail is lost. That | |
+| 54 | folder is shared only with the chapter's sponsors and the | |
+| 55 | Registration Chairs, is not part of the website, and is deleted with | |
+| 56 | everything else after the convention. | |
+| 57 | To keep the site secure: a scrambled copy of each login token, and a scrambled copy of the visitor's network address. We keep no readable record of either. | |
+| 58 | scrambled copy of the visitor's network address. We keep no | |
+| 59 | readable record of either. | |
+| 61 | What we never collect | |
+| 63 | Student email addresses (except a student convention chair's sign-in address), home street addresses, dates of birth, or Social Security numbers. | |
+| 64 | address), home street addresses, dates of birth, or Social Security | |
+| 66 | Credit or debit card numbers. Fees are paid by check. | |
+| 67 | Health information typed into the site. Medical forms and waivers are signed on paper (see above). | |
+| 68 | are signed on paper (see above). | |
+| 70 | Who can see it | |
+| 72 | A chapter's sponsor sees that chapter and no other. | |
+| 73 | The Convention Presidents and registration chairs see every chapter, in order to run registration. | |
+| 74 | in order to run registration. | |
+| 75 | Other chairs see only what their job needs: the Athletics Director sees Olympika entrants, and the Activities chair sees photos and the names of approved activity helpers. Contest judges see entries as “Entry N”, with no name or chapter. | |
+| 76 | sees Olympika entrants, and the Activities chair sees photos and | |
+| 77 | the names of approved activity helpers. Contest judges see entries | |
+| 78 | as “Entry N”, with no name or chapter. | |
+| 79 | The public sees only totals and the convention schedule, never names. | |
+| 84 | Every connection is encrypted, and the database is encrypted where it is stored. | |
+| 86 | Login tokens are stored only in scrambled form, and repeated wrong guesses lock the sign-in. | |
+| 87 | guesses lock the sign-in. | |
+| 88 | Sponsors and chairs also enter a code emailed to them when they sign in on a new browser. | |
+| 89 | in on a new browser. | |
+| 90 | Every change to a record is written to an audit log. | |
+| 91 | We use these services to run the site: GitHub (the website), Modal (the server), a hosted database service and Gmail (sign-in codes). The website's code is public; it contains no personal information or passwords. Full list: state@uhsjcl.org. | |
+| 92 | (the server), a hosted database service and Gmail (sign-in codes). The | |
+| 93 | website's code is public; it contains no personal information or | |
+| 94 | passwords. Full list: state@uhsjcl.org. | |
+| 96 | We never sell or profile | |
+| 98 | We never sell student data, show advertisements, or build marketing profiles. The site has no advertising or tracking code. | |
+| 99 | profiles. The site has no advertising or tracking code. | |
+| 103 | All names, contact details, uploaded files, scanned forms and photos are deleted on April 12, 2027, 30 days after the convention. We keep only the year, badge number, chapter, grade, Latin level and competition placements, with no names or contact details. A sponsor can delete a student's information sooner. Financial records are kept for the seven years required for non-profit tax purposes. | |
+| 104 | are deleted on | |
+| 105 | April 12, 2027, 30 days after the convention. We keep only the year, | |
+| 106 | badge number, chapter, grade, Latin level and competition | |
+| 107 | placements, with no names or contact details. A sponsor can delete | |
+| 108 | a student's information sooner. Financial records are kept for the | |
+| 109 | seven years required for non-profit tax purposes. | |
+| 111 | Parents and guardians | |
+| 113 | You may ask to see, correct or delete your child's information at any time, through your child's sponsor or by writing to | |
+| 114 | time, through your child's sponsor or by writing to | |
+| 116 | . If we ever find that personal information has been exposed, we will tell the affected sponsors and families in writing within 30 days. | |
+| 117 | tell the affected sponsors and families in writing within 30 days. | |
+| 120 | Join your chapter | |
+| 121 | Back to the welcome page | |
 
 ### `frontend/public/js/pages/resources.js`
 
@@ -1553,28 +1568,28 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 1265 | Tick the people, choose the form, then mark it. A scan counts toward their registration being complete; the signed paper comes later by mail. | |
 | 1266 | their registration being complete; the signed paper comes later | |
 | 1286 | Mark not received | |
-| 1295 | Keeps their sign-in and roles; not counted or billed | |
-| 1306 | Scanned forms folder ↗ | |
-| 1308 | Shared with this chapter's sponsors. | |
-| 1309 | Upload a scan of every signed waiver and medical form here. | |
-| 1345 | Un-waive sheet | |
-| 1381 | They can be restored later, and the roster keeps their row. | |
-| 1382 | Leave them on | |
-| 1408 | Issue a new code for {…}? | |
-| 1409 | Their old code, and every device signed in with it, stop working immediately — so you will need to give them the new sheet. | |
-| 1410 | immediately — so you will need to give them the new sheet. | |
-| 1411 | Issue a new code | |
-| 1417 | New code for {…} | |
-| 1418 | New login token | |
-| 1419 | tabula__code mono | |
-| 1421 | This is the only time this code is shown. Print the new sheet now and give it to {…}. | |
-| 1422 | give it to {…}. | |
-| 1424 | Print their new sheet | |
-| 1495 | The PDF did not build | |
-| 1509 | The print window was blocked | |
-| 1510 | Your browser stopped this page opening a new tab. Allow pop-ups for this site, then try again. | |
-| 1511 | Allow pop-ups for this site, then try again. | |
-| 1514 | <p style="font:14px system-ui;padding:2rem">Preparing…</p> | |
+| 1303 | Keeps their sign-in and roles; not counted or billed | |
+| 1314 | Scanned forms folder ↗ | |
+| 1316 | Shared with this chapter's sponsors. | |
+| 1317 | Upload a scan of every signed waiver and medical form here. | |
+| 1353 | Un-waive sheet | |
+| 1389 | They can be restored later, and the roster keeps their row. | |
+| 1390 | Leave them on | |
+| 1416 | Issue a new code for {…}? | |
+| 1417 | Their old code, and every device signed in with it, stop working immediately — so you will need to give them the new sheet. | |
+| 1418 | immediately — so you will need to give them the new sheet. | |
+| 1419 | Issue a new code | |
+| 1425 | New code for {…} | |
+| 1426 | New login token | |
+| 1427 | tabula__code mono | |
+| 1429 | This is the only time this code is shown. Print the new sheet now and give it to {…}. | |
+| 1430 | give it to {…}. | |
+| 1432 | Print their new sheet | |
+| 1503 | The PDF did not build | |
+| 1517 | The print window was blocked | |
+| 1518 | Your browser stopped this page opening a new tab. Allow pop-ups for this site, then try again. | |
+| 1519 | Allow pop-ups for this site, then try again. | |
+| 1522 | <p style="font:14px system-ui;padding:2rem">Preparing…</p> | |
 
 ### `frontend/public/js/pages/scans.js`
 
@@ -1635,43 +1650,42 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 80 | code-box mono | |
-| 132 | Your login token, thirteen characters | |
-| 147 | Check that login token again. One character is not right. | |
-| 169 | Your login token | |
-| 172 | On your registration sheet, or shown once when you joined your chapter. Case does not matter, and you can paste the whole thing into the first box. | |
-| 173 | chapter. Case does not matter, and you can paste the whole thing | |
-| 174 | into the first box. | |
-| 188 | Scan the square code on your sheet with your phone camera and you will not need to type anything at all. | |
-| 189 | will not need to type anything at all. | |
-| 191 | Students and adults | |
-| 193 | Your sponsor gives you your chapter's join code once your signed forms are in. | |
-| 194 | forms are in. | |
-| 195 | Join your chapter | |
-| 196 | and you get a login token of your own. | |
-| 198 | Lost your login token? | |
-| 200 | Your sponsor can issue a new one. The old one stops working the moment they do. | |
-| 201 | moment they do. | |
-| 205 | Enter your login token. You will stay signed in on this device. | |
-| 210 | Your login token comes by email from a Registration Chair, after your chapter has started Convention registration on the | |
-| 211 | your chapter has started Convention registration on the | |
-| 214 | and is confirmed in good standing. Questions about standing go to Ms. Masoni at | |
-| 219 | It comes from state@uhsjcl.org within 24 hours of that step, with your login token and your chapter's join code. Nothing after 24 hours (and nothing in spam)? state@uhsjcl.org | |
-| 220 | your login token and your chapter's join code. Nothing after 24 | |
-| 221 | hours (and nothing in spam)? state@uhsjcl.org | |
-| 223 | Each time you sign in on a new device we also email you a six-digit code from the same address. Add state@uhsjcl.org to your contacts, or ask your school to allow it, so the code is not filtered out. | |
-| 224 | code from the same address. Add state@uhsjcl.org to your contacts, | |
-| 225 | or ask your school to allow it, so the code is not filtered out. | |
-| 228 | Using a shared computer? Sign out when you are finished. The button is in the bar at the top of every page. | |
-| 229 | is in the bar at the top of every page. | |
-| 231 | Convention President sign-in | |
-| 261 | Convention President sign-in | |
-| 263 | For the Convention Presidents, to set up the site each year: what the public sees, the host chapters, and the board. | |
-| 264 | public sees, the host chapters, and the board. | |
-| 266 | A six-digit code goes to the Convention Presidents' shared address (conventionpresident@cajcl.org). Everyone else signs in with their own login token. | |
-| 267 | (conventionpresident@cajcl.org). Everyone else signs in with their | |
-| 268 | own login token. | |
-| 272 | Sign in with a login token | |
+| 60 | Your login token, thirteen characters | |
+| 92 | Check that login token again. One character is not right. | |
+| 114 | Your login token | |
+| 117 | On your registration sheet, or shown once when you joined your chapter. Case does not matter, and you can paste the whole thing into the first box. | |
+| 118 | chapter. Case does not matter, and you can paste the whole thing | |
+| 119 | into the first box. | |
+| 131 | Scan the square code on your sheet with your phone camera and you will not need to type anything at all. | |
+| 132 | will not need to type anything at all. | |
+| 134 | Students and adults | |
+| 136 | Your sponsor gives you your chapter's join code once your signed forms are in. | |
+| 137 | forms are in. | |
+| 138 | Join your chapter | |
+| 139 | and you get a login token of your own. | |
+| 141 | Lost your login token? | |
+| 143 | Your sponsor can issue a new one. The old one stops working the moment they do. | |
+| 144 | moment they do. | |
+| 148 | Enter your login token. You will stay signed in on this device. | |
+| 151 | For chapter sponsors | |
+| 153 | Sponsors are the teachers who lead a school's Latin club. You do not join with a join code. First register your chapter for the convention in the | |
+| 154 | join with a join code. First register your chapter for the | |
+| 158 | . Once the CAJCL Treasurer confirms your chapter is in good standing (questions: | |
+| 161 | ), we email you your login token and your chapter's join code. | |
+| 163 | That email comes from state@uhsjcl.org within 24 hours. If it has not arrived and is not in your spam folder, write to state@uhsjcl.org. | |
+| 164 | not arrived and is not in your spam folder, write to | |
+| 167 | Each time you sign in on a new device we also email you a six-digit code from the same address. Add state@uhsjcl.org to your contacts, or ask your school to allow it, so the code is not filtered out. | |
+| 168 | code from the same address. Add state@uhsjcl.org to your contacts, | |
+| 169 | or ask your school to allow it, so the code is not filtered out. | |
+| 172 | Using a shared computer? Sign out when you are finished. The button is in the bar at the top of every page. | |
+| 173 | is in the bar at the top of every page. | |
+| 203 | Convention President sign-in | |
+| 205 | For the Convention Presidents, to set up the site each year: what the public sees, the host chapters, and the board. | |
+| 206 | public sees, the host chapters, and the board. | |
+| 208 | A six-digit code goes to the Convention Presidents' shared address (conventionpresident@cajcl.org). Everyone else signs in with their own login token. | |
+| 209 | (conventionpresident@cajcl.org). Everyone else signs in with their | |
+| 210 | own login token. | |
+| 214 | Sign in with a login token | |
 
 ### `frontend/public/js/pages/sitepages.js`
 

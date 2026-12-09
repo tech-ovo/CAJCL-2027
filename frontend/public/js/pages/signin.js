@@ -7,10 +7,11 @@
  */
 
 import * as api from "../api.js";
-import { add, el, clear, field, input, button, errorSummary } from "../ui.js";
+import { add, el, clear, button, errorSummary } from "../ui.js";
 import { checkSymbolOk, formatCode } from "../codes.js";
 import { state, route, adopt, landingFor } from "../main.js";
 import { verifyStep, trustedTokens } from "../verify.js";
+import { codeBoxes } from "../codeboxes.js";
 
 /* Shared with the QR sign-in in main.js: a session, or for a sponsor or chair
  * on a browser not remembered, the emailed-code step in `host` first. */
@@ -28,6 +29,11 @@ export async function finishSignIn(host, result) {
   location.hash = landingFor(result.person);
   await route();
 }
+
+/* The Convention Presidents type this in the ordinary boxes. It is not a
+ * secret: it only sends a six-digit code to conventionpresident@cajcl.org,
+ * which is what actually signs them in (POST /auth/president). */
+export const PRESIDENTS_TOKEN = "DELPRESIDENTS";
 
 export async function signInPage(host) {
   let error = null;
@@ -49,90 +55,16 @@ export async function signInPage(host) {
      * Everything the old field forgave, these still forgive: lower case, the
      * confusable letters, and a pasted code with its dashes in.
      */
-    const boxes = [];
-
-    function codeValue() {
-      const raw = boxes.map((box) => box.value).join("");
-      return formatCode(raw);
-    }
-
-    function focusBox(index) {
-      const box = boxes[Math.max(0, Math.min(boxes.length - 1, index))];
-      if (box) { box.focus(); box.select(); }
-    }
-
-    function fill(from, text) {
-      // A paste, or a code typed faster than one box at a time. Dashes and
-      // spaces are dropped; everything else lands one character per box.
-      const characters = String(text).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-      let index = from;
-      for (const character of characters) {
-        if (index >= boxes.length) break;
-        boxes[index].value = character;
-        index += 1;
-      }
-      focusBox(index);
-    }
-
-    for (let position = 0; position < 13; position += 1) {
-      const box = el("input", {
-        type: "text",
-        class: "code-box mono",
-        inputmode: position < 3 ? "text" : "latin",
-        maxlength: "1",
-        spellcheck: "false",
-        autocapitalize: "characters",
-        autocomplete: position === 0 ? "one-time-code" : "off",
-        "aria-label": `Character ${position + 1} of 13`,
-        onfocus: (event) => event.target.select(),
-        oninput: (event) => {
-          const typed = event.target.value;
-          if (typed.length > 1) {          // a paste landed in one box
-            event.target.value = "";
-            fill(position, typed);
-            return;
-          }
-          event.target.value = typed.toUpperCase();
-          if (typed) focusBox(position + 1);
-        },
-        onkeydown: (event) => {
-          if (event.key === "Backspace" && !event.target.value) {
-            event.preventDefault();
-            const previous = boxes[position - 1];
-            if (previous) { previous.value = ""; focusBox(position - 1); }
-          } else if (event.key === "ArrowLeft") {
-            event.preventDefault(); focusBox(position - 1);
-          } else if (event.key === "ArrowRight") {
-            event.preventDefault(); focusBox(position + 1);
-          }
-        },
-        onpaste: (event) => {
-          event.preventDefault();
-          fill(position, (event.clipboardData || window.clipboardData)
-                           .getData("text"));
-        },
-      });
-      boxes.push(box);
-    }
-
-    /* THREE GROUPS, NOT FIFTEEN LOOSE CHILDREN, so that a narrow screen can
-     * only ever break the row between groups. The sheet prints
-     * PPP-XXXXX-XXXXX; a line ending where a dash does is still a line you can
-     * read off it, and a line ending in the middle of the five is not.
-     *
-     * Each dash travels with the group it follows, so a wrapped line ends on
-     * the dash rather than starting with one. */
-    const group = (...children) =>
-      el("div", { class: "code-boxes__group" }, ...children);
-    const dash = () =>
-      el("span", { class: "code-boxes__dash", "aria-hidden": "true" }, "–");
-
-    const codeInput = el("div",
-      { class: "code-boxes", role: "group",
-        "aria-label": "Your login token, thirteen characters" },
-      group(...boxes.slice(0, 3), dash()),
-      group(...boxes.slice(3, 8), dash()),
-      group(...boxes.slice(8, 13)));
+    const token = codeBoxes({
+      groups: [3, 5, 5],
+      label: "Your login token, thirteen characters",
+      autofocus: !error,
+    });
+    // The first box may take a whole code from the phone's one-time-code
+    // suggestion; codeBoxes spreads it across the boxes.
+    token.boxes[0].setAttribute("autocomplete", "one-time-code");
+    const codeInput = token.node;
+    const codeValue = () => formatCode(token.raw());
 
     const status = el("div");
     const submit = button("Sign in", { variant: "btn--primary", type: "submit" });
@@ -142,6 +74,19 @@ export async function signInPage(host) {
       onsubmit: async (event) => {
         event.preventDefault();
         const code = codeValue();
+
+        if (code.replace(/-/g, "") === PRESIDENTS_TOKEN) {
+          error = null;
+          submit.disabled = true;
+          try {
+            await finishSignIn(host, await api.post("/auth/president", {},
+                                                    { statusHost: status }));
+          } catch (problem) {
+            error = problem.message;
+            render();
+          }
+          return;
+        }
 
         if (!checkSymbolOk(code)) {
           error = "Check that login token again. One character is not right.";
@@ -175,8 +120,6 @@ export async function signInPage(host) {
       el("div", { class: "btn-row" }, submit),
       status,
     );
-    // The first box is where every sign-in starts: put the cursor there.
-    if (!error) requestAnimationFrame(() => { if (boxes[0]) boxes[0].focus(); });
 
     add(host, el("section", { class: "with-rail" },
       // Each heading and its text are ONE element. On a phone the rail becomes
@@ -205,20 +148,21 @@ export async function signInPage(host) {
           "Enter your login token. You will stay signed in on this device."),
         form,
         el("hr", { class: "hair" }),
-        el("h2", {}, "Sponsors"),
+        el("h2", {}, "For chapter sponsors"),
         el("p", {},
-          "Your login token comes by email from a Registration Chair, after "
-          + "your chapter has started Convention registration on the ",
+          "Sponsors are the teachers who lead a school's Latin club. You do not "
+          + "join with a join code. First register your chapter for the "
+          + "convention in the ",
           el("a", { href: "https://n442.fmphost.com/fmi/webd#", target: "_blank",
                     rel: "noopener noreferrer" }, "CAJCL Database"),
-          " and is confirmed in good standing. Questions about standing go to "
-          + "Ms. Masoni at ",
+          ". Once the CAJCL Treasurer confirms your chapter is in good standing "
+          + "(questions: ",
           el("a", { href: "mailto:treasurer@cajcl.org" }, "treasurer@cajcl.org"),
-          "."),
+          "), we email you your login token and your chapter's join code."),
         el("p", {},
-          "It comes from state@uhsjcl.org within 24 hours of that step, with "
-          + "your login token and your chapter's join code. Nothing after 24 "
-          + "hours (and nothing in spam)? state@uhsjcl.org"),
+          "That email comes from state@uhsjcl.org within 24 hours. If it has "
+          + "not arrived and is not in your spam folder, write to "
+          + "state@uhsjcl.org."),
         el("p", {},
           "Each time you sign in on a new device we also email you a six-digit "
           + "code from the same address. Add state@uhsjcl.org to your contacts, "
@@ -226,9 +170,7 @@ export async function signInPage(host) {
         el("hr", { class: "hair" }),
         el("p", { class: "small muted" },
           "Using a shared computer? Sign out when you are finished. The button "
-          + "is in the bar at the top of every page."),
-        el("p", { class: "small muted" },
-          el("a", { href: "#/president" }, "Convention President sign-in")))));
+          + "is in the bar at the top of every page."))));
   }
 
   render();

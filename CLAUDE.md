@@ -19,7 +19,9 @@ rules), then `docs/design.md` for the visual rules.
   and the full app at `/_admin/` (noindex); open → app at `/`, `/_admin/`
   redirects to `/#/admin`. The app must use RELATIVE paths (it is served from
   a subfolder). Saving the Site tab dispatches the rebuild (`pages.request_rebuild`).
-- President sign-in (`#/president`, `POST /auth/president`): emails a code to
+- President sign-in: typing the login token `DEL-PRESI-DENTS` on the normal
+  sign-in page (`signin.js` `PRESIDENTS_TOKEN`; not a secret, `#/president`
+  still works for old links) calls `POST /auth/president`, which emails a code to
   `site.PRESIDENT_EMAIL` (conventionpresident@cajcl.org, a constant on purpose)
   and, through the normal `/auth/verify`, opens the system account
   "Convention Presidents" (board_title, CAJCL State Board org, role `admin`),
@@ -37,6 +39,12 @@ rules), then `docs/design.md` for the visual rules.
   until the live database first runs them they may still be edited, then
   `--accept` again; after that, forward-only); a new table needs a block in
   `docs/schema.md` and a size entry in `scripts/check_query_plans.py`.
+- Join page (migration 007): three steps — the join code in 8 boxes
+  (`js/codeboxes.js`, shared with sign-in; only letters/digits can be typed)
+  checked by public `POST /auth/join/check` (same per-IP limit; returns the
+  chapter, convention days and deadlines); a confirmation (forms handed in, can
+  attend); then the details, with optional `people.pronunciation` (shown on the
+  roster, blanked by redaction/retention).
 - Join codes and pending delegates (migration 011): the PREFERRED way a student
   registers. Each chapter has `schools.join_code` (8 chars of the access-code
   alphabet, plaintext, NOT a secret) and `join_open`; every new chapter gets one

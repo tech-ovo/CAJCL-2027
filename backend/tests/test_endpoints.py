@@ -357,7 +357,7 @@ def test_no_route_is_accidentally_public():
     allowed = {
         "/public/stats", "/public/convention", "/public/announcements",
         "/public/schedule", "/public/pages",
-        "/auth/redeem", "/auth/join", "/auth/president", "/health",
+        "/auth/redeem", "/auth/join", "/auth/join/check", "/auth/president", "/health",
         # The challenge token from /auth/redeem is the credential.
         "/auth/verify", "/auth/verify/resend", "/auth/verify/email",
         # These take any valid session and check authority in the handler.

@@ -30,7 +30,8 @@ export async function privacyPage(host) {
 
     el("h2", {}, "What we collect"),
     list(
-      "Student: legal name, grade (6–12), chapter, Latin level, the "
+      "Student: legal name (and, if they choose, how to say it), grade "
+      + "(6–12), chapter, Latin level, the "
       + "activities, tests and contests chosen, and meal preference. No "
       + "contact details of any kind. Your school's Latin teacher (the "
       + "sponsor) enters these, or the student enters their own name, grade "

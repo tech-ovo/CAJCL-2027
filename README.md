@@ -16,9 +16,9 @@ you, payments, and the phone lookup. You never need this repository.
 
 **Convention President, setting up a new year:**
 
-1. Go to **state.uhsjcl.org/_admin/#/president** (or **/#/president** once the
-   site is open) and press *Email me a sign-in
-   code*. The code goes to conventionpresident@cajcl.org.
+1. Go to **state.uhsjcl.org/_admin/#/sign-in** (or **/#/sign-in** once the
+   site is open) and type the login token **DEL-PRESI-DENTS**. A six-digit
+   code goes to conventionpresident@cajcl.org.
 2. **Settings → Site**: write the Coming soon page, and keep the mode on
    *Coming soon* until registration opens.
 3. **Chapters → Add a chapter** for each host chapter. **Settings → Roles →

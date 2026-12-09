@@ -34,6 +34,7 @@ THE JOIN CODE IS NOT A SECRET IN THE WAY AN LOGIN TOKEN IS
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import hmac
 import secrets
@@ -189,16 +190,9 @@ def _clean_basics(school: dict, payload: dict) -> tuple[str, str, int, str]:
     return first, last, grade, level
 
 
-def join(db, raw_code: str, payload: dict, *, ip: str | None = None,
-         user_agent: str | None = None) -> Joined:
-    """Create a PENDING delegate -- or, with `kind: "adult"`, a pending
-    chaperone or SCL member -- in the chapter this code belongs to, and sign
-    them in.
-
-    Takes the Database rather than a Tx for the same reason auth.redeem does: a
-    wrong code must be recorded in its own committed transaction, or the rate
-    limiter counts nothing and does nothing.
-    """
+def _find_school(db, raw_code: str, *, ip: str | None = None) -> dict:
+    """The chapter a join code belongs to, or a ValidationError. A wrong code
+    is recorded (in its own committed transaction) and rate-limited per IP."""
     pepper = auth._pepper()
     ip_hash = auth.hash_ip(ip)
 
@@ -238,6 +232,65 @@ def join(db, raw_code: str, payload: dict, *, ip: str | None = None,
         found = tx.one("schools.by_join_code", (code,))
     if found is None:
         miss("That join code was not recognised. Check it with your sponsor.")
+    return dict(found)
+
+
+def check(db, raw_code: str, *, ip: str | None = None) -> dict:
+    """Step one of the join page: is this a real, open join code? Returns the
+    chapter's name so the next screen can say which chapter they are joining."""
+    found = _find_school(db, raw_code, ip=ip)
+    with db.read() as tx:
+        school = tx.one("schools.get", (found["id"],))
+        if (school is None or school["status"] != "active"
+                or school["kind"] != "chapter"):
+            raise catalog.ValidationError([
+                "That join code is no longer valid. Ask your sponsor for the "
+                "current one."])
+        if not school["join_open"]:
+            raise catalog.ValidationError([
+                "Joining is closed for this chapter. Ask your sponsor to "
+                "reopen it."])
+        start = settings.get(tx, "convention.start_date") or ""
+        end = settings.get(tx, "convention.end_date") or start
+        venue = settings.get(tx, "convention.venue_name") or ""
+        due = settings.get(tx, "deadline.forms_due")
+        contests = settings.get(tx, "deadline.contests")
+
+    def day(iso_date: str) -> str:
+        # "Friday, March 12": the person has to know whether they are free.
+        try:
+            value = dt.date.fromisoformat(iso_date)
+        except ValueError:
+            return iso_date
+        return f"{value.strftime('%A')}, {value.strftime('%B')} {value.day}"
+
+    deadlines = []
+    if due:
+        deadlines.append({"what": "Finish your activity sheet on this site",
+                          "when": clock.render_local(due, with_time=False)})
+    if contests:
+        deadlines.append({"what": "Pre-convention contest entries (if you enter any)",
+                          "when": clock.render_local(contests, with_time=False)})
+    return {"name": school["name"], "level": school["level"],
+            "convention": {"days": [day(start)] + ([day(end)] if end != start else []),
+                           "year": start[:4], "venue": venue},
+            "deadlines": deadlines}
+
+
+def join(db, raw_code: str, payload: dict, *, ip: str | None = None,
+         user_agent: str | None = None) -> Joined:
+    """Create a PENDING delegate -- or, with `kind: "adult"`, a pending
+    chaperone or SCL member -- in the chapter this code belongs to, and sign
+    them in.
+
+    Takes the Database rather than a Tx for the same reason auth.redeem does: a
+    wrong code must be recorded in its own committed transaction, or the rate
+    limiter counts nothing and does nothing.
+    """
+    ip_hash = auth.hash_ip(ip)
+    found = _find_school(db, raw_code, ip=ip)
+    code = normalize(raw_code)
+    pronunciation = " ".join(str(payload.get("pronunciation") or "").split())[:100] or None
 
     with db.tx() as tx:
         # Re-read inside the writer. A sponsor closing joining or replacing the
@@ -300,6 +353,8 @@ def join(db, raw_code: str, payload: dict, *, ip: str | None = None,
                 "raw": f"{first} {last}",
             }, now)
         tx.run("people.set_approval", ("pending", now, created["id"]))
+        if pronunciation:
+            tx.run("people.set_pronunciation", (pronunciation, now, created["id"]))
 
         person = tx.one("auth.person_by_id", (created["id"],))
         token, session_id = auth.start_session(

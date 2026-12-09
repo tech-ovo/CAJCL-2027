@@ -124,8 +124,8 @@ pip install modal
 
 ### Phase 4: Administrative & Board Account Provisioning
 
-**The usual way (every year):** open `https://state.uhsjcl.org/_admin/#/president`,
-press *Email me a sign-in code* (it goes to conventionpresident@cajcl.org,
+**The usual way (every year):** open `https://state.uhsjcl.org/_admin/#/sign-in` and type the login token
+`DEL-PRESI-DENTS`; a six-digit code goes to conventionpresident@cajcl.org (
 fixed in `backend/lib/site.py`), then **Settings → Roles → Add a board member**
 for each chair and **Chapters → Add a chapter** for each host chapter. This
 needs mail working (Phase 5c) and the `GITHUB_DISPATCH_TOKEN` (Phase 5b) for

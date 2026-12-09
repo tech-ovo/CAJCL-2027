@@ -109,6 +109,8 @@ CREATE TABLE people (
   -- Migration 006: 0 = keeps sign-in and roles but is left out of counts,
   -- meals, invoices and name tags (a board member not coming).
   attending             INTEGER NOT NULL DEFAULT 1 CHECK (attending IN (0, 1)),
+  -- Migration 007: optional "how to say your name", typed when joining.
+  pronunciation         TEXT,
   CHECK (person_type = 'adult'    OR adult_type IS NULL),
   CHECK (person_type = 'delegate' OR (grade IS NULL AND latin_level IS NULL)),
   CHECK (person_type = 'adult'    OR (email IS NULL AND cell_phone IS NULL AND latin_knowledge IS NULL AND availability_note IS NULL))

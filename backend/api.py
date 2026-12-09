@@ -452,6 +452,14 @@ def change_code_email(payload: dict = Body(...)):
                                   payload.get("email") or "")
 
 
+@app.post("/auth/join/check")
+def join_check(request: Request, payload: dict = Body(...)):
+    """Step one of the join page: is this join code real and open? Public, and
+    rate-limited exactly like /auth/join (a wrong code counts the same)."""
+    return joining.check(database(), payload.get("join_code") or "",
+                         ip=client_ip(request))
+
+
 @app.post("/auth/join")
 def join_chapter(request: Request, payload: dict = Body(...)):
     """Join a chapter with its join code. Public: the code is the credential.

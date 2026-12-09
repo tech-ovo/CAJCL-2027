@@ -34,6 +34,7 @@ SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
        COALESCE(pf_w.paper_received, 0) AS waiver_paper,
        COALESCE(pf_m.paper_received, 0) AS medical_paper,
        p.attending,
+       p.pronunciation,
        EXISTS (SELECT 1 FROM person_roles pr
                JOIN roles r ON r.id = pr.role_id
                WHERE pr.person_id = p.id AND r.key = 'chapter_leader') AS is_chapter_leader,

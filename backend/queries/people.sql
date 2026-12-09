@@ -160,6 +160,7 @@ SET first_name = 'REDACTED',
     last_name = 'REDACTED',
     suffix = NULL,
     raw_name_input = 'REDACTED',
+    pronunciation = NULL,
     grade = NULL,
     latin_level = NULL,
     meal = NULL,
@@ -179,6 +180,7 @@ SET first_name = 'REDACTED',
     last_name = 'REDACTED',
     suffix = NULL,
     raw_name_input = 'REDACTED',
+    pronunciation = NULL,
     meal = NULL,
     cell_phone = 'REDACTED',
     email = 'REDACTED',
@@ -269,3 +271,7 @@ SELECT p.id
 FROM schools s
 JOIN people p ON p.school_id = s.id AND p.school_seq = ?
 WHERE s.number = ?;
+
+-- name: people.set_pronunciation
+-- The optional pronunciation guide typed when joining (migration 007).
+UPDATE people SET pronunciation = ?, updated_at = ? WHERE id = ?;

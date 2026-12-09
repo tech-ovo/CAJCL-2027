@@ -1072,7 +1072,7 @@ export async function rosterPage(host, params = []) {
               ? el("span", { class: "pill pill--done", style: "margin-left:.5rem" },
                   "Chapter leader")
               : null,
-            substitutePill(row), notAttendingPill(row)) },
+            substitutePill(row), notAttendingPill(row), sayIt(row)) },
         { key: "id", label: "ID", sortable: true,
           render: (row) => el("span", { class: "mono" },
             personNumber(data.school, row)) },
@@ -1099,7 +1099,7 @@ export async function rosterPage(host, params = []) {
             ? el("span", { class: "pill pill--done", style: "margin-left:.5rem" },
                 "Chapter leader")
             : null,
-          substitutePill(row), notAttendingPill(row)) },
+          substitutePill(row), notAttendingPill(row), sayIt(row)) },
       // The same number printed on their sheet and shown on their account, so
       // a sponsor reading one out over the phone is reading the same thing.
       { key: "id", label: "ID", sortable: true,
@@ -1287,6 +1287,14 @@ export async function rosterPage(host, params = []) {
           disabled: count === 0, onclick: () => mark(false),
         })),
       status);
+  }
+
+  /* "How to say your name", typed when they joined. */
+  function sayIt(row) {
+    return row.pronunciation
+      ? el("span", { class: "small muted", style: "display:block" },
+          `Say: ${row.pronunciation}`)
+      : null;
   }
 
   function notAttendingPill(row) {

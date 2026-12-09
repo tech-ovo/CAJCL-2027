@@ -24,7 +24,7 @@
 import * as api from "../api.js";
 import { add, el, clear, field, input, button, errorSummary } from "../ui.js";
 import { route, adopt } from "../main.js";
-import { formatJoinCode } from "./joincode.js";
+import { codeBoxes } from "../codeboxes.js";
 
 /* Matches latin_level in the schema and backend/lib/joining.py. */
 const LEVELS = [
@@ -37,18 +37,19 @@ const LEVELS = [
 export async function joinPage(host, params = []) {
   const preset = params[0] ? decodeURIComponent(params[0]) : "";
   let errors = [];
+  // Three screens: the join code; what they are agreeing to; who they are.
+  let step = "code";
+  let chapter = null;        // from /auth/join/check: name, convention, deadlines
+  let joinCode = "";
 
-  const code = input({
-    autocomplete: "off", autocapitalize: "characters", spellcheck: "false",
-    maxlength: "9", class: "mono", placeholder: "ABCD-EFGH",
-    value: formatJoinCode(preset),
-    oninput: (event) => {
-      // The dash is drawn for them, the way the sign-in boxes draw theirs.
-      event.target.value = formatJoinCode(event.target.value);
-    },
+  const codeBoxesFor = () => codeBoxes({
+    groups: [4, 4], label: "Your chapter's join code, eight characters",
+    value: joinCode || preset, autofocus: !errors.length,
   });
+
   const first = input({ autocomplete: "given-name" });
   const last = input({ autocomplete: "family-name" });
+  const say = input({ maxlength: "100", placeholder: "e.g. ZAY-vee-er WAH-shing-ton" });
   const grade = el("select", {},
     el("option", { value: "" }, "Choose one"),
     ...[6, 7, 8, 9, 10, 11, 12].map((g) => el("option", { value: g }, String(g))));
@@ -65,18 +66,136 @@ export async function joinPage(host, params = []) {
     el("option", { value: "chaperone" }, "Chaperone"),
     el("option", { value: "scl" }, "SCL member"));
 
-  const submit = button("Join", {
-    variant: "btn--primary", type: "submit",
-  });
+  const rail = () => el("div", { class: "rail" },
+    el("div", { class: "rail__item" },
+      el("p", { class: "label label--ink" }, "What happens next"),
+      el("p", { class: "small muted" },
+        "You get a login token of your own and can fill in your forms "
+        + "straight away. Your sponsor then approves you.")),
+    el("div", { class: "rail__item" },
+      el("p", { class: "label label--ink" }, "Your information"),
+      el("p", { class: "small muted" },
+        "A student gives only their name, grade and Latin level. We "
+        + "delete them after the convention. ",
+        el("a", { href: "#/privacy" }, "Read the privacy notice"), ".")),
+    el("div", { class: "rail__item" },
+      el("p", { class: "label label--ink" }, "Already registered?"),
+      el("p", { class: "small muted" },
+        el("a", { href: "#/sign-in" }, "Sign in with your login token"), ".")));
+
+  function page(...content) {
+    clear(host);
+    add(host, el("section", { class: "with-rail" }, rail(), el("div", {}, ...content)));
+  }
+
+  async function checkCode(code) {
+    const result = await api.post("/auth/join/check", { join_code: code });
+    joinCode = code;
+    chapter = result;
+    errors = [];
+    step = "confirm";
+    render();
+  }
 
   function render() {
-    clear(host);
+    if (step === "code") renderCode();
+    else if (step === "confirm") renderConfirm();
+    else renderDetails();
+  }
+
+  /* 1. The join code, in eight boxes like the login token's thirteen. */
+  function renderCode() {
+    const boxes = codeBoxesFor();
+    const next = button("Continue", { variant: "btn--primary", type: "submit" });
+    const form = el("form", {
+      novalidate: true,
+      onsubmit: async (event) => {
+        event.preventDefault();
+        if (!boxes.complete()) {
+          errors = ["Enter all eight characters of the join code."];
+          render();
+          return;
+        }
+        next.disabled = true;
+        try {
+          await checkCode(boxes.formatted());
+        } catch (problem) {
+          joinCode = boxes.raw();
+          errors = problem.errors && problem.errors.length
+            ? problem.errors : [problem.message];
+          render();
+        }
+      },
+    },
+      errors.length ? errorSummary(errors) : null,
+      el("div", { class: "field field--wide" },
+        el("p", { class: "field__label label label--ink" }, "Join code"),
+        boxes.node,
+        el("p", { class: "field__help" }, "On the handout from your sponsor.")),
+      el("div", { class: "btn-row" }, next));
+
+    page(
+      el("h1", {}, "Join your chapter"),
+      el("p", { class: "lede" },
+        "Your sponsor gives you the join code once your signed forms are "
+        + "turned in."),
+      form);
+  }
+
+  /* 2. What joining means: the forms are in, they can come, and the dates. */
+  function renderConfirm() {
+    const formsIn = el("input", { type: "checkbox", id: "join-forms" });
+    const canCome = el("input", { type: "checkbox", id: "join-attend" });
+    const days = chapter.convention.days.join(" and ");
+    const next = button("Continue", {
+      variant: "btn--primary", disabled: true,
+      onclick: () => { step = "details"; errors = []; render(); },
+    });
+    const update = () => { next.disabled = !(formsIn.checked && canCome.checked); };
+    formsIn.onchange = update;
+    canCome.onchange = update;
+
+    page(
+      el("h1", {}, `Joining ${chapter.name}`),
+      el("p", { class: "lede" }, "Before you go on, please confirm both of these."),
+      el("div", { class: "choices" },
+        el("label", { class: "choice" }, formsIn,
+          el("span", {},
+            el("span", { class: "choice__name" },
+              "I have given my sponsor my signed forms."),
+            el("span", { class: "choice__why" },
+              "Students: the CAJCL Waiver and the Medical Form. Adults: the "
+              + "Medical Form."))),
+        el("label", { class: "choice" }, canCome,
+          el("span", {},
+            el("span", { class: "choice__name" },
+              `I can attend the convention on ${days}, ${chapter.convention.year}.`),
+            chapter.convention.venue
+              ? el("span", { class: "choice__why" }, `At ${chapter.convention.venue}.`)
+              : null))),
+      chapter.deadlines.length
+        ? el("section", { class: "panel", style: "margin-top:var(--space-5)" },
+            el("h2", {}, "Deadlines"),
+            el("dl", { class: "detail" },
+              ...chapter.deadlines.flatMap((d) => [
+                el("dt", {}, d.when), el("dd", {}, d.what)])),
+            el("p", { class: "small muted", style: "margin-top:var(--space-4)" },
+              "Your sponsor may set earlier dates for handing things to them."))
+        : null,
+      el("div", { class: "btn-row" },
+        next,
+        button("Back", { variant: "btn--quiet",
+                         onclick: () => { step = "code"; render(); } })));
+  }
+
+  /* 3. Who they are. */
+  function renderDetails() {
+    const submit = button("Join", { variant: "btn--primary", type: "submit" });
     const form = el("form", {
       novalidate: true,
       onsubmit: async (event) => {
         event.preventDefault();
         errors = [];
-        if (!code.value.trim()) errors.push("Enter your chapter's join code.");
         if (!first.value.trim()) errors.push("Enter your first name.");
         if (!last.value.trim()) errors.push("Enter your last name.");
         if (kind === "student") {
@@ -88,19 +207,16 @@ export async function joinPage(host, params = []) {
         if (errors.length) { render(); return; }
 
         submit.disabled = true;
+        const common = {
+          join_code: joinCode,
+          first_name: first.value,
+          last_name: last.value,
+          pronunciation: say.value.trim() || null,
+        };
         try {
-          const result = await api.post("/auth/join", kind === "student" ? {
-            join_code: code.value,
-            first_name: first.value,
-            last_name: last.value,
-            grade: Number(grade.value),
-            latin_level: level.value,
-          } : {
-            join_code: code.value, kind: "adult",
-            first_name: first.value,
-            last_name: last.value,
-            adult_type: adultType.value,
-          });
+          const result = await api.post("/auth/join", kind === "student"
+            ? { ...common, grade: Number(grade.value), latin_level: level.value }
+            : { ...common, kind: "adult", adult_type: adultType.value });
           api.token.set(result.token);
           adopt(result.person);
           showCode(result);
@@ -121,8 +237,6 @@ export async function joinPage(host, params = []) {
 
     add(form,
       errors.length ? errorSummary(errors) : null,
-      field({ id: "join-code", label: "Join code", required: true, control: code,
-              help: "On the handout from your sponsor.", wide: true }),
       el("fieldset", {},
         el("legend", { class: "label" }, "I am"),
         who("student", "A student"),
@@ -134,6 +248,11 @@ export async function joinPage(host, params = []) {
         el("div", { class: "span-6" },
           field({ id: "join-last", label: "Last name", required: true,
                   control: last })),
+        el("div", { class: "span-12" },
+          field({ id: "join-say", label: "How to say your name (optional)",
+                  control: say, wide: true,
+                  help: "Spell it the way it sounds, so whoever reads names "
+                      + "aloud at awards gets it right." })),
         kind === "student" ? el("div", { class: "span-6" },
           field({ id: "join-grade", label: "Grade", required: true,
                   control: grade })) : null,
@@ -143,32 +262,14 @@ export async function joinPage(host, params = []) {
         kind === "adult" ? el("div", { class: "span-6" },
           field({ id: "join-adult-type", label: "Role", required: true,
                   control: adultType })) : null),
-      el("div", { class: "btn-row" }, submit));
+      el("div", { class: "btn-row" }, submit,
+        button("Back", { variant: "btn--quiet",
+                         onclick: () => { step = "confirm"; render(); } })));
 
-    add(host, el("section", { class: "with-rail" },
-      el("div", { class: "rail" },
-        el("div", { class: "rail__item" },
-          el("p", { class: "label label--ink" }, "What happens next"),
-          el("p", { class: "small muted" },
-            "You get a login token of your own, and can fill in your forms "
-            + "straight away. Your sponsor then approves you.")),
-        el("div", { class: "rail__item" },
-          el("p", { class: "label label--ink" }, "Your information"),
-          el("p", { class: "small muted" },
-            "A student gives only their name, grade and Latin level. We "
-            + "delete them after the convention. ",
-            el("a", { href: "#/privacy" }, "Read the privacy notice"), ".")),
-        el("div", { class: "rail__item" },
-          el("p", { class: "label label--ink" }, "Already registered?"),
-          el("p", { class: "small muted" },
-            el("a", { href: "#/sign-in" }, "Sign in with your login token"),
-            "."))),
-      el("div", {},
-        el("h1", {}, "Join your chapter"),
-        el("p", { class: "lede" },
-          "Your sponsor gives you the join code once your signed paper forms "
-          + "are turned in. Type it here, then tell us who you are."),
-        form)));
+    page(
+      el("h1", {}, `Joining ${chapter.name}`),
+      el("p", { class: "lede" }, "Tell us who you are."),
+      form);
   }
 
   /* The one screen where the login token can be read. */
@@ -216,5 +317,15 @@ export async function joinPage(host, params = []) {
         go)));
   }
 
+  // The QR on the handout carries the code: skip straight to confirming it.
+  if (preset && preset.replace(/[^A-Za-z0-9]/g, "").length === 8) {
+    try {
+      await checkCode(preset.replace(/[^A-Za-z0-9]/g, "").toUpperCase());
+      return;
+    } catch (problem) {
+      errors = problem.errors && problem.errors.length
+        ? problem.errors : [problem.message];
+    }
+  }
   render();
 }
