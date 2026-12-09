@@ -102,7 +102,7 @@ LEFT JOIN form_submissions fs
 LEFT JOIN paper_forms pf_w ON pf_w.person_id = p.id AND pf_w.form_type = 'student_waiver'
 LEFT JOIN paper_forms pf_m ON pf_m.person_id = p.id AND pf_m.form_type = 'student_medical'
 LEFT JOIN paper_forms pf_a ON pf_a.person_id = p.id AND pf_a.form_type = 'adult_medical'
-WHERE p.school_id = ?;
+WHERE p.school_id = ? AND p.attending = 1;
 
 -- name: stats.paid_for_school
 -- Payments are append-only and a correction is a new row, possibly negative,

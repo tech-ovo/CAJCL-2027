@@ -11,8 +11,18 @@
  */
 
 /** Create an element. Attributes starting with `on` become listeners. */
+/* NOTHING TYPED ON THIS SITE IS REMEMBERED BY THE BROWSER: names, login
+ * tokens, addresses. A shared school computer should not offer the next
+ * person what the last one typed. Every input, textarea, select and form is
+ * autocomplete="off" unless it is a one-time sign-in code (which the phone
+ * fills in from the email, and nothing stores). */
+const FORM_TAGS = new Set(["input", "textarea", "select", "form"]);
+
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
+  if (FORM_TAGS.has(tag) && attrs.autocomplete !== "one-time-code") {
+    attrs = { ...attrs, autocomplete: "off" };
+  }
   for (const [key, value] of Object.entries(attrs)) {
     if (value === null || value === undefined || value === false) continue;
     if (key.startsWith("on") && typeof value === "function") {
@@ -64,6 +74,27 @@ function appendText(node, text) {
     last = match.index + match[0].length;
   }
   if (last < text.length) node.append(document.createTextNode(text.slice(last)));
+}
+
+/** A name that may carry *italics* (catalog items: "*garum* Games"). */
+export function richName(text) {
+  const parts = [];
+  const source = String(text || "");
+  const pattern = /\*([^*]+)\*/g;
+  let index = 0;
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    if (match.index > index) parts.push(source.slice(index, match.index));
+    parts.push(el("em", {}, match[1]));
+    index = match.index + match[0].length;
+  }
+  if (index < source.length) parts.push(source.slice(index));
+  return parts;
+}
+
+/** The same name as plain text, for places that cannot hold markup. */
+export function plainName(text) {
+  return String(text || "").replace(/\*([^*]+)\*/g, "$1");
 }
 
 /**
@@ -181,8 +212,8 @@ export function tabula({ label, name, left, right }) {
  * ----------------------------------------------------------------------- */
 
 /**
- * A labelled field. Help text sits between the label and the input, so a person
- * reads the guidance before the field rather than after failing it.
+ * A labelled field. Help text sits BELOW the input, so fields in a row line up
+ * whether or not one of them has help.
  */
 export function field({ id, label, help, required, error, warning, control, wide }) {
   const describedBy = [];
@@ -199,8 +230,8 @@ export function field({ id, label, help, required, error, warning, control, wide
   return el("div", { class: wide ? "field field--wide" : "field" },
     el("label", { for: id }, label,
       required ? el("span", { class: "field__required" }, "required") : null),
-    help ? el("p", { class: "field__help", id: `${id}-help` }, help) : null,
     control,
+    help ? el("p", { class: "field__help", id: `${id}-help` }, help) : null,
     error ? el("p", { class: "field__error", id: `${id}-error` }, error) : null,
     warning ? el("p", { class: "field__warning" }, warning) : null,
   );
@@ -351,7 +382,8 @@ function inline(text) {
  * `rowId(row)` puts a `data-id` on each row, for a page that has to find one.
  * Every cell carries data-label so the mobile row-group layout can name it.
  */
-export function table(columns, rows, { sort, onSort, rowClass, rowId, caption } = {}) {
+export function table(columns, rows, { sort, onSort, rowClass, rowId, caption,
+                                       scroll } = {}) {
   const head = el("tr", {}, ...columns.map((column) => {
     const th = el("th", { class: column.num ? "num" : null, scope: "col" });
     if (column.sortable && onSort) {
@@ -378,10 +410,26 @@ export function table(columns, rows, { sort, onSort, rowClass, rowId, caption } 
       }, column.render ? column.render(row) : row[column.key]))
     )));
 
-  return el("div", { class: "table-wrap" },
-    el("table", { class: "table table--responsive" },
+  // `scroll`: on a phone, scroll sideways with the first and last columns
+  // held in place, instead of the stacked row-groups. For wide tables of
+  // numbers (Chapters), where a stack of thirteen labels per row is worse.
+  return el("div", { class: scroll ? "table-wrap table-wrap--scroll" : "table-wrap" },
+    el("table", { class: scroll ? "table table--scroll" : "table table--responsive" },
       caption ? el("caption", { class: "visually-hidden" }, caption) : null,
       el("thead", {}, head), body));
+}
+
+/**
+ * The next sort after a click on a column heading: first direction, then the
+ * other, then back to `initial` (no column chosen). `first` is the direction
+ * a column starts in ("desc" for "who joined most recently").
+ */
+export function nextSort(sort, key, initial, first = "asc") {
+  if (!sort || sort.key !== key) return { key, direction: first };
+  if (sort.direction === first) {
+    return { key, direction: first === "asc" ? "desc" : "asc" };
+  }
+  return { ...initial };
 }
 
 /* --------------------------------------------------------------------------
@@ -601,10 +649,12 @@ export function tell({ title = "That did not work", body } = {}) {
 export function ask({ title, body, label, confirmLabel = "Continue",
                       secret = false, danger = false, value = null } = {}) {
   return dialogue((form, close) => {
+    // Masked with CSS, not type="password": a password field is what makes a
+    // browser offer to save, and a login token must never be saved.
     const input = el("input", {
-      type: secret ? "password" : "text",
+      type: "text",
       value: secret ? null : value,
-      class: secret ? "mono" : null,
+      class: secret ? "mono input--secret" : null,
       id: "ask-value",
       autocomplete: secret ? "off" : null,
       autocapitalize: secret ? "characters" : null,

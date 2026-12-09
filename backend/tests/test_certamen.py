@@ -111,8 +111,11 @@ def test_the_leaderboard_names_chapters_not_players(fx, client):
     a_question()
     client.post("/me/certamen/answer", headers=as_(fx, "delegate"),
                 json={"question_id": "t-1", "answer": "Hercules"})
-    text = client.get("/me/certamen", headers=as_(fx, "delegate")).text
+    home = client.get("/me/certamen", headers=as_(fx, "delegate")).json()
+    # Only the player's own first name comes back, for the header.
+    text = str(home["leaderboard"])
     assert "Dana" not in text and "Delegate" not in text
+    assert home["first_name"] and home["chapter"]
 
 
 def test_redaction_removes_the_points(fx, client):

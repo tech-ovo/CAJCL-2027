@@ -248,3 +248,24 @@ FROM schools WHERE id = ?;
 
 -- name: people.set_substitute
 UPDATE people SET is_substitute = ?, updated_at = ? WHERE id = ?;
+
+-- name: people.set_attending
+-- A board member who is not coming (migration 006). By primary key.
+UPDATE people SET attending = ?, updated_at = ? WHERE id = ?;
+
+-- name: people.registration_chairs
+-- Who signs the emails a chair sends by hand. Through idx_person_roles_role.
+SELECT p.first_name, p.last_name
+FROM roles r
+JOIN person_roles pr ON pr.role_id = r.id
+JOIN people p ON p.id = pr.person_id
+WHERE r.key = 'registration_chair' AND p.status = 'active'
+ORDER BY p.last_name, p.first_name;
+
+-- name: people.by_printed_number
+-- The person behind a printed person number: chapter number + sequence.
+-- schools is small; people by its UNIQUE (school_id, school_seq) index.
+SELECT p.id
+FROM schools s
+JOIN people p ON p.school_id = s.id AND p.school_seq = ?
+WHERE s.number = ?;

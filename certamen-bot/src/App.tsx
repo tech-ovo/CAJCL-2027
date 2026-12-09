@@ -1,0 +1,60 @@
+import React, { useEffect, useState } from 'react';
+import { CertamenProvider } from './context/CertamenContext';
+import { Header, Tab, TABS } from './components/Header';
+import { BuzzerArena } from './components/BuzzerArena';
+import { StatsDashboard } from './components/StatsDashboard';
+import { LeaderboardView } from './components/LeaderboardView';
+import { SettingsView } from './components/SettingsView';
+
+/* Sections are hash routes, like the convention site's, so the back button
+ * and a shared link both land where they should. */
+function tabFromHash(): Tab {
+  const name = window.location.hash.replace(/^#\/?/, '');
+  return (TABS.find((t) => t.id === name)?.id ?? 'arena') as Tab;
+}
+
+function MainApp() {
+  const [activeTab, setActiveTab] = useState<Tab>(tabFromHash);
+
+  useEffect(() => {
+    const onHash = () => {
+      setActiveTab(tabFromHash());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  return (
+    <>
+      <a className="skip-link" href="#main" onClick={(e) => {
+        e.preventDefault();
+        document.getElementById('main')?.focus();
+      }}>Skip to content</a>
+
+      <Header activeTab={activeTab} />
+
+      <main id="main" className="page" tabIndex={-1}>
+        {activeTab === 'arena' && <BuzzerArena />}
+        {activeTab === 'stats' && <StatsDashboard />}
+        {activeTab === 'leaderboard' && <LeaderboardView />}
+        {activeTab === 'settings' && <SettingsView />}
+      </main>
+
+      <footer className="page">
+        <hr className="hair" />
+        <p className="label" data-snapshot="footer">
+          California Junior Classical League &middot; <a href="mailto:state@uhsjcl.org">state@uhsjcl.org</a>
+        </p>
+      </footer>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <CertamenProvider>
+      <MainApp />
+    </CertamenProvider>
+  );
+}

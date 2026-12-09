@@ -56,8 +56,29 @@ def _draft(tx: Tx, key: str, values: dict, to: list[str]) -> dict:
             "body": fill(row["body_md"], values).strip() + "\n"}
 
 
+def registration_chairs(tx: Tx, fallback: str) -> str:
+    """'Aurelian Shen and Yun Jen Yeh': whoever holds the Registration Chair
+    role, so the email is signed by all of them, not just whoever sent it."""
+    people = [dict(r) for r in tx.all("people.registration_chairs")]
+    return _names(people) or fallback
+
+
+def _folder_values(folder: dict | None) -> dict:
+    if not folder or not folder.get("url"):
+        return {"forms_folder": "(we will send the link separately)",
+                "forms_folder_note": ""}
+    failed = folder.get("failed") or []
+    note = ""
+    if failed:
+        note = (" (could not be shared with "
+                + _names([{"first_name": f.get("name") or f["email"], "last_name": ""}
+                          for f in failed])
+                + ")")
+    return {"forms_folder": folder["url"], "forms_folder_note": note}
+
+
 def sponsor_welcome(tx: Tx, school: dict, sponsors: list[dict],
-                    chair_name: str) -> dict:
+                    chair_name: str, folder: dict | None = None) -> dict:
     """`sponsors` carry their freshly issued `code` and `email`.
 
     One email to every sponsor of the chapter, each token on its own labelled
@@ -77,6 +98,8 @@ def sponsor_welcome(tx: Tx, school: dict, sponsors: list[dict],
         "join_code": joining.display(school.get("join_code")) or "(none yet)",
         "payment_deadline": _due(tx),
         "chair_name": chair_name,
+        "registration_chairs": registration_chairs(tx, chair_name),
+        **_folder_values(folder),
     }
     to = [s["email"] for s in sponsors if s.get("email")]
     return _draft(tx, "sponsor_welcome_email", values, to)
@@ -95,6 +118,7 @@ def payment_received(tx: Tx, school: dict, sponsors: list[dict], *,
         "received_on": _calendar_day(received_on),
         "balance": money(balance_cents),
         "chair_name": chair_name,
+        "registration_chairs": registration_chairs(tx, chair_name),
     }
     to = [s["email"] for s in sponsors if s.get("email")]
     return _draft(tx, "payment_received_email", values, to)

@@ -17,7 +17,7 @@ wins**.
 | Identity lock | Once a student sets name, grade and Latin level, only the sponsor (or a chair) can change them. |
 | Pending | A pending person fills in forms but counts in nothing; they may delete their own account until approved. |
 | Consent gate | Operational: sponsors hand out the join code only after the signed waiver and medical form are in. The waiver carries the consent. |
-| Paper forms | Waivers and medical forms stay on paper, mailed with the check. Never scanned or uploaded. |
+| Paper forms | Waivers and medical forms are mailed with the check, and sponsors upload a scan of each to their chapter's Drive folder (shared with its sponsors and the Registration Chairs). Chairs tick scan received (counts toward completion) and paper received. |
 | Student contact data | None. No email, no phone, no guardian fields (removed). Emergency contacts are on the paper medical form. |
 | Sign-in codes | Sponsors and every chair get an emailed code; adults and students never. Browser remembered 14 days. Sponsors may change their address once (alert to state@uhsjcl.org); chairs never. |
 | Automatic emails | Only sign-in codes and the email-change alert. The welcome email and "check arrived" email are drafted by the site and sent by a chair. |

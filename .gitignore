@@ -37,3 +37,7 @@ frontend/public/pages.json
 # Built by scripts/build_site.py and scripts/render_samples.py.
 _site/
 samples/
+
+# The Certamen arena: dependencies, and the build that deploy.yml makes.
+certamen-bot/node_modules/
+frontend/public/certamen/

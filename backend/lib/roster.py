@@ -545,34 +545,41 @@ def regenerate_code(tx: Tx, school: dict, actor: auth.Principal, person: dict) -
 
 
 def mark_paper_form(tx: Tx, school: dict, actor: auth.Principal, person: dict,
-                    form_type: str, received: bool) -> None:
-    """Record the sponsor's attestation that a signed paper form arrived.
+                    form_type: str, received: bool, kind: str = "scan",
+                    recompute: bool = True) -> None:
+    """Record a Registration Chair's tick for one form.
 
-    Records the attestation ONLY. No medical information, no file, no Drive
-    pointer. Chairs see this; only scope '*' sees the Drive folder link; nobody
-    else touches minors' medical information.
+    `kind` "scan": the scan is in the chapter's Drive folder (`received`, what
+    completion counts). "paper": the signed original arrived in the mail.
+    Records the tick ONLY -- no medical information, no file.
     """
-    expected = ("student_waiver", "student_medical") if person["person_type"] == "delegate" \
-        else ("adult_medical",)
+    expected = ("student_waiver", "student_medical") if person["person_type"] == "delegate"         else ("adult_medical",)
+    if form_type == "medical":
+        form_type = "student_medical" if person["person_type"] == "delegate" else "adult_medical"
     if form_type not in expected:
-        raise RosterError(f"{form_type} is not a form this person has to return.")
+        raise RosterError(f"{form_type.replace('_', ' ').capitalize()} is not a form "
+                          f"{person['first_name']} has to return.")
+    if kind not in ("scan", "paper"):
+        raise RosterError("Say whether the scan or the paper arrived.")
 
-    tx.run("forms.mark_paper", (
+    tx.run("forms.mark_paper" if kind == "scan" else "forms.mark_paper_original", (
         person["id"], form_type, 1 if received else 0,
         actor.person_id, clock.now_iso(),
     ))
     name = f"{person['first_name']} {person['last_name']}".strip()
     label = form_type.replace("_", " ")
+    what = "scan" if kind == "scan" else "signed paper"
     tx.audit(
         "paper_form.mark",
-        f"{actor.display_name} marked {name}'s {label} as "
+        f"{actor.display_name} marked {name}'s {label} {what} as "
         f"{'received' if received else 'not received'}.",
         actor_person_id=actor.person_id,
         impersonator_person_id=actor.impersonator_person_id,
         school_id=school["id"], entity_type="person", entity_id=person["id"],
         changed_fields=[form_type],
     )
-    stats.recompute(tx, school["id"], settings=settings.fee_settings(tx))
+    if recompute:
+        stats.recompute(tx, school["id"], settings=settings.fee_settings(tx))
 
 
 def redact(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:

@@ -106,6 +106,20 @@ jobs:
       - name: Build the text pages
         run: python scripts/build_pages.py
 
+      # The Certamen arena (certamen-bot/, React) is built here, into
+      # frontend/public/certamen/, so the built files never sit in the
+      # repository. It links the site's own tokens.css, app.css and config.js.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: certamen-bot/package-lock.json
+      - name: Build the Certamen arena
+        working-directory: certamen-bot
+        run: |
+          npm ci
+          npm run build
+
       # What the public sees is decided by the database (Settings -> Site):
       # Coming soon / See you next year put the landing page at / and the full
       # site at /_admin/; Open puts the full site at /. FAILS if it cannot read

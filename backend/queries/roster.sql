@@ -31,6 +31,9 @@ SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
        fs.submitted_at AS form_submitted_at,
        COALESCE(pf_w.received, 0) AS waiver_received,
        COALESCE(pf_m.received, 0) AS medical_received,
+       COALESCE(pf_w.paper_received, 0) AS waiver_paper,
+       COALESCE(pf_m.paper_received, 0) AS medical_paper,
+       p.attending,
        EXISTS (SELECT 1 FROM person_roles pr
                JOIN roles r ON r.id = pr.role_id
                WHERE pr.person_id = p.id AND r.key = 'chapter_leader') AS is_chapter_leader,
@@ -40,7 +43,15 @@ SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
                JOIN role_scopes rs ON rs.role_id = pr.role_id
                WHERE pr.person_id = p.id
                  AND rs.scope IN ('sponsor','*','registration','academics','awards',
-                                  'judge','activities','athletics','logistics')) AS signs_in_with_email
+                                  'judge','activities','athletics','logistics',
+                                  'board')) AS signs_in_with_email,
+       -- Only `*` may sign in as someone holding a global scope.
+       EXISTS (SELECT 1 FROM person_roles pr
+               JOIN role_scopes rs ON rs.role_id = pr.role_id
+               WHERE pr.person_id = p.id
+                 AND rs.scope IN ('*','registration','academics','awards',
+                                  'judge','activities','athletics','logistics',
+                                  'board')) AS holds_global
 FROM people p
 LEFT JOIN form_submissions fs
        ON fs.person_id = p.id

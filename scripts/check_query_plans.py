@@ -38,7 +38,8 @@ from backend.lib.queries import REGISTRY  # noqa: E402
 # size each is expected to reach. If you add a table here, justify the number.
 SMALL_TABLES = {
     "settings": 25,             # fixed set of operational knobs
-    "documents": 10,            # blocks of editable prose
+    "documents": 10,
+    "forms_folder_shares": 300, # a few sponsor addresses per chapter            # blocks of editable prose
     "roles": 15,                # seven system roles plus whatever chairs add
     "role_scopes": 30,
     "catalog_categories": 10,

@@ -19,8 +19,11 @@ Irvine, March 12–13, 2027
   chapter they are with, and what they signed up for.
 - **Students give no contact information.** No email, no phone number, no
   address, no birth date.
-- **Waivers and medical forms stay on paper.** They are mailed with the
-  chapter's check and are never scanned, uploaded, or typed into the website.
+- **Waivers and medical forms are signed on paper.** They are mailed with the
+  chapter's check, and the sponsor also uploads a scan of each to the
+  chapter's private Google Drive folder (shared only with that chapter's
+  sponsors and the Registration Chairs) in case the mail is lost. Nothing on
+  them is typed into the website, and the scans are deleted on April 12, 2027.
 - No student's information is entered until a parent has signed the CAJCL
   Waiver, which includes consent to this use. Sponsors hand out their
   chapter's join code only after that.

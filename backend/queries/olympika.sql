@@ -81,7 +81,7 @@ FROM olympika_signups s
 JOIN people p ON p.id = s.person_id
 JOIN schools sc ON sc.id = s.school_id
 LEFT JOIN olympika_heats h ON h.id = s.heat_id
-WHERE s.event_id = ? AND p.status = 'active' AND p.approval = 'approved'
+WHERE s.event_id = ? AND p.status = 'active' AND p.approval = 'approved' AND p.attending = 1
 ORDER BY h.number IS NULL, h.number, s.lane, sc.name COLLATE NOCASE,
          p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE;
 
@@ -89,7 +89,7 @@ ORDER BY h.number IS NULL, h.number, s.lane, sc.name COLLATE NOCASE,
 SELECT COUNT(*)
 FROM olympika_signups s
 JOIN people p ON p.id = s.person_id
-WHERE s.event_id = ? AND p.status = 'active' AND p.approval = 'approved';
+WHERE s.event_id = ? AND p.status = 'active' AND p.approval = 'approved' AND p.attending = 1;
 
 -- name: olympika.signups_for_person
 -- A delegate's own sign-ups: idx_olympika_signups_person.

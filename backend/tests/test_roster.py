@@ -269,7 +269,12 @@ def test_cancel_and_restore_round_trip(fx, client, sponsor):
 
 
 def test_marking_paper_forms(fx, client, sponsor):
-    response = client.post("/sponsor/paper-forms", headers=sponsor, json={
+    chair = {"Authorization": f"Bearer {fx.sign_in('chair')}"}
+    refused = client.post("/sponsor/paper-forms", headers=sponsor, json={
+        "person_id": fx.delegate_id, "form_type": "student_waiver",
+        "received": True})
+    assert refused.status_code == 403, "sponsors only see the ticks now"
+    response = client.post("/sponsor/paper-forms", headers=chair, json={
         "person_id": fx.delegate_id, "form_type": "student_waiver",
         "received": True})
     assert response.status_code == 200
@@ -279,7 +284,8 @@ def test_marking_paper_forms(fx, client, sponsor):
 
 
 def test_an_adult_medical_form_cannot_be_marked_on_a_delegate(fx, client, sponsor):
-    response = client.post("/sponsor/paper-forms", headers=sponsor, json={
+    chair = {"Authorization": f"Bearer {fx.sign_in('chair')}"}
+    response = client.post("/sponsor/paper-forms", headers=chair, json={
         "person_id": fx.delegate_id, "form_type": "adult_medical",
         "received": True})
     assert response.status_code == 409

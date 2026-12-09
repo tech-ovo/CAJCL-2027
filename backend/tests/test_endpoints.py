@@ -150,6 +150,13 @@ ROUTES = [
       "roles": ["registration_chair"], "email": "b@example.org"}),
     ("admin.site.put", "PUT", "/admin/site", {"publish": False}),
     ("admin.people.unlock", "POST", "/admin/people/{person}/unlock-forms", {}),
+    ("admin.people.attending", "POST", "/admin/people/{person}/attending",
+     {"attending": False}),
+    ("board.signups", "GET", "/board/signups", None),
+    ("admin.paper_forms", "POST", "/admin/paper-forms",
+     {"person_ids": ["{person}"], "form_type": "medical", "kind": "scan", "received": True}),
+    ("admin.forms_folders", "GET", "/admin/forms-folders", None),
+    ("admin.schools.forms_folder", "POST", "/admin/schools/{school}/forms-folder", {}),
     ("admin.people.login_email", "POST", "/admin/people/{person}/login-email",
      {"email": "x@example.org"}),
     ("admin.audit", "GET", "/admin/audit", None),
@@ -477,11 +484,32 @@ def test_impersonation_end_to_end(fx, client):
                       json={"selected": []}).status_code == 403
 
 
+def test_edit_from_the_roster_signs_in_with_editing_on(fx, client):
+    """Roster → Edit: a Registration Chair works as the delegate, grade and
+    Latin level included, but may not borrow a board member's account."""
+    chair = as_(fx, "chair")
+    response = client.post("/auth/impersonate", headers=chair, json={
+        "target_person_id": fx.delegate_id, "admin_code": fx.codes["chair"],
+        "edit": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["person"]["impersonation"]["can_write"] is True
+    imp = {"Authorization": f"Bearer {response.json()['token']}"}
+    sheet = client.get("/me/activity-sheet", headers=imp).json()
+    assert sheet["can_change_basics"] is True
+
+    refused = client.post("/auth/impersonate", headers=chair, json={
+        "target_person_id": fx.admin_id, "admin_code": fx.codes["chair"]})
+    assert refused.status_code == 403
+    assert refused.json()["error"] == ("Only an administrator can sign in as a "
+                                       "board member.")
+
+
 def test_impersonation_requires_the_admins_own_code_over_http(fx, client):
     response = client.post("/auth/impersonate", headers=as_(fx, "admin"), json={
         "target_person_id": fx.delegate_id,
         "admin_code": fx.codes["uni_sponsor"]})
-    assert response.status_code == 401
+    # 403: a 401 would make the browser sign the administrator out.
+    assert response.status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -953,12 +981,14 @@ def test_a_person_is_told_whether_their_own_registration_is_finished(fx, client)
     assert me["registration_complete"] is False, (
         "/auth/me and /auth/redeem must agree; the nav is drawn from both")
 
-    # Their sponsor ticks both papers, and they submit the form.
-    sponsor = as_(fx, "uni_sponsor")
+    # A registration chair ticks both scans, and they submit the form.
+    chair = as_(fx, "chair")
     for form_type in ("student_waiver", "student_medical"):
-        client.post("/sponsor/paper-forms",
-                    json={"person_id": fx.delegate_id, "form_type": form_type,
-                          "received": True}, headers=sponsor)
+        ticked = client.post("/sponsor/paper-forms",
+                             json={"person_id": fx.delegate_id,
+                                   "form_type": form_type, "received": True},
+                             headers=chair)
+        assert ticked.status_code == 200, ticked.text
     # Academic Testing is a hard minimum, so a sheet with nothing on it is
     # refused. One test is enough to make this one complete.
     sheet = client.get("/me/activity-sheet", headers=as_(fx, "delegate")).json()

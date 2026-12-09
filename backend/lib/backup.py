@@ -81,13 +81,21 @@ def _taken_at(name: str) -> dt.datetime | None:
                                 "%Y%m%d%H%M").replace(tzinfo=dt.timezone.utc)
 
 
+def file_url(client: drive.Drive, file_id: str | None) -> str | None:
+    """A link that opens the file in Google Drive (none for the local stand-in)."""
+    if not file_id or isinstance(client, drive.LocalDrive):
+        return None
+    return f"https://drive.google.com/file/d/{file_id}/view"
+
+
 def listing(client: drive.Drive, folder: str) -> list[dict]:
     """The backups in the folder, newest first."""
     rows = []
     for entry in client.list(folder):
         taken = _taken_at(entry.get("name", ""))
         if entry.get("kind") == "file" and taken:
-            rows.append({**entry, "taken_at": clock.to_iso(taken)})
+            rows.append({**entry, "taken_at": clock.to_iso(taken),
+                         "url": file_url(client, entry.get("id"))})
     return sorted(rows, key=lambda r: r["taken_at"], reverse=True)
 
 
@@ -140,4 +148,5 @@ def run(db, *, source_path: str | None = None, actor_person_id: int | None = Non
                  actor_person_id=actor_person_id)
     settings.invalidate()
     return {"name": name, "file_id": file_id, "bytes": len(data),
-            "trashed": trashed, "taken_at": stamp}
+            "trashed": trashed, "taken_at": stamp,
+            "url": file_url(client, file_id)}

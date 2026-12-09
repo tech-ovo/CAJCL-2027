@@ -309,6 +309,9 @@ footer.page > .hair { margin-top: 0; }
 @media (max-width: 40rem) {
   .masthead { padding-top: var(--space-2); margin-bottom: var(--space-1); }
 }
+/* The masthead's inner .page must not carry the page's bottom padding: that
+ * was 32px of air between the subtitle and the rule on every page. */
+.masthead .page { padding-bottom: 0; }
 .masthead__bar {
   display: flex; align-items: flex-end; justify-content: space-between;
   gap: var(--space-5); flex-wrap: wrap;
@@ -547,12 +550,17 @@ footer.page > .hair { margin-top: 0; }
   margin-bottom: var(--space-2);
 }
 
-/* Help text sits BELOW the label and ABOVE the input: a person should read the
- * guidance before the field, not after failing it. */
+/* Help text sits BELOW the input, so fields side by side line up whether or
+ * not one of them has help. */
 .field__help {
   font-family: var(--font-sans); font-size: var(--size-sm);
-  color: var(--text-muted); margin: 0 0 var(--space-2); max-width: var(--measure);
+  color: var(--text-muted); margin: var(--space-2) 0 0; max-width: var(--measure);
 }
+.field > label + .field__help, .field > .field__label + .field__help { margin: 0 0 var(--space-2); }
+
+/* A login token typed to confirm: hidden like a password, but not a password
+ * field, so no browser offers to remember it. */
+.input--secret { -webkit-text-security: disc; text-security: disc; }
 
 /* Required carries a text marker, not a red asterisk alone. */
 .field__required {
@@ -745,6 +753,26 @@ legend { padding: 0; }
  * ======================================================================== */
 
 .table-wrap { overflow-x: auto; margin-bottom: var(--space-6); }
+
+/* Roster "Forms" cell: one line per form, scan then signed paper. */
+.paper-state { display: grid; gap: var(--space-1); }
+.paper-state__row { display: flex; gap: var(--space-2); align-items: center; white-space: nowrap; }
+.paper-state__row > .small { min-width: 3.5rem; }
+/* Sideways on a phone, with the name and the actions held still. */
+@media (max-width: 48rem) {
+  .table--scroll th, .table--scroll td { white-space: nowrap; }
+  .table--scroll th:first-child, .table--scroll td:first-child,
+  .table--scroll th:last-child, .table--scroll td:last-child {
+    position: sticky; z-index: 1; background: var(--page-bg);
+  }
+  .table--scroll th:first-child, .table--scroll td:first-child {
+    left: 0; box-shadow: inset -1px 0 0 var(--rule);
+  }
+  .table--scroll th:last-child, .table--scroll td:last-child {
+    right: 0; box-shadow: inset 1px 0 0 var(--rule);
+  }
+}
+.table-wrap--scroll { -webkit-overflow-scrolling: touch; }
 
 .table {
   width: 100%; border-collapse: collapse;
@@ -944,6 +972,11 @@ th[aria-sort] { color: var(--text); }
   font-family: var(--font-sans);
 }
 .empty h3 { font-family: var(--font-serif); color: var(--text); margin-bottom: var(--space-2); }
+/* Every line of an empty state is centred, not only the first: a paragraph
+ * keeps its reading width, so it needs auto side margins as well. */
+.empty p, .empty .prose { margin-left: auto; margin-right: auto; }
+.empty > :last-child { margin-bottom: 0; }
+.empty .btn-row { justify-content: center; }
 
 /* ===========================================================================
  * Cold start — a designed state, not a failure.
@@ -1036,6 +1069,8 @@ th[aria-sort] { color: var(--text); }
   gap: var(--space-1) var(--space-5); margin: 0;
   align-items: baseline;
 }
+/* A field straight after a detail list ("Right now", then "Keep warm for"). */
+.detail + .field { margin-top: var(--space-5); }
 .detail dt {
   font-family: var(--font-sans); font-size: var(--size-xs);
   letter-spacing: var(--tracking-label); text-transform: uppercase;
@@ -1222,6 +1257,24 @@ details > summary {
   margin-left: 0.35rem; vertical-align: 0.1em;
   border-radius: 50%; background: var(--danger);
 }
+/* Grey: their part is done, and something is still with somebody else (a
+ * scan their sponsor has not uploaded yet). Nothing for them to do. */
+.nav__dot--quiet { background: var(--text-muted); }
+
+/* What state a person's own sheet is in, at the top of it. Red when there is
+ * something for them to do; quiet when there is not. Never colour alone: the
+ * sentence says it. */
+.status-box {
+  border: var(--border); border-left: 3px solid var(--text-muted);
+  background: var(--panel-bg); color: var(--text);
+  padding: var(--space-3) var(--space-4); margin: 0 0 var(--space-5);
+  font-family: var(--font-sans);
+}
+.status-box p { margin: 0; max-width: none; }
+.status-box p + p { margin-top: var(--space-2); }
+.status-box--todo { border-color: var(--danger); border-left-width: 3px; color: var(--danger); font-weight: var(--weight-semi); }
+.status-box--done { border-left-color: var(--status-done); }
+.pill--missing { border-color: var(--danger); color: var(--danger); font-weight: var(--weight-semi); }
 
 .nav__divider {
   width: 1px; align-self: stretch;
@@ -1335,14 +1388,23 @@ details > summary {
 .doc hr { border: 0; border-top: var(--border); margin: var(--space-5) 0; }
 .doc sub, .doc sup { font-size: 0.75em; }
 
-/* ===========================================================================
- * Certamen practice (js/pages/certamen.js)
- * ======================================================================== */
-.arena { margin: var(--space-5) 0 var(--space-3); }
-.arena__text {
-  font-family: var(--font-serif); font-size: 1.375rem; line-height: 1.5;
-  min-height: 6.5em; margin: var(--space-3) 0 var(--space-5); max-width: 42rem;
-}
-.arena__verdict { font-weight: var(--weight-semi); margin: 0 0 var(--space-3); }
-.arena__verdict.is-right { color: var(--status-done); }
 
+/* A person's forms on their own sheet: scan and signed paper, side by side.
+ * Air below, so it does not crowd the first question. */
+.paper-forms { margin-bottom: var(--space-7); }
+.paper-forms__table { border-collapse: collapse; font-family: var(--font-sans); font-size: var(--size-sm); }
+.paper-forms__table th, .paper-forms__table td { text-align: left; padding: var(--space-1) var(--space-4) var(--space-1) 0; }
+.paper-forms__table thead th { font-size: var(--size-xs); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--text-muted); font-weight: var(--weight-semi); }
+.paper-forms__table tbody th { font-weight: var(--weight-normal); color: var(--text); }
+.paper-forms .small { margin: var(--space-3) 0 0; }
+
+/* The Board page: one table per activity category. */
+.board-group + .board-group { margin-top: var(--space-6); }
+.section-gap { margin-top: var(--space-7); }
+
+/* Scanned forms: who a folder is shared with, failures marked. */
+.share-list { display: grid; gap: var(--space-1); }
+.share-list__failed { color: var(--danger); }
+
+/* A column of blocks with even room between them (Settings → Operations). */
+.stack > * + * { margin-top: var(--space-7); }

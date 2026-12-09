@@ -5,16 +5,14 @@
  * with clasp and deployed by .github/workflows/apps-script.yml). Modal cannot
  * act as a Google account without domain-wide delegation; this script can.
  *
- * WHAT IT IS USED FOR NOW: `send` only. Emailed sign-in codes, and the alert
+ * MAIL (`send`): emailed sign-in codes, and the alert
  * to the Registration Chairs when a sponsor changes their sign-in address on
  * first sign-in (backend/lib/mail.py). It sends from the `state@uhsjcl.org`
  * alias, which must be a verified "Send mail as" address of this account.
  *
  * THE DRIVE OPERATIONS (`upload`, `fetch`, `list`, `mkdir`, `trash`,
- * `convert`) are kept, tested and switched OFF: no contest folder is set in
- * Settings, so nothing calls them. Where contest entries and photos will be
- * stored is still being decided (docs/TODO.md); student uploads are not meant
- * to live in a personal Google Drive.
+ * `convert`) file contest entries, photos, site pages and backups under the
+ * folder in the setting drive.contests_root.
  *
  * IT HOLDS NO CONFIGURATION. Folder IDs, filenames, and retention rules all
  * travel in the request payload from Modal. The ONE secret in Script Properties
@@ -22,8 +20,13 @@
  * anyone with the link" and otherwise has no way to know the caller is actually
  * our backend.
  *
- * NOTHING ON PAPER COMES HERE. Waivers and medical forms are mailed on paper
- * with the chapter's check and are never scanned or uploaded anywhere.
+ * SCANNED FORMS (`share`, `unshare`, `count`). Each chapter has a folder under
+ * the forms root (setting drive.forms_root) where its sponsors upload scans of
+ * the waivers and medical forms. The site makes the folder (`mkdir`), shares
+ * it with the sponsors as editors WITHOUT Google's notification email and
+ * without letting them re-share it, and counts what is in each folder so the
+ * Registration Chairs can see who has uploaded nothing. Everything in it is
+ * trashed at the post-convention deletion.
  *
  * SETUP
  *   1. Script Properties: set SHARED_KEY to a long random string, and set the
@@ -41,7 +44,7 @@ var MAX_AGE_SECONDS = 300;
 
 /** Bump when the script changes, so scripts/check_puppet.py can tell which
  *  copy a deployment is really running. */
-var VERSION = '2026-11-29-mail';
+var VERSION = '2026-12-08-forms';
 
 /** Pictures embedded in a converted page. Keep in step with htmlclean.py. */
 var MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -64,6 +67,9 @@ function doPost(e) {
       case 'trash':  return json(trash(request));
       case 'convert': return json(convert(request));
       case 'send':   return json(send(request));
+      case 'share':  return json(share(request));
+      case 'unshare': return json(unshare(request));
+      case 'count':  return json(count(request));
       case 'ping':   return json({ ok: true, version: VERSION });
       default:       return json({ ok: false, error: 'unknown op: ' + request.op });
     }
@@ -210,8 +216,91 @@ function mkdir(request) {
 /** Move a file to the trash. Never a permanent delete -- a mistake here is
  *  somebody's contest entry, and the trash is a thirty-day undo. */
 function trash(request) {
-  DriveApp.getFileById(request.fileId).setTrashed(true);
+  try {
+    DriveApp.getFileById(request.fileId).setTrashed(true);
+  } catch (notAFile) {
+    // A chapter's forms folder, at the deletion or a demo reset.
+    DriveApp.getFolderById(request.fileId).setTrashed(true);
+  }
   return { ok: true, trashed: request.fileId };
+}
+
+/**
+ * The Drive REST API as this account, for what DriveApp cannot do: share
+ * without the notification email, and stop editors re-sharing. Needs only the
+ * Drive scope already granted (no Advanced Service).
+ */
+function driveApi(method, path, payload) {
+  var options = {
+    method: method,
+    muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }
+  };
+  if (payload) {
+    options.contentType = 'application/json';
+    options.payload = JSON.stringify(payload);
+  }
+  return UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/' + path, options);
+}
+
+/**
+ * Make request.name (an email address, signed) an editor of request.folderId,
+ * quietly. A refusal is an ANSWER, not a failure: { ok: true, shared: false,
+ * error } so the site can say why ("no Google account for that address").
+ */
+function share(request) {
+  var id = encodeURIComponent(request.folderId);
+  var made = driveApi('post', 'files/' + id + '/permissions?sendNotificationEmail=false',
+                      { role: 'writer', type: 'user', emailAddress: request.name });
+  if (made.getResponseCode() >= 300) {
+    return { ok: true, shared: false,
+             error: googleError(made) || ('Drive answered ' + made.getResponseCode()) };
+  }
+  driveApi('patch', 'files/' + id, { writersCanShare: false });
+  return { ok: true, shared: true };
+}
+
+/** Take request.name's access to request.folderId away. Not there = done. */
+function unshare(request) {
+  var id = encodeURIComponent(request.folderId);
+  var listed = driveApi('get', 'files/' + id +
+                        '/permissions?fields=permissions(id,emailAddress,role)');
+  if (listed.getResponseCode() >= 300) {
+    return { ok: false, error: googleError(listed) || 'could not read the sharing' };
+  }
+  var wanted = String(request.name || '').toLowerCase();
+  var removed = 0;
+  (JSON.parse(listed.getContentText()).permissions || []).forEach(function (p) {
+    if (p.role !== 'owner' && String(p.emailAddress || '').toLowerCase() === wanted) {
+      driveApi('delete', 'files/' + id + '/permissions/' + encodeURIComponent(p.id));
+      removed += 1;
+    }
+  });
+  return { ok: true, removed: removed };
+}
+
+/** Every subfolder of request.folderId with how many files are in it (and in
+ *  its own subfolders, one level down), trash not counted. */
+function count(request) {
+  var root = DriveApp.getFolderById(request.folderId);
+  var out = [];
+  function filesIn(folder, depth) {
+    var n = 0;
+    var files = folder.searchFiles('trashed = false');
+    while (files.hasNext()) { files.next(); n += 1; }
+    if (depth > 0) {
+      var subs = folder.getFolders();
+      while (subs.hasNext()) n += filesIn(subs.next(), depth - 1);
+    }
+    return n;
+  }
+  var folders = root.getFolders();
+  while (folders.hasNext()) {
+    var sub = folders.next();
+    if (sub.isTrashed()) continue;
+    out.push({ id: sub.getId(), name: sub.getName(), files: filesIn(sub, 1) });
+  }
+  return { ok: true, folders: out };
 }
 
 /**

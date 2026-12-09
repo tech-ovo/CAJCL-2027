@@ -141,10 +141,11 @@ From **Chapters → Roster**, administrators execute attendee-level intervention
 | **Paste Roster** | Ingest new batch of attendees for a chapter. Supports additive uploads without overwriting existing entries. |
 | **Add Person** | Provision a single delegate or adult. Generates and surfaces the login token once. |
 | **Join Code** | Shown on every roster and under **Chapters → Join code**. Print the join sheet, close/reopen joining, or replace the code (old one stops working at once). |
-| **Approve / Deny** | Students and adults (chaperones, SCL) who joined by code wait in the roster's *Waiting for approval* panel, marked **Preliminary**. The sponsor approves or denies; a chair can see them (and their separate count on Chapters and Overview) but must sign in as the sponsor to decide. Denial removes all of the student's data. |
-| **Edit Profile** | Correct a name, or a student's grade or Latin level (only the sponsor or a chair may change those once set). Does not alter login tokens or invalidate sessions. |
-| **Administrative Submission** | Populate an attendee's digital form on their behalf; logged with administrative actor attribution. |
-| **Team Athletics Entry** | Register chapter rosters for aggregate activities (Kickball, Ultimate Frisbee, etc.). |
+| **Approve / Deny** | Students and adults (chaperones, SCL) who joined by code wait in the roster's *Waiting for approval* panel, marked **Preliminary**. The sponsor approves or denies; a chair can see them (and their separate count on Chapters and Overview) but must use **Edit** on the sponsor's row to decide as them. Denial removes all of the student's data. |
+| **Edit** | Opens the site as that person, with editing on, for thirty minutes: their activity sheet or adult form, grade and Latin level included. You type your own login token once per sitting; both names show in a banner and the log. **Stop** in the banner returns to the roster. (A Registration Chair cannot do this for a board member; the button then edits the name only.) |
+| **Mark forms** | Tick people, choose the form (waiver or medical) and what arrived (scan, or signed paper), then **Mark received**. The scan is what counts toward completion; sponsors see both read-only. |
+| **Scans** | Every chapter's Google Drive folder, how many files are in it (empty ones first), and whom it is shared with. *Set up missing folders* / *Share again* fix sharing; *Copy sponsor emails* gives the addresses of chapters with no files. |
+| **Team Athletics Entry** | Register chapter rosters for aggregate activities (Basketball, Volleyball, Fugepilam, Ultimate Frisbee). |
 | **Reissue Login Token** | Regenerates login token on loss. Immediately invalidates former credential and active sessions. |
 | **Reopen Form** | Bypasses deadline lock for an individual registrant, allowing post-deadline modifications. |
 | **Waive Activity Sheet** | Applies exclusively to walk-on attendees registered at the Friday desk, removing completion blockers. |

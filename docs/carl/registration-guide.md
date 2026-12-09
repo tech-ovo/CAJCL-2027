@@ -49,8 +49,9 @@ sign in, and the Registration Chairs are told.
 ### 3. Collect paper forms first
 
 Every student needs a signed **CAJCL Waiver** and **Medical Form**. Every adult
-needs a **Medical Form**. These stay on paper; they are never scanned or
-uploaded. Print them from **Resources**.
+needs a **Medical Form**. Print them from **Resources**. Scan each signed form
+into your chapter's Google Drive folder (the link is on your roster) and mail
+the paper with your check. The Registration Chairs tick each one off.
 
 **Give out the join code only after a person's forms are in your hands.** The
 waiver is the parent's consent for the student's information to be online.
@@ -73,7 +74,9 @@ Once a student has set their grade and Latin level, only you can change them
 
 ### 5. Finish by February 13
 
-- Tick each paper form on your roster as it arrives.
+- Scan each signed form into your chapter's folder (**Scanned forms folder**
+  on your roster). The roster shows which scans and papers the Registration
+  Chairs have received.
 - Make sure every student completes their **Student Activity Sheet** and every
   adult their **Adult Registration Form**, including you.
 - Open **Invoice** for the amount due: $140 per student, and $75 per adult

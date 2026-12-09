@@ -75,8 +75,8 @@ export async function schedulePage(host) {
     add(host,
       el("h1", {}, "Schedule"),
       el("p", { class: "lede" },
-        "What happens at convention, and where. Times are California time. "
-        + "If something moves, this page is where it changes first."),
+        "What happens at convention, and where. If something moves, it "
+        + "changes here first."),
       toolbar());
 
     bodyNode = el("div", {});
@@ -116,8 +116,7 @@ export async function schedulePage(host) {
 
     if (!data.items.length) {
       add(body, emptyState("Nothing is scheduled yet",
-        "The schedule is posted here as it is settled. Check back closer to "
-        + "convention."));
+        "Check back closer to convention."));
       return;
     }
     if (!items.length) {

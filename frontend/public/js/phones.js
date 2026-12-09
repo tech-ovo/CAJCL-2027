@@ -24,6 +24,8 @@ export function phoneLookup() {
     const q = box.value.trim();
     const mine = ++latest;
     if (q.length < 2) { clear(results); return; }
+    clear(results);
+    add(results, el("p", { class: "muted", role: "status" }, "Searching…"));
     try {
       const data = await api.get(`/admin/phones?q=${encodeURIComponent(q)}`);
       if (mine !== latest) return;   // a newer search has started

@@ -274,7 +274,8 @@ def test_impersonation_requires_the_admins_own_code(fx):
     """Step-up: proves the person at the keyboard is the admin, not someone who
     walked up to an unlocked laptop."""
     actor = fx.principal('admin')
-    with pytest.raises(auth.AuthError):
+    # ForbiddenError (403), not AuthError (401): a 401 signs the browser out.
+    with pytest.raises(auth.ForbiddenError):
         with fx.db.tx() as tx:
             auth.start_impersonation(
                 tx, actor, fx.delegate_id, fx.codes["uni_sponsor"])

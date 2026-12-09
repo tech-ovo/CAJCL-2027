@@ -1,9 +1,10 @@
 """The only code that talks to the Drive puppet (apps-script/Code.gs).
 
 Contest entries are filed under the AUTOMATED Drive root: one folder per
-contest, then one per chapter. This module never reads, lists or writes the
-per-school packet folders that hold medical forms and waivers -- those are
-uploaded by sponsors by hand, and no code here knows where they are.
+contest, then one per chapter. Chapters' scanned forms live under a separate
+root (`drive.forms_root`, lib/formsfolder.py): the site makes each chapter's
+folder, shares it with its sponsors and counts what is in it, but never opens
+the files.
 
 TWO IMPLEMENTATIONS, CHOSEN BY THE ENVIRONMENT
     APPS_SCRIPT_URL + APPS_SCRIPT_KEY   the real puppet
@@ -57,6 +58,18 @@ class Drive:
         """
         raise NotImplementedError
 
+    def share(self, folder_id: str, email: str) -> str | None:
+        """Make `email` an editor of the folder, with no notification email and
+        no re-sharing. Returns None, or Google's reason it could not."""
+        raise NotImplementedError
+
+    def unshare(self, folder_id: str, email: str) -> None:
+        raise NotImplementedError
+
+    def count(self, folder_id: str) -> list[dict]:
+        """Each subfolder with how many files it holds: [{id, name, files}]."""
+        raise NotImplementedError
+
 
 class AppsScriptDrive(Drive):
     """Signed requests to the puppet's /exec URL.
@@ -68,6 +81,11 @@ class AppsScriptDrive(Drive):
 
     TIMEOUT_SECONDS = 90
     CONVERT_TIMEOUT_SECONDS = 55
+    # Folder housekeeping answers in seconds. Kept well under the 60 s a web
+    # request is allowed, so a slow Google is an error message, not a request
+    # Modal kills with no CORS headers ("could not reach the server").
+    QUICK_TIMEOUT_SECONDS = 25
+    COUNT_TIMEOUT_SECONDS = 50
 
     def __init__(self, url: str, key: str):
         self.url = url
@@ -94,7 +112,8 @@ class AppsScriptDrive(Drive):
         return payload
 
     def mkdir(self, parent_id: str, name: str) -> str:
-        return self._call("mkdir", folderId=parent_id, name=name)["folderId"]
+        return self._call("mkdir", _timeout=self.QUICK_TIMEOUT_SECONDS,
+                          folderId=parent_id, name=name)["folderId"]
 
     def upload(self, folder_id: str, name: str, mime_type: str, data: bytes) -> str:
         return self._call("upload", folderId=folder_id, name=name, mimeType=mime_type,
@@ -104,10 +123,25 @@ class AppsScriptDrive(Drive):
         return base64.b64decode(self._call("fetch", fileId=file_id)["contentBase64"])
 
     def trash(self, file_id: str) -> None:
-        self._call("trash", fileId=file_id)
+        self._call("trash", _timeout=self.QUICK_TIMEOUT_SECONDS, fileId=file_id)
 
     def list(self, folder_id: str) -> list[dict]:
-        return list(self._call("list", folderId=folder_id).get("entries") or [])
+        return list(self._call("list", _timeout=self.QUICK_TIMEOUT_SECONDS,
+                               folderId=folder_id).get("entries") or [])
+
+    def share(self, folder_id: str, email: str) -> str | None:
+        # The address travels in the signed `name` field.
+        answer = self._call("share", _timeout=self.QUICK_TIMEOUT_SECONDS,
+                            folderId=folder_id, name=email)
+        return None if answer.get("shared") else (answer.get("error") or "Drive refused.")
+
+    def unshare(self, folder_id: str, email: str) -> None:
+        self._call("unshare", _timeout=self.QUICK_TIMEOUT_SECONDS,
+                   folderId=folder_id, name=email)
+
+    def count(self, folder_id: str) -> list[dict]:
+        return list(self._call("count", _timeout=self.COUNT_TIMEOUT_SECONDS,
+                               folderId=folder_id).get("folders") or [])
 
     def convert(self, folder_id: str, name: str, doc_id: str) -> tuple[str, str]:
         # The Doc's id travels in `fileId`, which is signed (see verify() in
@@ -166,10 +200,47 @@ class LocalDrive(Drive):
 
     def trash(self, file_id: str) -> None:
         path = self._path(file_id)
-        if path.is_file():
+        if path.exists() and path != self.root:
             trash = self.root / ".trash"
             trash.mkdir(exist_ok=True)
             path.replace(trash / f"{int(time.time() * 1000)} {path.name}")
+
+    # Sharing is recorded in a file beside the folders. An address at
+    # `nogoogle.test` is refused, the way Drive refuses an address with no
+    # Google account behind it.
+    def _shares(self) -> dict:
+        path = self.root / ".shares.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    def _save_shares(self, shares: dict) -> None:
+        (self.root / ".shares.json").write_text(json.dumps(shares), encoding="utf-8")
+
+    def share(self, folder_id: str, email: str) -> str | None:
+        if email.lower().endswith("@nogoogle.test"):
+            return "There is no Google account for this address."
+        shares = self._shares()
+        people = set(shares.get(folder_id, []))
+        people.add(email.lower())
+        shares[folder_id] = sorted(people)
+        self._save_shares(shares)
+        return None
+
+    def unshare(self, folder_id: str, email: str) -> None:
+        shares = self._shares()
+        shares[folder_id] = [e for e in shares.get(folder_id, []) if e != email.lower()]
+        self._save_shares(shares)
+
+    def shared_with(self, folder_id: str) -> list[str]:
+        return self._shares().get(folder_id, [])
+
+    def count(self, folder_id: str) -> list[dict]:
+        out = []
+        for entry in self.list(folder_id):
+            if entry["kind"] != "folder":
+                continue
+            files = sum(1 for p in self._path(entry["id"]).rglob("*") if p.is_file())
+            out.append({"id": entry["id"], "name": entry["name"], "files": files})
+        return out
 
     def list(self, folder_id: str) -> list[dict]:
         folder = self._path(folder_id)
@@ -177,7 +248,7 @@ class LocalDrive(Drive):
             return []
         out = []
         for path in sorted(folder.iterdir()):
-            if path.name == ".trash":
+            if path.name in (".trash", ".shares.json"):
                 continue
             out.append({"id": str(path.relative_to(self.root)), "name": path.name,
                         "kind": "folder" if path.is_dir() else "file",

@@ -92,12 +92,12 @@ def activity_sheet(tx: Tx, person: dict) -> dict:
         "selected_options": chosen_options,
         # THE PAPER HALF, on the delegate's own screen.
         #
-        # "Am I registered?" is not answered by the online form alone, and a
-        # delegate had no way to find out whether the waiver their parent
-        # signed three weeks ago ever reached their sponsor. Read-only here:
-        # only the sponsor ticks these, because only the sponsor is holding
-        # the paper.
+        # "Am I registered?" is not answered by the online form alone. `paper`
+        # is the scan in the chapter's Drive folder (what completion counts),
+        # `originals` the signed paper in the mail. Read-only: only a
+        # Registration Chair ticks these.
         "paper": _paper_state(tx, person["id"]),
+        "originals": _paper_state(tx, person["id"], "paper_received"),
         "catalog": catalog.for_person(
             tx, person_type="delegate", school_level=person["school_level"],
             latin_level=person["latin_level"]),
@@ -138,6 +138,9 @@ def adult_sheet(tx: Tx, person: dict) -> dict:
         "locked": is_locked(tx, person),
         "deadline": due_date(tx),
         "selected": [r["item_id"] for r in roles],
+        # The adult medical form: scan in the Drive folder, and the original.
+        "paper": _paper_state(tx, person["id"]),
+        "originals": _paper_state(tx, person["id"], "paper_received"),
         "catalog": catalog.for_person(
             tx, person_type="adult", school_level=person["school_level"],
             latin_knowledge=person["latin_knowledge"]),
@@ -160,7 +163,8 @@ def save_activity_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -
     grade = payload.get("grade")
     latin_level = payload.get("latin_level")
     meal = payload.get("meal")
-    if actor.person_id == person["id"]:
+    # A chair editing AS the delegate (roster → Edit) may change them too.
+    if actor.person_id == person["id"] and not actor.is_impersonating:
         grade, latin_level = _locked_basics(person, grade, latin_level)
     _check_delegate_basics(person["school_level"], grade, latin_level, meal)
 
@@ -276,10 +280,11 @@ def save_adult_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -> d
     return {"warnings": warnings}
 
 
-def _paper_state(tx: Tx, person_id: int) -> dict:
-    """Which paper forms have been ticked, as a plain map."""
+def _paper_state(tx: Tx, person_id: int, column: str = "received") -> dict:
+    """Which forms a chair has ticked, as a plain map: `received` is the scan
+    (what completion counts), `paper_received` the signed original."""
     rows = tx.all("forms.paper_for_person", (person_id,))
-    return {row["form_type"]: bool(row["received"]) for row in rows}
+    return {row["form_type"]: bool(row[column]) for row in rows}
 
 
 def _locked_basics(person: dict, grade, latin_level):

@@ -53,6 +53,9 @@ CREATE TABLE schools (
   number          INTEGER,
   join_code       TEXT,
   join_open       INTEGER NOT NULL DEFAULT 1 CHECK (join_open IN (0, 1)),
+  -- Migration 006: the chapter's scanned-forms folder in Google Drive
+  -- (lib/formsfolder.py), shared with its sponsors.
+  forms_folder_id TEXT,
   UNIQUE (name, level)
 );
 CREATE INDEX idx_schools_kind_status_level ON schools (kind, status, level);
@@ -103,6 +106,9 @@ CREATE TABLE people (
   -- Migration 004: added after activity sheets were due, into a place opened
   -- by removing someone (roster.check_substitution).
   is_substitute         INTEGER NOT NULL DEFAULT 0 CHECK (is_substitute IN (0, 1)),
+  -- Migration 006: 0 = keeps sign-in and roles but is left out of counts,
+  -- meals, invoices and name tags (a board member not coming).
+  attending             INTEGER NOT NULL DEFAULT 1 CHECK (attending IN (0, 1)),
   CHECK (person_type = 'adult'    OR adult_type IS NULL),
   CHECK (person_type = 'delegate' OR (grade IS NULL AND latin_level IS NULL)),
   CHECK (person_type = 'adult'    OR (email IS NULL AND cell_phone IS NULL AND latin_knowledge IS NULL AND availability_note IS NULL))
@@ -229,7 +235,22 @@ CREATE TABLE paper_forms (
   received             INTEGER NOT NULL DEFAULT 0,
   marked_by_person_id  INTEGER REFERENCES people(id),
   marked_at            TEXT,
+  -- Migration 006: "received" is the scan (it counts for completion);
+  -- these record the signed paper original arriving by mail.
+  paper_received            INTEGER NOT NULL DEFAULT 0,
+  paper_marked_by_person_id INTEGER REFERENCES people(id),
+  paper_marked_at           TEXT,
   PRIMARY KEY (person_id, form_type)
+);
+
+-- Migration 006: who each chapter's scanned-forms folder is shared with.
+CREATE TABLE forms_folder_shares (
+  school_id   INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  email       TEXT NOT NULL COLLATE NOCASE,
+  state       TEXT NOT NULL CHECK (state IN ('shared', 'failed')),
+  error       TEXT,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (school_id, email)
 );
 
 CREATE TABLE catalog_categories (

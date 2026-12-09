@@ -152,3 +152,12 @@ def test_the_reminder_starts_a_week_before(fx):
         assert retention.reminder_due(tx) is True
         subject, text = retention.reminder_text(tx)
     assert "DELETE" in text and "Reminder" in subject
+
+
+def test_the_reminder_goes_once_to_both_addresses(fx):
+    assert "state@uhsjcl.org" in retention.REMINDER_TO
+    assert "conventionpresident@cajcl.org" in retention.REMINDER_TO
+    set_setting(fx, "retention.purge_on", clock.plus_days(3))
+    retention.mark_reminder_sent(fx.db)
+    with fx.db.read() as tx:
+        assert retention.reminder_due(tx) is False

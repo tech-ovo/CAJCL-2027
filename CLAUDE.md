@@ -68,8 +68,9 @@ rules), then `docs/design.md` for the visual rules.
   **2027 CAJCL Convention Book** and CAJCL leadership's decision, the prior ID-only
   proposal is superseded: parental consent for online attendee data use is added
   to the physical CAJCL Waiver, and sponsors distribute Join Codes ONLY after a
-  student's signed waiver and medical form are turned in (no scanning/uploading
-  waivers or medical forms to Google Drive). Open product/policy ambiguities
+  student's signed waiver and medical form are turned in. Since Dec 2026 sponsors
+  ALSO scan each form into their chapter's Drive folder (see "Scanned forms"
+  below). Open product/policy ambiguities
   between the Convention Book, Mr. Muth's email, and current code are tracked in
   `docs/QUESTIONS.md`.
 - Chapter creation (`POST /admin/schools`): name, level (MS|HS, required),
@@ -255,20 +256,54 @@ rules), then `docs/design.md` for the visual rules.
   (alt kept); the build `extract_images` writes them to `p/img/<hash>.ext` after a
   magic-byte check and `photos.strip_metadata` (limits: 4 MB each, 40 per page).
   Static pages show the signed-out menu. `.doc` styles are in `app.css`.
-- Certamen practice (`#/certamen`, `js/pages/certamen.js`, delegate nav
-  "Certamen"): an ordinary site page (the React `certamen-bot/` is gone). Open
-  to APPROVED delegates whose activity sheet is submitted (`_arena_player` in
-  `api.py`). Endpoints `GET /me/certamen` (can_play, own score, chapter
-  leaderboard), `GET /me/certamen/question` (no answers sent),
-  `POST /me/certamen/answer` (checked server-side by `certamen_db.check_answer`).
-  The bank (~370k tossups) stays in its OWN Turso database
+- Certamen practice: the React/Vite arena in `certamen-bot/` (word-by-word
+  reading, Space to buzz, timer, sounds, local stats, settings), built by
+  `deploy.yml` (`npm ci && npm run build`) into `frontend/public/certamen/`
+  (gitignored) and served at `certamen/` (`#/certamen` redirects there). It
+  reads the site's session from `localStorage["cajcl.session"]` and the API base
+  from `../config.js`; no usernames, PINs, power, bank editor or individual
+  leaderboard. Open to APPROVED delegates whose activity sheet is submitted
+  (`_arena_player` in `api.py`). Endpoints `GET /me/certamen` (can_play, own
+  score, chapter leaderboard), `GET /me/certamen/question` (mixed, no answers
+  sent), `POST /me/certamen/answer` (checked server-side by
+  `certamen_db.check_answer`). One chapter point per question per person. The
+  bank (~370k tossups) stays in its OWN Turso database
   (`TURSO_CERTAMEN_DATABASE_URL/_AUTH_TOKEN`, local `certamen.db` fallback) with
-  `arena_scores` (person_id, school_id, answered, correct) and `arena_solved`
-  (one point per question per person). Random questions seek on rowid, never
-  ORDER BY RANDOM(). Leaderboard ranks chapters (names from the main DB by id).
-  Redaction calls `certamen_db.forget_person`. Import:
-  `scripts/import_certamen_questions.py`. `modal run backend/app.py::certamen_cleanup`
-  drops the old arena's user/PIN tables.
+  `arena_scores` and `arena_solved`. Random questions seek on rowid, never
+  ORDER BY RANDOM(). Redaction calls `certamen_db.forget_person`. Import:
+  `scripts/import_certamen_questions.py`. Type-check: `cd certamen-bot && npx
+  tsc --noEmit`.
+- Migration 006 (board, scans, catalog): role `board` → scope `board` (global,
+  so 2FA; NOT in `ADMIN_SCOPES`): `#/board` (`js/pages/board.js`, signup counts
+  from `GET /board/signups`, no names) + the announcement banner
+  (`js/announcements.js`, shared with Settings). Everyone in board.json has it.
+  `people.attending` (Settings → Roles, `POST /admin/people/{id}/attending`,
+  scope `*`): 0 keeps sign-in and roles but leaves every count, meal, invoice,
+  name tag and event list (`AND p.attending = 1` in the stats/academics/
+  olympika/potluck queries) and hides the Registration tab.
+- Scanned forms (migration 006, `lib/formsfolder.py`, `queries/formsfolder.sql`):
+  each chapter gets a Drive folder "17 — Name [HS] — City" under
+  `drive.forms_root`, shared as editor (no notification, no re-sharing) with its
+  sponsors' sign-in addresses; `forms_folder_shares` records shared/failed.
+  `formsfolder.sync` runs after chapter creation, adding a sponsor, sponsor
+  edits/cancel/restore/redact, sign-in email changes (background task) and
+  nightly; it never raises for Drive trouble. Failures appear on the creation
+  screen and in the welcome email (`{forms_folder}{forms_folder_note}`). Chair
+  page `#/scanned-forms` (nav "Scans", `GET /admin/forms-folders`, walk with
+  `POST /admin/schools/{id}/forms-folder`). `paper_forms.received` = scan
+  received (counts toward completion); `paper_received` = signed paper arrived.
+  ONLY Registration Chairs tick them (`POST /admin/paper-forms` bulk, roster
+  "Mark forms"; `/sponsor/paper-forms` is registration-only); sponsors and
+  delegates see both states read-only. Folders are trashed by the April 12
+  deletion and the demo reset (which also deletes backups).
+- Roster "Edit" for a chair = impersonation WITH editing (`/auth/impersonate`
+  `edit: true`; scopes `*` and `registration`, a Registration Chair cannot open
+  anyone holding a global scope: `holds_global` on the roster). The chair's own
+  token is asked once per page load (memory only). While editing as a delegate,
+  grade and Latin level are unlocked (`can_change_basics`). Stop returns to the
+  roster (`sessionStorage["impersonation.return"]`). Step-up failures are 403,
+  never 401 (a 401 signs the browser out). Settings → Operations opens a
+  read-only view by printed person number ("01005").
 - Substitutes (migration 004): after `deadline.forms_due` (Feb 13) every person
   a sponsor adds or approves is `people.is_substitute = 1` and needs a free
   place: people of that kind removed after the due date minus active
@@ -292,8 +327,9 @@ rules), then `docs/design.md` for the visual rules.
   allowed path), sets `retention.purged_at` and `site.mode = next_year` → trash
   older backups, save an anonymised archive to `Archive/` → rebuild. On Modal it
   is spawned as `close_convention` (`MODAL_TASK_ID` set); elsewhere inline.
-  Cron `retention_reminder` emails conventionpresident@cajcl.org daily from a
-  week before `retention.purge_on` until done. Retention queries are exempt
+  Cron `retention_reminder` sends ONE email to state@uhsjcl.org and
+  conventionpresident@cajcl.org a week before `retention.purge_on`
+  (`retention.reminder_sent_at`). Retention queries are exempt
   in `check_query_plans.py`.
 - Contest deadlines (migration 005): `contests.deadline` (UTC, NULL = the
   general `deadline.contests`); `contests.load` puts the effective one in
@@ -311,8 +347,9 @@ rules), then `docs/design.md` for the visual rules.
 - Privacy and compliance: `docs/PRIVACY.md`, `docs/PRIVACY_POLICY.md`,
   `docs/COMPLIANCE.md`, and `docs/TERMS_OF_SERVICE.md` (updated Nov 2026 to
   match the 2027 CAJCL Convention Book and CAJCL leadership's guidelines:
-  parental-consent-gated single-system model with full attendee names, paper-only
-  waivers/medical forms mailed with the check and NOT scanned to Drive, sponsor
+  parental-consent-gated single-system model with full attendee names, paper
+  waivers/medical forms mailed with the check plus a scan in the chapter's
+  private Drive folder (Dec 2026; waiver unchanged), sponsor
   one-time codes on sign-in, PUBLIC code repository (CAJCL confirmed Dec 2026),
   Modal & Turso vetted, deletion April 12, 2027 keeping only person
   number + chapter + grade + level + placements). Diagram source

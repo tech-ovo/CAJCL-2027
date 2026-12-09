@@ -9,7 +9,7 @@
  */
 
 import * as api from "../api.js";
-import { add, el, clear, table, button, money, field, input, select, errorSummary, loadingRows, localDate } from "../ui.js";
+import { add, el, clear, table, button, nextSort, money, field, input, select, errorSummary, loadingRows, localDate } from "../ui.js";
 import { openPrintView } from "./roster.js";
 import { joinCodePanel, formatJoinCode } from "./joincode.js";
 import { emailDraft } from "../draft.js";
@@ -17,7 +17,8 @@ import { phoneLookup } from "../phones.js";
 
 export async function dashboardPage(host) {
   let data = null;
-  let sort = { key: "name", direction: "asc" };
+  const UNSORTED = { key: "name", direction: "asc" };
+  let sort = { ...UNSORTED };
   let panel = null;      // the open side panel: payment, or a new chapter
 
   add(host, loadingRows(10, "Loading chapters"));
@@ -81,13 +82,10 @@ export async function dashboardPage(host) {
 
       table(columns(), rows, {
         sort,
-        onSort: (key) => {
-          sort = { key, direction: sort.key === key && sort.direction === "asc"
-            ? "desc" : "asc" };
-          render();
-        },
+        onSort: (key) => { sort = nextSort(sort, key, UNSORTED); render(); },
         rowClass: (row) => row.status === "withdrawn" ? "is-inactive" : null,
         caption: "Registered chapters",
+        scroll: true,
       }));
   }
 
@@ -103,23 +101,27 @@ export async function dashboardPage(host) {
             ? el("span", { class: "pill", style: "margin-left:.5rem" }, "Withdrawn")
             : null) },
       { key: "level", label: "Level", sortable: true },
-      { key: "delegates_active", label: "Delegates", num: true, sortable: true },
+      // Complete / attending, for delegates then adults: one column instead
+      // of four, so the table fits a laptop and scrolls less on a phone.
+      { key: "complete", label: "Complete", sortable: true,
+        render: (row) => {
+          const line = (done, total, noun) => el("span", {
+            style: "display:block; white-space:nowrap",
+            title: `${done} of ${total} ${noun} complete`,
+          }, el("span", { class: "mono" }, `${done}/${total}`), ` ${noun}`,
+            total && done === total
+              ? el("span", { class: "pill pill--done", style: "margin-left:.4rem" }, "✓")
+              : null);
+          return el("span", {},
+            line(row.delegates_complete || 0, row.delegates_active || 0, "delegates"),
+            line(row.adults_complete || 0, row.adults_active || 0, "adults"));
+        } },
       // Joined with the chapter's join code and not yet approved by their
       // sponsor. Beside the delegate count, never inside it.
       { key: "delegates_pending", label: "Prelim.", num: true, sortable: true,
         render: (row) => row.delegates_pending
           ? el("span", { class: "pill" }, row.delegates_pending)
           : el("span", { class: "muted" }, "—") },
-      { key: "adults_active", label: "Adults", num: true, sortable: true },
-      { key: "delegates_complete", label: "Complete", num: true, sortable: true,
-        render: (row) => {
-          const done = row.delegates_complete || 0;
-          const total = row.delegates_active || 0;
-          return el("span", {}, `${done}/${total}`,
-            total && done === total
-              ? el("span", { class: "pill pill--done", style: "margin-left:.4rem" }, "✓")
-              : null);
-        } },
       { key: "amount_owed_cents", label: "Owed", num: true, sortable: true,
         render: (row) => money(row.amount_owed_cents) },
       { key: "amount_paid_cents", label: "Paid", num: true, sortable: true,
@@ -225,6 +227,7 @@ export async function dashboardPage(host) {
             + "chapter's roster with Add the sponsor."),
       el("p", {}, el("span", { class: "label" }, "Join code "),
         el("span", { class: "mono" }, shown)),
+      folderNote(created.forms_folder),
       el("div", { class: "btn-row" },
         button("Download the join sheet (PDF)", {
           onclick: () => api.postFile("/sponsor/join-sheet.pdf",
@@ -240,6 +243,31 @@ export async function dashboardPage(host) {
         el("a", { class: "btn", href: `#/roster/${created.id}` }, "Open the roster"),
         button("Done", { variant: "btn--primary",
                          onclick: () => { panel = null; render(); } })));
+  }
+
+  /* The chapter's scanned-forms folder: made and shared with the sponsors as
+   * the chapter was created. A share Drive refused is named here and in the
+   * email, so nobody finds out from a sponsor a week later. */
+  function folderNote(folder) {
+    if (!folder) return null;
+    const failed = folder.failed || [];
+    return el("div", { style: "margin-bottom:var(--space-5)" },
+      folder.url
+        ? el("p", {}, el("span", { class: "label" }, "Scanned forms folder "),
+            el("a", { href: folder.url, target: "_blank", rel: "noreferrer" },
+              "Open in Drive ↗"))
+        : el("p", { class: "muted" }, "The scanned-forms folder could not be made"
+            + (folder.error ? `: ${folder.error}` : ".")
+            + " Try again from Scans."),
+      failed.length
+        ? el("div", { class: "banner banner--info" },
+            el("span", { class: "banner__label" }, "Not shared"),
+            el("span", {}, "Drive would not share the folder with "
+              + failed.map((f) => `${f.name || f.email} (${f.email})`).join(", ")
+              + ". Usually the address is not a Google account. The email "
+              + "below says so; share it by hand or change their sign-in "
+              + "email and choose Share again on Scans."))
+        : null);
   }
 
   function paymentPanel(school) {
@@ -597,6 +625,11 @@ export async function dashboardPage(host) {
   function compare(a, b) {
     const direction = sort.direction === "asc" ? 1 : -1;
     const pick = (row) => {
+      if (sort.key === "complete") {
+        const done = (row.delegates_complete || 0) + (row.adults_complete || 0);
+        const total = (row.delegates_active || 0) + (row.adults_active || 0);
+        return total ? done / total : -1;
+      }
       if (sort.key === "balance") {
         return (row.amount_owed_cents || 0) - (row.amount_paid_cents || 0);
       }

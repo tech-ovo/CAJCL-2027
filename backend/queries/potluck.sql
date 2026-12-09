@@ -74,7 +74,7 @@ SELECT s.person_id, s.activity_id, s.requested_at,
 FROM potluck_signups s
 JOIN people p ON p.id = s.person_id
 JOIN potluck_activities a ON a.id = s.activity_id
-WHERE p.school_id = ? AND p.status = 'active' AND p.approval = 'approved'
+WHERE p.school_id = ? AND p.status = 'active' AND p.approval = 'approved' AND p.attending = 1
   AND p.person_type = 'delegate' AND s.status = 'pending'
 ORDER BY s.requested_at, s.person_id;
 
@@ -87,7 +87,7 @@ FROM potluck_signups s
 JOIN people p ON p.id = s.person_id
 JOIN schools sc ON sc.id = p.school_id
 WHERE s.activity_id = ? AND s.status = 'approved'
-  AND p.status = 'active' AND p.approval = 'approved'
+  AND p.status = 'active' AND p.approval = 'approved' AND p.attending = 1
 ORDER BY sc.name COLLATE NOCASE, p.last_name COLLATE NOCASE, p.first_name COLLATE NOCASE;
 
 -- name: potluck.signups_delete_for_activity

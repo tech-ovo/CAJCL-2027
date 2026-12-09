@@ -7,7 +7,7 @@
 -- name: schools.get
 SELECT id, name, level, kind, city, billing_exempt,
        discount_cents, discount_percent, discount_reason, status, notes, number,
-       join_code, join_open, created_at, updated_at
+       join_code, join_open, forms_folder_id, created_at, updated_at
 FROM schools WHERE id = ?;
 
 -- name: schools.by_name_level

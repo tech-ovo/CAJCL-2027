@@ -34,11 +34,11 @@ wording (database defaults)**, **C. Website pages**. Server error messages
 | 556 | This form is | |
 | 557 | These forms are | |
 | 557 | These three forms are | |
-| 559 | {…} Required paper forms {…} not completed online. Print them, sign them by hand, and return them to your sponsor. {…} Your sponsor collects {…}, marks {…} received in the roster, and mails the paper with the chapter’s check. Nothing is scanned or uploaded. Legibility and signatures are checked at Friday check-in, so write clearly and do not leave a field blank. | |
+| 559 | {…} Required paper forms {…} not completed online. Print them, sign them by hand, and return them to your sponsor. {…} Your sponsor scans {…} into your chapter’s private Google Drive folder and mails the signed paper with the chapter’s check. The scans are deleted after the convention. Legibility and signatures are checked at Friday check-in, so write clearly and do not leave a field blank. | |
 | 561 | Required paper forms | |
 | 564 | not completed online. Print them, sign them by hand, and return them to your sponsor. | |
-| 566 | Your sponsor collects | |
-| 568 | received in the roster, and mails the paper with the chapter’s check. Nothing is scanned or uploaded. Legibility and signatures are checked at Friday check-in, so write clearly and do not leave a field blank. | |
+| 566 | Your sponsor scans | |
+| 567 | into your chapter’s private Google Drive folder and mails the signed paper with the chapter’s check. The scans are deleted after the convention. Legibility and signatures are checked at Friday check-in, so write clearly and do not leave a field blank. | |
 | 599 | Joining is closed. This code will not admit anyone until the sponsor reopens it. | |
 | 603 | {…} · {…} JOIN {…} Join code {…} {…} How to register {…} {…} Scan to join Paper forms first. Your sponsor gives out this code only after your signed paper forms are turned in: the CAJCL Waiver and the Medical Form for a student, the Medical Form for an adult. They are never completed online. | |
 | 622 | Scan to join Paper forms first. Your sponsor gives out this code only after your signed paper forms are turned in: the CAJCL Waiver and the Medical Form for a student, the Medical Form for an adult. They are never completed online. | |
@@ -59,8 +59,10 @@ wording (database defaults)**, **C. Website pages**. Server error messages
 
 | Line | Current text | Your version |
 |---|---|---|
-| 69 | Login token for {…}: {…} Sign-in codes go to: {…} | |
-| 70 | (no address yet) | |
+| 68 | (we will send the link separately) | |
+| 73 | (could not be shared with | |
+| 90 | Login token for {…}: {…} Sign-in codes go to: {…} | |
+| 91 | (no address yet) | |
 
 ### `backend/lib/twofactor.py`
 
@@ -133,11 +135,11 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | `packet_cover` | title | Sponsor packet cover | |
 | `packet_cover` | ¶1 | This packet contains one sheet per attendee. Each sheet carries that person's login token, so hand each sheet only to the person named on it. | |
 | `packet_cover` | ¶2 | To finish your chapter's registration: | |
-| `packet_cover` | ¶3 | 1. Collect each student's signed waiver and medical form, and each adult's medical form. 2. Give each attendee their sheet once their forms are in. 3. Mark each form received in your roster on the site. 4. Mail the paper forms and your check to the address on the invoice. | |
+| `packet_cover` | ¶3 | 1. Collect each student's signed waiver and medical form, and each adult's medical form. 2. Give each attendee their sheet once their forms are in. 3. Scan each form into your chapter's Google Drive folder (the link is on your roster). The Registration Chairs mark it received. 4. Mail the paper forms and your check to the address on the invoice. | |
 | `packet_paper_forms` | title | Required paper forms | |
 | `packet_paper_forms` | ¶1 | These two forms are **not** completed online. Print them, sign them by hand, and return them to your sponsor. | |
 | `packet_paper_forms` | ¶2 | - **CAJCL Waiver** — every student. Signed by a parent or guardian. - **Medical Form** — everyone attending: students (signed by a parent or guardian), sponsors and chaperones. | |
-| `packet_paper_forms` | ¶3 | Your sponsor collects them, marks them received in the roster, and mails the paper with the chapter's check. They are never scanned or uploaded. | |
+| `packet_paper_forms` | ¶3 | Your sponsor scans them into your chapter's private Google Drive folder, shared only with your sponsors and the Registration Chairs, and mails the signed paper with the chapter's check. The scans are deleted after the convention. | |
 | `packet_paper_forms` | ¶4 | Legibility and signatures are checked at Friday check-in, so write clearly and do not leave a field blank. | |
 | `invoice_terms` | title | Invoice terms | |
 | `invoice_terms` | ¶1 | Please make checks payable to **University High School**. Write your chapter name on the memo line so we can match the payment to your invoice. | |
@@ -153,7 +155,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | `packet_instructions_sponsor` | ¶1 | Your login token is printed above. Scan the square code with your phone camera, or type the token into **state.uhsjcl.org**. On a new browser we also email a six-digit code to your address on file. | |
 | `packet_instructions_sponsor` | ¶2 | **Keep this sheet.** Anyone holding it can sign in as you, and your account can see and change your whole chapter. If you lose it, ask a convention chair for a new login token — the old one stops working immediately. | |
 | `packet_instructions_sponsor` | ¶3 | Signing in gives you your chapter's roster, your invoice, and your chapter's join code. To finish your chapter's registration: | |
-| `packet_instructions_sponsor` | ¶4 | 1. Collect each student's signed waiver and medical form. 2. Only then give that student the join sheet (or their own sheet), and approve them on your roster once they have joined. 3. Complete your own **Adult Registration Form**, the same as any other adult. 4. Tick off each paper form in your roster as it arrives. 5. Mail the paper forms and your chapter's check to the address on the invoice. | |
+| `packet_instructions_sponsor` | ¶4 | 1. Collect each student's signed waiver and medical form. 2. Only then give that student the join sheet (or their own sheet), and approve them on your roster once they have joined. 3. Complete your own **Adult Registration Form**, the same as any other adult. 4. Scan each signed form into your chapter's Google Drive folder (the link is on your roster). The Registration Chairs mark it received. 5. Mail the paper forms and your chapter's check to the address on the invoice. | |
 | `packet_instructions_sponsor` | ¶5 | The **Medical Form** applies to you as well as to your chaperones. | |
 | `welcome_body` | title | Welcome page body | |
 | `welcome_body` | ¶1 | The California Junior Classical League gathers each spring for two days of Certamen, competition, and ceremony. The 72nd State Convention will be held at University High School in Irvine. | |
@@ -172,15 +174,16 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | `sponsor_welcome_email` | ¶2 | {chapter} is now set up on the CAJCL State Convention website, {site}. | |
 | `sponsor_welcome_email` | ¶3 | {tokens} | |
 | `sponsor_welcome_email` | ¶4 | To sign in, go to {site}, choose Sign in, and type your login token. We then email a six-digit code to the address above, from state@uhsjcl.org. Please add state@uhsjcl.org to your contacts (or ask your school to allow it) so the code is not filtered out. If it never arrives, you can change the address the first time you sign in. | |
-| `sponsor_welcome_email` | ¶5 | Your chapter's join code is {join_code}, and the join sheet is attached. Give it to a student only after their signed waiver and medical form are turned in. Chaperones and SCL members use the same code. | |
-| `sponsor_welcome_email` | ¶6 | Registration and payment are due {payment_deadline}. The Convention Book has the full process. | |
-| `sponsor_welcome_email` | ¶7 | If anything here is wrong, reply to this email. | |
-| `sponsor_welcome_email` | ¶8 | {chair_name} Registration Chairs, CAJCL State Convention | |
+| `sponsor_welcome_email` | ¶5 | Scan each signed waiver and medical form into your chapter's folder: {forms_folder}{forms_folder_note}. Mail the signed originals with your check. | |
+| `sponsor_welcome_email` | ¶6 | Your chapter's join code is {join_code}, and the join sheet is attached. Give it to a student only after their signed waiver and medical form are turned in. Chaperones and SCL members use the same code. | |
+| `sponsor_welcome_email` | ¶7 | Registration and payment are due {payment_deadline}. The Convention Book has the full process. | |
+| `sponsor_welcome_email` | ¶8 | If anything here is wrong, reply to this email. | |
+| `sponsor_welcome_email` | ¶9 | {registration_chairs}, Registration Chairs CAJCL State Convention | |
 | `payment_received_email` | title | {chapter}: your payment has arrived | |
 | `payment_received_email` | ¶1 | {greeting} {sponsor_names}, | |
 | `payment_received_email` | ¶2 | We received {chapter}'s payment of {amount} on {received_on}. Your balance is now {balance}. | |
 | `payment_received_email` | ¶3 | You can see the invoice at any time on {site}. | |
-| `payment_received_email` | ¶4 | {chair_name} Registration Chairs, CAJCL State Convention | |
+| `payment_received_email` | ¶4 | {registration_chairs}, Registration Chairs CAJCL State Convention | |
 | `landing_coming_soon` | title | 72nd CAJCL State Convention | |
 | `landing_coming_soon` | ¶1 | [University High School, Irvine](https://maps.app.goo.gl/emG9g29X7rrybZdR8) · March 12–13, 2027 | |
 | `landing_coming_soon` | ¶2 | Registration for convention will open in mid-December. Before then, sponsors should complete CAJCL registration on the CAJCL Database. Chapters in good standing will receive an email with instructions on accessing this new website. | |
@@ -214,13 +217,15 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | `ops.autoexport_enabled` | Automatic export enabled | 0 | |
 | `ops.autoexport_until` | Automatic export shuts off |  | |
 | `ops.autoexport_interval_minutes` | Automatic export interval | 10 | |
-| `ops.demo_mode` | Demonstration data marker | 0 | |
+| `ops.demo_mode` | Demonstration data marker | 1 | |
 | `drive.contests_root` | Drive folder ID for contest entries | 1jOJ5Reu2epkRI338-VrDGtRhmaPXlbxk | |
 | `auth.two_factor` | Email sign-in codes to sponsors and chairs | 1 | |
 | `backup.keep_days` | Days to keep nightly backups | 10 | |
 | `backup.last_at` | Last backup (set by the backup) |  | |
+| `drive.forms_root` | Drive folder for chapters' scanned forms | 1Z7gcVhTLWeagDSXREWDpS71_569Eukzi | |
 | `retention.purge_on` | Delete names and contact details on | 2027-04-12T07:00:00Z | |
 | `retention.purged_at` | Deleted on (set by the deletion, never by hand) |  | |
+| `retention.reminder_sent_at` | Deletion reminder sent (set by the reminder) |  | |
 | `site.mode` | What the public sees | coming_soon | |
 
 ### `catalog_categories`
@@ -228,8 +233,9 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | Row | Current text | Your version |
 |---|---|---|
 | Academic Testing ¶1 | Choose between one and three tests. Which tests you may take depends on your Latin level. | |
+| Academic and Creative Arts ¶1 | N.B. Competitive Certamen Semifinals is Fri. 8:15–9 PM and Finals is Sat. 10:30–11:15 AM. | |
 | Graphic Arts ¶1 | Entries are brought to convention. Some categories have sub-categories. | |
-| Olympika ¶1 | Chess and Track are entered by individual delegates. Kickball, Fugepilam, and Ultimate Frisbee are chapter teams, entered by your sponsor or chapter leader. | |
+| Olympika ¶1 | Chess and Track are entered by individual delegates. Basketball, Volleyball, Fugepilam, and Ultimate Frisbee are chapter teams. This tells the Athletics Director what you are interested in; you sign up for the events themselves on the Olympika page once they open. | |
 | Pre-Convention Contests ¶1 | Submitted online before convention, from the Contests page. | |
 | Volunteer Roles ¶1 | Please sign up for at least two. There are no time blocks — tell us which events you are willing to run. | |
 
@@ -275,6 +281,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | activities_chair ¶1 | Activities Chair Runs the at-convention photo contest and the activities potluck: the categories, the activities, every photo, and who is helping. | |
 | athletics_director ¶1 | Athletics Director Runs Olympika: its events, every sign-up, the heats and brackets, and when each is played. | |
 | logistics_chair ¶1 | Logistics Chair Keeps the master convention schedule: what happens, where, and when. | |
+| board ¶1 | Board Every member of the State Board: the Signups page (how many chose each activity, no names) and announcements. | |
 
 ## C. Website pages
 
@@ -293,6 +300,26 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 153 | High school chapters | |
 | 163 | Middle school chapters | |
 | 203 | California Junior Classical League · | |
+
+### `frontend/public/js/announcements.js`
+
+| Line | Current text | Your version |
+|---|---|---|
+| 23 | Certamen has moved to the gym. Follow the signs from the quad. | |
+| 43 | Put a banner on every page | |
+| 45 | For a schedule change, a room change, or anything that cannot wait. Everyone sees it at the top of the next page they open. | |
+| 46 | Everyone sees it at the top of the next page they open. | |
+| 47 | What it should say | |
+| 53 | Take it down after | |
+| 54 | Optional. It disappears at the end of that day. | |
+| 62 | Write the announcement first. | |
+| 71 | Published. It comes down after {…}. | |
+| 72 | Published. It stays up until you take it down. | |
+| 78 | If the server is down entirely, edit | |
+| 83 | on GitHub and commit it. It is part of the site itself, so it shows even with nothing running behind it. | |
+| 84 | even with nothing running behind it. | |
+| 108 | Taken down. It is gone from every page. | |
+| 109 | Back up on every page. | |
 
 ### `frontend/public/js/api.js`
 
@@ -323,32 +350,36 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 237 | The {…} California Junior Classical League State Convention | |
-| 424 | Signing you in | |
-| 428 | That code did not scan cleanly | |
-| 429 | Try scanning again, or type the code from your sheet. | |
-| 444 | That code did not work | |
-| 446 | Type your code instead | |
-| 486 | Switch to dark mode | |
-| 486 | Switch to light mode | |
-| 686 | You have unsaved answers. Sign out and lose them? | |
-| 687 | Sign out and lose them? | |
-| 743 | Every chapter, delegate, and parent on this site is invented. No real student appears anywhere. | |
-| 744 | invented. No real student appears anywhere. | |
-| 754 | Your sponsor has not approved your registration yet. You can fill in your forms now; you will be counted in your chapter's total once they do. | |
-| 755 | your forms now; you will be counted in your chapter's total once | |
-| 762 | Viewing as another person | |
-| 764 | {…} is viewing the site as {…} {…}{…} | |
-| 766 | and can make changes. | |
-| 803 | You do not have access to that page | |
-| 804 | You are signed in — this page just needs a permission your account does not carry ({…}). | |
-| 805 | account does not carry ({…}). | |
-| 806 | If it should: state@uhsjcl.org, with the page you were trying to open. | |
-| 810 | Go to your own page | |
-| 811 | Back to the welcome page | |
-| 818 | This page could not load | |
-| 820 | Something went wrong. Nothing you entered has been lost. | |
-| 823 | Back to the welcome page | |
+| 243 | The {…} California Junior Classical League State Convention | |
+| 444 | Signing you in | |
+| 448 | That code did not scan cleanly | |
+| 449 | Try scanning again, or type the code from your sheet. | |
+| 464 | That code did not work | |
+| 466 | Type your code instead | |
+| 506 | Switch to dark mode | |
+| 506 | Switch to light mode | |
+| 598 | Waiting for your forms | |
+| 611 | Sign-ups are open | |
+| 728 | You have unsaved answers. Sign out and lose them? | |
+| 729 | Sign out and lose them? | |
+| 791 | Every chapter, delegate, and parent on this site is invented. No real student appears anywhere. | |
+| 792 | invented. No real student appears anywhere. | |
+| 802 | Your sponsor has not approved your registration yet. You can fill in your forms now; you will be counted in your chapter's total once they do. | |
+| 803 | your forms now; you will be counted in your chapter's total once | |
+| 811 | Editing as another person | |
+| 811 | Viewing as another person | |
+| 813 | {…} is {…} the site as {…} {…}{…} | |
+| 814 | the site as {…} {…} | |
+| 815 | . Changes are saved as them. | |
+| 852 | You do not have access to that page | |
+| 853 | You are signed in — this page just needs a permission your account does not carry ({…}). | |
+| 854 | account does not carry ({…}). | |
+| 855 | If it should: state@uhsjcl.org, with the page you were trying to open. | |
+| 859 | Go to your own page | |
+| 860 | Back to the welcome page | |
+| 867 | This page could not load | |
+| 869 | Something went wrong. Nothing you entered has been lost. | |
+| 872 | Back to the welcome page | |
 
 ### `frontend/public/js/pages/academics.js`
 
@@ -388,327 +419,308 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 32 | No meal — I am bringing my own | |
-| 88 | unsaved changes to your activity sheet | |
-| 127 | Latin level not set | |
-| 133 | Forms are closed | |
-| 134 | The deadline has passed. If something needs to change, ask your sponsor — they can ask a chair to reopen your form. | |
-| 135 | your sponsor — they can ask a chair to reopen your form. | |
-| 140 | Your activity sheet is saved | |
-| 142 | You can come back and change it any time before the deadline. | |
-| 149 | Choose the events you would like to enter. **None of these choices are binding** — they exist so the Academics, Activities, and Athletics chairs know how many students to prepare for. **Save whenever you like.** This is not a one-time submission: save what you have decided so far and come back as often as you want before the deadline. | |
-| 150 | are binding** — they exist so the Academics, Activities, and Athletics | |
-| 151 | chairs know how many students to prepare for. | |
-| 152 | **Save whenever you like.** This is not a one-time submission: save | |
-| 153 | what you have decided so far and come back as often as you want | |
-| 154 | before the deadline. | |
-| 157 | On their behalf | |
-| 158 | This is {…} {…}'s form, not yours. Anything you save here is recorded in the log as your doing, which is what it is. | |
-| 159 | {…}'s form, not yours. | |
-| 160 | Anything you save here is recorded in the log as | |
-| 161 | your doing, which is what it is. | |
-| 168 | These are the answers you had open last time on this device, which were never saved. Check them over and press Save my answers. | |
-| 169 | this device, which were never saved. Check them | |
-| 170 | over and press Save my answers. | |
-| 186 | Only your sponsor can change this. | |
+| 33 | No meal — I am bringing my own | |
+| 89 | unsaved changes to your activity sheet | |
+| 128 | Latin level not set | |
+| 134 | Forms are closed | |
+| 135 | The deadline has passed. If something needs to change, ask your sponsor — they can ask a chair to reopen your form. | |
+| 136 | your sponsor — they can ask a chair to reopen your form. | |
+| 141 | Your activity sheet is saved | |
+| 143 | You can come back and change it any time before the deadline. | |
+| 151 | Nothing is binding. You can save whenever you like, and you can edit as often as you want before the deadline. | |
+| 152 | as often as you want before the deadline. | |
+| 155 | On their behalf | |
+| 156 | This is {…} {…}'s form, not yours. Anything you save here is recorded in the log as your doing, which is what it is. | |
+| 157 | {…}'s form, not yours. | |
+| 158 | Anything you save here is recorded in the log as | |
+| 159 | your doing, which is what it is. | |
+| 165 | These are the answers you had open last time on this device, which were never saved. Check them over and press Save my answers. | |
+| 166 | this device, which were never saved. Check them | |
+| 167 | over and press Save my answers. | |
+| 185 | Only your sponsor can change this. | |
 | 197 | Only your sponsor can change this. | |
-| 224 | Your chapter's team entries | |
-| 226 | Your sponsor enters these for the whole chapter. You cannot change them here. | |
-| 264 | Forms are closed. | |
-| 269 | Unsaved changes — press Save my answers. | |
-| 271 | Saved. You can change any of this until the deadline. | |
-| 322 | Your paper forms | |
-| 332 | Your sponsor will check these off when you turn them in. | |
-| 333 | Both are in. | |
-| 341 | Due {…}. You can change your answers freely until then. | |
-| 419 | Choose up to {…} | |
-| 480 | Choose between {…} and {…}. You have {…}. | |
-| 481 | Choose at least {…}. You have {…}. | |
-| 482 | Choose no more than {…}. You have {…}. | |
-| 497 | That is the most you can pick. | |
-| 499 | You can save and come back to this. | |
-| 512 | Choose your Latin level first. Open to {…}. | |
-| 532 | your Latin level | |
-| 533 | a meal choice | |
-| 539 | at least {…} in {…} (you have {…}) | |
-| 555 | Your registration is not complete | |
-| 557 | You can save this and come back — nothing is lost. But as it stands you are not fully registered, because this is still missing: | |
-| 558 | as it stands you are not fully registered, because | |
-| 559 | this is still missing: | |
-| 561 | Your sponsor sees the same thing on their roster. | |
-| 564 | Go back and finish | |
-| 606 | your medical form | |
-| 610 | This form is done | |
-| 610 | You are registered | |
-| 612 | Everything this form needs is filled in and saved. | |
-| 614 | Still outstanding on paper: {…}. Give them to your sponsor — you are not fully registered until both are in. | |
-| 616 | . Give them to your sponsor — you are not fully | |
-| 617 | registered until both are in. | |
-| 618 | Your waiver and medical form are both in, so there is nothing else to do. | |
-| 619 | there is nothing else to do. | |
-| 620 | You can change any of these answers until the deadline. | |
+| 221 | Your chapter's team entries | |
+| 223 | Your sponsor enters these for the whole chapter. You cannot change them here. | |
+| 261 | Forms are closed. | |
+| 266 | Unsaved changes — press Save my answers. | |
+| 268 | Saved. You can change any of this until the deadline. | |
+| 310 | This activity sheet is finished, and can be edited{…}. | |
+| 311 | You've finished your activity sheet, but you can edit it{…}. | |
+| 315 | Please {…} {…} activity sheet{…}. | |
+| 331 | panel paper-forms | |
+| 344 | Give the signed forms to your sponsor. They upload a scan of each and mail the originals; the Registration Chairs tick them off here. | |
+| 345 | and mail the originals; the Registration Chairs tick them off here. | |
+| 424 | Choose up to {…} | |
+| 485 | Choose between {…} and {…}. You have {…}. | |
+| 486 | Choose at least {…}. You have {…}. | |
+| 487 | Choose no more than {…}. You have {…}. | |
+| 502 | That is the most you can pick. | |
+| 504 | You can save and come back to this. | |
+| 517 | Choose your Latin level first. Open to {…}. | |
+| 537 | your Latin level | |
+| 538 | a meal choice | |
+| 544 | at least {…} in {…} (you have {…}) | |
+| 560 | Your registration is not complete | |
+| 562 | You can save this and come back — nothing is lost. But as it stands you are not fully registered, because this is still missing: | |
+| 563 | as it stands you are not fully registered, because | |
+| 564 | this is still missing: | |
+| 566 | Your sponsor sees the same thing on their roster. | |
+| 569 | Go back and finish | |
+| 612 | your medical form | |
+| 616 | This form is done | |
+| 616 | You are registered | |
+| 618 | Everything this form needs is filled in and saved. | |
+| 620 | Still waiting for the scan of {…}. Give the signed forms to your sponsor. You are fully registered once both scans are in. | |
+| 622 | . Give the signed forms to your sponsor. You are | |
+| 623 | fully registered once both scans are in. | |
+| 624 | Your waiver and medical form are both in, so there is nothing else to do. | |
+| 625 | there is nothing else to do. | |
+| 626 | You can change any of these answers until the deadline. | |
 
 ### `frontend/public/js/pages/admin.js`
 
 | Line | Current text | Your version |
 |---|---|---|
-| 37 | unsaved changes to the convention settings | |
-| 44 | Everything here changes without a deploy. Colours, fonts and page layout are the only things that still live in the repository. | |
-| 45 | layout are the only things that still live in the repository. | |
-| 59 | Leave this tab and lose your changes? | |
-| 60 | You have unsaved changes to the convention settings. | |
-| 61 | Leave and lose them | |
-| 125 | Tests, events and activities | |
-| 127 | Everything a delegate can enter. Changes take effect at once — a delegate with the form already open sees them the next time they load it. | |
-| 128 | delegate with the form already open sees them the next time they | |
-| 131 | Categories and their rules — how many you must pick, and whether that is a block or a warning — are set in a migration, because a wrong rule stops delegates submitting for a reason nobody can find. Everything inside a category is editable here. | |
-| 132 | that is a block or a warning — are set in a migration, because a | |
-| 133 | wrong rule stops delegates submitting for a reason nobody can | |
-| 134 | find. Everything inside a category is editable here. | |
-| 143 | No limit on how many. | |
-| 156 | Nothing in this category yet. | |
-| 159 | Add to this category | |
-| 168 | Choose between {…} and {…}. | |
-| 169 | Choose at least {…}. | |
-| 170 | Choose no more than {…}. | |
-| 176 | Any Latin level | |
-| 177 | Entered by the chapter | |
-| 180 | Up to {…} sub-choices | |
-| 253 | Shown under the name on the form. Optional. | |
-| 255 | Open to which Latin levels | |
-| 257 | All of them means anybody may enter. Unticking some hides it from everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
-| 258 | everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
-| 261 | Sub-choices allowed | |
-| 263 | How many sub-choices somebody may pick — a medium under Drawing/Painting. Leave empty for none; you will be asked for the choices themselves next. | |
-| 264 | under Drawing/Painting. Leave empty for none; you | |
-| 265 | will be asked for the choices themselves next. | |
-| 268 | Entered by the chapter | |
-| 270 | For team events. A chapter enters these from its Teams page; a delegate does not see them on their own form. | |
-| 271 | delegate does not see them on their own form. | |
-| 300 | That needs a name | |
-| 301 | Give it a name, then try again. | |
-| 360 | Nobody will be able to choose it from now on. Anybody who has already chosen it keeps their entry, and the chairs still see them in the counts. | |
-| 361 | already chosen it keeps their entry, and the chairs still | |
-| 362 | see them in the counts. | |
-| 363 | You can offer it again at any time. | |
-| 364 | Stop offering it | |
-| 370 | {…} is offered again. | |
-| 371 | {…} is no longer offered. | |
-| 401 | Sub-choices for {…} | |
-| 403 | Somebody entering {…} may pick up to {…} of these. | |
-| 449 | Nothing had changed. | |
-| 454 | Saved. That value is live everywhere on the site. | |
-| 455 | Saved {…} values. They are live everywhere on the site. | |
-| 514 | The end of this day, California time. | |
-| 539 | Every block of wording that gets printed or displayed. | |
-| 545 | Blank lines make paragraphs. | |
-| 547 | A line starting with - makes a bullet. | |
-| 579 | Certamen has moved to the gym. Follow the signs from the quad. | |
-| 588 | Put a banner on every page | |
-| 596 | For a schedule change, a room change, or anything that cannot wait. It appears at the top of every page for anyone arriving, and for anyone already on the site the next time they move between pages. A page sitting open and untouched will not change on its own — so this reaches people as they use the site, not the instant you save it. | |
-| 597 | It appears at the top of every page for anyone arriving, and for | |
-| 598 | anyone already on the site the next time they move between | |
-| 599 | pages. A page sitting open and untouched will not change on its | |
-| 600 | own — so this reaches people as they use the site, not the | |
-| 601 | instant you save it. | |
-| 602 | What it should say | |
-| 608 | Take it down after | |
-| 609 | Optional. A California date; it disappears at the end of that day whether or not anyone remembers. | |
-| 610 | end of that day whether or not anyone remembers. | |
-| 616 | Write the announcement first. | |
-| 622 | Published. It comes down after {…}. | |
-| 623 | Published. It stays up until you take it down. | |
-| 629 | If the server is down entirely, edit | |
-| 634 | on GitHub and commit it. That file is the second layer: it is part of the site itself, so it shows even with nothing running behind it. | |
-| 635 | of the site itself, so it shows even with nothing running behind it. | |
-| 660 | Taken down. It is gone from every page. | |
-| 661 | Back up on every page. | |
-| 708 | Who holds what | |
-| 710 | Everyone with a role beyond delegate or chapter leader. Changes take effect the next time that person loads a page — there is no second code and nothing to reissue. To retire somebody from the board, remove their roles: they keep the account and the code they still need as a sponsor or a delegate. | |
-| 711 | effect the next time that person loads a page — there is no | |
-| 712 | second code and nothing to reissue. To retire somebody from the | |
-| 713 | board, remove their roles: they keep the account and the code they | |
-| 714 | still need as a sponsor or a delegate. | |
-| 726 | none (cannot sign in) | |
-| 751 | Board members and their roles | |
-| 752 | Nobody has been given a role yet. | |
-| 765 | Give somebody their first role | |
-| 767 | Anybody on any roster. They keep their own code and their own registration; the role is granted on top. | |
-| 768 | registration; the role is granted on top. | |
-| 772 | Add a board member who is on no roster yet | |
-| 774 | The first job of a new year: the host chapter's chairs. They get a login token, shown once, and their sign-in codes go to the email you give. Chairs cannot change that address themselves. | |
-| 775 | login token, shown once, and their sign-in codes go to the email | |
-| 776 | you give. Chairs cannot change that address themselves. | |
-| 790 | A scope reaches a person only through a role. Create a role with the combination a new chair needs, then grant it to their account. | |
-| 791 | combination a new chair needs, then grant it to their account. | |
-| 824 | Created the role {…}. | |
-| 845 | Choose a chapter… | |
-| 846 | Choose a chapter first | |
-| 862 | Choose a chapter first | |
-| 870 | Choose a person… | |
-| 870 | Nobody on this roster | |
-| 889 | Choose their roles | |
-| 894 | Pick somebody first | |
-| 955 | Each change is saved as you make it, and each one is logged. | |
-| 958 | Sponsor, delegate and chapter leader are not here. Those say what somebody IS and follow from the roster — a chapter leader is set on the chapter's own roster, where you can see who they are. | |
-| 959 | somebody IS and follow from the roster — a chapter leader is set on | |
-| 960 | the chapter's own roster, where you can see who they are. | |
-| 962 | Somebody who has left the board keeps their account and their code — they are a real person who may still be a sponsor or a delegate. Take away the roles and you have taken away the powers. | |
-| 963 | — they are a real person who may still be a sponsor or a | |
-| 964 | delegate. Take away the roles and you have taken away the powers. | |
-| 966 | Remove every role | |
-| 971 | Remove every role from {…}? | |
-| 972 | Their account and their code keep working. They simply lose the powers those roles carried. | |
-| 973 | lose the powers those roles carried. | |
-| 974 | Remove them all | |
-| 1002 | Sign in as {…} | |
-| 1003 | You will see exactly what they see, read-only, for thirty minutes. Both names appear in a banner on every page, and this is recorded in the log. | |
-| 1004 | minutes. Both names appear in a banner on every page, and this is | |
-| 1005 | recorded in the log. | |
-| 1006 | Your own login token | |
-| 1043 | Shown on their access sheet and in this list. | |
-| 1090 | Everything, including the audit log, exports, roles, impersonation, and the Drive folder links. | |
-| 1091 | and the Drive folder links. | |
-| 1093 | Tests and activities, contests, grading, Certamen. | |
-| 1094 | Score entry, test printing, tabulation. | |
-| 1095 | One chapter's roster. Always limited to their own school. | |
-| 1096 | Their own activity sheet. | |
-| 1097 | Chapter team entries and the Publicity portfolio for their own school. | |
-| 1098 | Scores pre-convention contest entries, without seeing whose they are. | |
-| 1099 | Runs the photo contest: its categories, and every photo with whose it is. | |
-| 1100 | Runs Olympika: its events, every sign-up with a name, heats, brackets and results. | |
-| 1101 | Keeps the master convention schedule. Sees no people. | |
-| 1131 | The public sees the landing page below. This full site is at state.uhsjcl.org/_admin/ for chairs getting ready. Use it until registration opens. | |
-| 1132 | state.uhsjcl.org/_admin/ for chairs getting ready. Use it until | |
-| 1135 | Registration is open: the full site is at state.uhsjcl.org. | |
-| 1136 | See you next year | |
-| 1137 | After the convention: the second landing page below. The full site stays at /_admin/. | |
-| 1148 | Blank lines separate paragraphs. *Italic*, **bold**, and [a link](https://...). A paragraph of only links becomes a row of buttons. | |
-| 1149 | [a link](https://...). A paragraph of only links becomes | |
-| 1153 | What the public sees | |
-| 1155 | Saving rebuilds the site, which takes about two minutes. Signing in here as the Convention Presidents sends a code to {…}. | |
-| 1156 | here as the Convention Presidents sends a code to | |
-| 1167 | Coming soon page | |
-| 1168 | See you next year page | |
-| 1170 | Save and rebuild the site | |
-| 1182 | Saved. The site is rebuilding and should change within about two minutes. | |
-| 1183 | within about two minutes. | |
-| 1185 | Watch the rebuild | |
-| 1186 | Saved, but the rebuild did not start: {…} | |
-| 1199 | Sign-in email for {…} {…} | |
-| 1200 | Their six-digit sign-in codes go here. They cannot change it themselves. | |
-| 1220 | Choose a chapter… | |
-| 1264 | {…} {…} added. Their login token, shown once: | |
-| 1265 | login token, shown once: | |
-| 1266 | tabula__code mono | |
-| 1268 | Send it to them yourself. Sign-in codes will go to {…}. | |
-| 1286 | 30 days after the convention | |
-| 1289 | Deleting personal information after the convention | |
-| 1290 | The privacy policy promises this on {…}. Names, emails, phone numbers, logins, uploaded contest files and photos, and every free-text note are deleted. What stays: each person's number, chapter, grade, Latin level and placings, and each chapter's payments. An anonymous copy is kept in Drive (Archive), every older backup is trashed, and the public site switches to “See you next year”. | |
-| 1291 | phone numbers, logins, uploaded contest files and photos, and every | |
-| 1292 | free-text note are deleted. What stays: each person's number, chapter, | |
-| 1293 | grade, Latin level and placings, and each chapter's payments. An | |
-| 1294 | anonymous copy is kept in Drive (Archive), every older backup is | |
-| 1295 | trashed, and the public site switches to “See you next year”. | |
-| 1301 | What would be deleted now | |
-| 1303 | People with a name on file | |
-| 1304 | People with an email or phone | |
-| 1307 | Contest entries (their work) | |
-| 1309 | Log entries naming someone | |
-| 1310 | What the deletion removes | |
-| 1313 | Type {…} to confirm | |
-| 1314 | This cannot be undone. | |
-| 1316 | Delete it all now | |
-| 1324 | Started. It takes a few minutes; reload this page to see when it has finished. | |
-| 1325 | this page to see when it has finished. | |
-| 1334 | The button appears the day after the convention ends. A reminder is emailed to the Convention Presidents every day from a week before the date until it is done. | |
-| 1335 | is emailed to the Convention Presidents every day from a week | |
-| 1336 | before the date until it is done. | |
-| 1349 | A full copy of the database goes to Google Drive (Backups) every night and is kept for {…} days. It contains names and contact details: never share that folder. To restore one, see docs/RUNBOOK.md. | |
-| 1350 | and is kept for {…} days. It contains names and contact | |
-| 1351 | details: never share that folder. To restore one, see | |
-| 1355 | No backup yet. | |
-| 1400 | Keep the server warm | |
-| 1402 | The server sleeps when nobody is using it, which is what keeps it free. Before a live event, keep it awake so nobody waits. | |
-| 1403 | free. Before a live event, keep it awake so nobody waits. | |
-| 1411 | Sleeping when idle | |
-| 1412 | Hours from now. | |
-| 1412 | Keep warm for | |
-| 1419 | Containers will stay warm for {…} hours. | |
-| 1429 | Containers will sleep when idle. | |
-| 1438 | Exceeding the read quota does not slow the site down — it stops answering, and no amount of money fixes that during a convention. This is the early warning. | |
-| 1439 | answering, and no amount of money fixes that during a | |
-| 1440 | convention. This is the early warning. | |
-| 1443 | Reads are the one to watch. A row read is a row SCANNED, not a row returned, which is why every list on this site is one indexed query and no total is ever counted live. | |
-| 1444 | row returned, which is why every list on this site is one | |
-| 1445 | indexed query and no total is ever counted live. | |
-| 1450 | Opening a connection to the database costs a handshake, and a page that opens two waits twice. They are kept open and reused instead. | |
-| 1451 | page that opens two waits twice. They are kept open and reused | |
-| 1458 | Open a read-only view of exactly what another person sees. You will be asked for your own code, and both names appear in a banner on every page and in the log. | |
-| 1459 | be asked for your own code, and both names appear in a banner on | |
-| 1460 | every page and in the log. | |
-| 1466 | Downloads immediately. The full files contain names and guardian contact details; the anonymised ones do not, and are the ones you can share or hand to someone helping out. | |
-| 1467 | contact details; the anonymised ones do not, and are the ones you | |
-| 1468 | can share or hand to someone helping out. | |
-| 1482 | This database holds invented data. Resetting rebuilds it exactly as it started — useful after trying something out. | |
-| 1483 | exactly as it started — useful after trying something out. | |
-| 1485 | Rebuild sample data | |
-| 1489 | Erase everything and rebuild the demonstration data? | |
-| 1491 | This drops every table. It is only possible because this database is flagged as demonstration data. | |
-| 1492 | because this database is flagged as | |
-| 1494 | Erase and rebuild | |
-| 1498 | Sample data rebuilt. New codes were issued. | |
-| 1503 | This database is not flagged as demonstration data, so the reset is disabled. | |
-| 1520 | — every page opens its own connections. DB_POOL=0 is set in the Modal secret. | |
-| 1523 | {…} opened since this container started. | |
-| 1537 | Preparing the export… | |
-| 1550 | The export failed. Try again. | |
-| 1565 | Downloaded the {…} {…} export. | |
-| 1588 | Open the database dashboard | |
-| 1595 | Open the database dashboard | |
-| 1621 | Could not read the quota: {…} | |
-| 1629 | Your own code | |
-| 1633 | The number printed on their sheet. | |
-| 1634 | Re-enter your own code | |
-| 1635 | Proves it is you at the keyboard, not someone who found your laptop unlocked. | |
-| 1636 | your laptop unlocked. | |
-| 1638 | View as this person | |
+| 38 | unsaved changes to the convention settings | |
+| 45 | Everything here changes without a deploy. Colours, fonts and page layout are the only things that still live in the repository. | |
+| 46 | layout are the only things that still live in the repository. | |
+| 60 | Leave this tab and lose your changes? | |
+| 61 | You have unsaved changes to the convention settings. | |
+| 62 | Leave and lose them | |
+| 126 | Tests, events and activities | |
+| 128 | Everything a delegate can enter. Changes take effect at once — a delegate with the form already open sees them the next time they load it. | |
+| 129 | delegate with the form already open sees them the next time they | |
+| 132 | Categories and their rules — how many you must pick, and whether that is a block or a warning — are set in a migration, because a wrong rule stops delegates submitting for a reason nobody can find. Everything inside a category is editable here. | |
+| 133 | that is a block or a warning — are set in a migration, because a | |
+| 134 | wrong rule stops delegates submitting for a reason nobody can | |
+| 135 | find. Everything inside a category is editable here. | |
+| 144 | No limit on how many. | |
+| 157 | Nothing in this category yet. | |
+| 160 | Add to this category | |
+| 169 | Choose between {…} and {…}. | |
+| 170 | Choose at least {…}. | |
+| 171 | Choose no more than {…}. | |
+| 177 | Any Latin level | |
+| 178 | Entered by the chapter | |
+| 181 | Up to {…} sub-choices | |
+| 254 | Shown under the name on the form. Optional. | |
+| 256 | Open to which Latin levels | |
+| 258 | All of them means anybody may enter. Unticking some hides it from everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
+| 259 | everybody else, which is how Grammar 1 and Grammar 3 stay apart. | |
+| 262 | Sub-choices allowed | |
+| 264 | How many sub-choices somebody may pick — a medium under Drawing/Painting. Leave empty for none; you will be asked for the choices themselves next. | |
+| 265 | under Drawing/Painting. Leave empty for none; you | |
+| 266 | will be asked for the choices themselves next. | |
+| 269 | Entered by the chapter | |
+| 271 | For team events. A chapter enters these from its Teams page; a delegate does not see them on their own form. | |
+| 272 | delegate does not see them on their own form. | |
+| 301 | That needs a name | |
+| 302 | Give it a name, then try again. | |
+| 361 | Nobody will be able to choose it from now on. Anybody who has already chosen it keeps their entry, and the chairs still see them in the counts. | |
+| 362 | already chosen it keeps their entry, and the chairs still | |
+| 363 | see them in the counts. | |
+| 364 | You can offer it again at any time. | |
+| 365 | Stop offering it | |
+| 371 | {…} is offered again. | |
+| 372 | {…} is no longer offered. | |
+| 402 | Sub-choices for {…} | |
+| 404 | Somebody entering {…} may pick up to {…} of these. | |
+| 450 | Nothing had changed. | |
+| 455 | Saved. That value is live everywhere on the site. | |
+| 456 | Saved {…} values. They are live everywhere on the site. | |
+| 515 | The end of this day, California time. | |
+| 540 | Every block of wording that gets printed or displayed. | |
+| 546 | Blank lines make paragraphs. | |
+| 548 | A line starting with - makes a bullet. | |
+| 616 | Who holds what | |
+| 618 | Everyone with a role beyond delegate or chapter leader. Changes take effect the next time that person loads a page — there is no second code and nothing to reissue. To retire somebody from the board, remove their roles: they keep the account and the code they still need as a sponsor or a delegate. | |
+| 619 | effect the next time that person loads a page — there is no | |
+| 620 | second code and nothing to reissue. To retire somebody from the | |
+| 621 | board, remove their roles: they keep the account and the code they | |
+| 622 | still need as a sponsor or a delegate. | |
+| 634 | none (cannot sign in) | |
+| 672 | {…} {…} is attending again. | |
+| 673 | {…} {…} is marked not attending. They keep their sign-in and roles. | |
+| 674 | attending. They keep their sign-in and roles. | |
+| 679 | Board members and their roles | |
+| 680 | Nobody has been given a role yet. | |
+| 693 | Give somebody their first role | |
+| 695 | Anybody on any roster. They keep their own code and their own registration; the role is granted on top. | |
+| 696 | registration; the role is granted on top. | |
+| 700 | Add a board member who is on no roster yet | |
+| 702 | The first job of a new year: the host chapter's chairs. They get a login token, shown once, and their sign-in codes go to the email you give. Chairs cannot change that address themselves. | |
+| 703 | login token, shown once, and their sign-in codes go to the email | |
+| 704 | you give. Chairs cannot change that address themselves. | |
+| 719 | A scope reaches a person only through a role. Create a role with the combination a new chair needs, then grant it to their account. | |
+| 720 | combination a new chair needs, then grant it to their account. | |
+| 753 | Created the role {…}. | |
+| 774 | Choose a chapter… | |
+| 775 | Choose a chapter first | |
+| 791 | Choose a chapter first | |
+| 799 | Choose a person… | |
+| 799 | Nobody on this roster | |
+| 818 | Choose their roles | |
+| 823 | Pick somebody first | |
+| 884 | Each change is saved as you make it, and each one is logged. | |
+| 887 | Sponsor, delegate and chapter leader are not here. Those say what somebody IS and follow from the roster — a chapter leader is set on the chapter's own roster, where you can see who they are. | |
+| 888 | somebody IS and follow from the roster — a chapter leader is set on | |
+| 889 | the chapter's own roster, where you can see who they are. | |
+| 891 | Somebody who has left the board keeps their account and their code — they are a real person who may still be a sponsor or a delegate. Take away the roles and you have taken away the powers. | |
+| 892 | — they are a real person who may still be a sponsor or a | |
+| 893 | delegate. Take away the roles and you have taken away the powers. | |
+| 895 | Remove every role | |
+| 900 | Remove every role from {…}? | |
+| 901 | Their account and their code keep working. They simply lose the powers those roles carried. | |
+| 902 | lose the powers those roles carried. | |
+| 903 | Remove them all | |
+| 931 | Sign in as {…} | |
+| 932 | You will see exactly what they see, read-only, for thirty minutes. Both names appear in a banner on every page, and this is recorded in the log. | |
+| 933 | minutes. Both names appear in a banner on every page, and this is | |
+| 934 | recorded in the log. | |
+| 935 | Your own login token | |
+| 972 | Shown on their access sheet and in this list. | |
+| 1019 | Everything, including the audit log, exports, roles, impersonation, and the Drive folder links. | |
+| 1020 | and the Drive folder links. | |
+| 1022 | Tests and activities, contests, grading, Certamen. | |
+| 1023 | Score entry, test printing, tabulation. | |
+| 1024 | One chapter's roster. Always limited to their own school. | |
+| 1025 | Their own activity sheet. | |
+| 1026 | Chapter team entries and the Publicity portfolio for their own school. | |
+| 1027 | Scores pre-convention contest entries, without seeing whose they are. | |
+| 1028 | Runs the photo contest: its categories, and every photo with whose it is. | |
+| 1029 | Runs Olympika: its events, every sign-up with a name, heats, brackets and results. | |
+| 1030 | Keeps the master convention schedule. Sees no people. | |
+| 1031 | Signup counts (no names) and the announcement banner. | |
+| 1061 | The public sees the landing page below. This full site is at state.uhsjcl.org/_admin/ for chairs getting ready. Use it until registration opens. | |
+| 1062 | state.uhsjcl.org/_admin/ for chairs getting ready. Use it until | |
+| 1065 | Registration is open: the full site is at state.uhsjcl.org. | |
+| 1066 | See you next year | |
+| 1067 | After the convention: the second landing page below. The full site stays at /_admin/. | |
+| 1078 | Blank lines separate paragraphs. *Italic*, **bold**, and [a link](https://...). A paragraph of only links becomes a row of buttons. | |
+| 1079 | [a link](https://...). A paragraph of only links becomes | |
+| 1083 | What the public sees | |
+| 1085 | Saving rebuilds the site, which takes about two minutes. Signing in here as the Convention Presidents sends a code to {…}. | |
+| 1086 | here as the Convention Presidents sends a code to | |
+| 1097 | Coming soon page | |
+| 1098 | See you next year page | |
+| 1100 | Save and rebuild the site | |
+| 1112 | Saved. The site is rebuilding and should change within about two minutes. | |
+| 1113 | within about two minutes. | |
+| 1115 | Watch the rebuild | |
+| 1116 | Saved, but the rebuild did not start: {…} | |
+| 1129 | Sign-in email for {…} {…} | |
+| 1130 | Their six-digit sign-in codes go here. They cannot change it themselves. | |
+| 1150 | Choose a chapter… | |
+| 1194 | {…} {…} added. Their login token, shown once: | |
+| 1195 | login token, shown once: | |
+| 1196 | tabula__code mono | |
+| 1198 | Send it to them yourself. Sign-in codes will go to {…}. | |
+| 1216 | 30 days after the convention | |
+| 1219 | Deleting personal information after the convention | |
+| 1220 | The privacy policy promises this on {…}. Names, emails, phone numbers, logins, uploaded contest files and photos, and every free-text note are deleted. What stays: each person's number, chapter, grade, Latin level and placings, and each chapter's payments. An anonymous copy is kept in Drive (Archive), every older backup is trashed, and the public site switches to “See you next year”. | |
+| 1221 | phone numbers, logins, uploaded contest files and photos, and every | |
+| 1222 | free-text note are deleted. What stays: each person's number, chapter, | |
+| 1223 | grade, Latin level and placings, and each chapter's payments. An | |
+| 1224 | anonymous copy is kept in Drive (Archive), every older backup is | |
+| 1225 | trashed, and the public site switches to “See you next year”. | |
+| 1231 | What would be deleted now | |
+| 1233 | People with a name on file | |
+| 1234 | People with an email or phone | |
+| 1237 | Contest entries (their work) | |
+| 1239 | Log entries naming someone | |
+| 1240 | What the deletion removes | |
+| 1243 | Type {…} to confirm | |
+| 1244 | This cannot be undone. | |
+| 1246 | Delete it all now | |
+| 1254 | Started. It takes a few minutes; reload this page to see when it has finished. | |
+| 1255 | this page to see when it has finished. | |
+| 1264 | The button appears the day after the convention ends. A reminder is emailed to the Convention Presidents every day from a week before the date until it is done. | |
+| 1265 | is emailed to the Convention Presidents every day from a week | |
+| 1266 | before the date until it is done. | |
+| 1289 | A full copy of the database goes to Google Drive (Backups) every night and is kept for {…} days. It contains names and contact details: never share that folder. To restore one, see docs/RUNBOOK.md. | |
+| 1290 | and is kept for {…} days. It contains names and contact | |
+| 1291 | details: never share that folder. To restore one, see | |
+| 1295 | No backup yet. | |
+| 1344 | Keep the server warm | |
+| 1346 | The server sleeps when nobody is using it, which is what keeps it free. Before a live event, keep it awake so nobody waits. | |
+| 1347 | free. Before a live event, keep it awake so nobody waits. | |
+| 1355 | Sleeping when idle | |
+| 1356 | Hours from now. | |
+| 1356 | Keep warm for | |
+| 1363 | The server will stay awake for {…} hours. | |
+| 1372 | The server will sleep when idle. | |
+| 1381 | See the site exactly as another person does, read-only. To make changes as them, use Edit on their chapter's roster instead. Both names appear in a banner on every page and in the log. | |
+| 1382 | changes as them, use Edit on their chapter's roster instead. | |
+| 1383 | Both names appear in a banner on every page and in the log. | |
+| 1389 | Downloads immediately. The full files contain names and contact details; the anonymised ones do not, and are the ones you can share or hand to someone helping out. | |
+| 1390 | details; the anonymised ones do not, and are the ones you can | |
+| 1391 | share or hand to someone helping out. | |
+| 1404 | Going over the read quota does not slow the site down: it stops answering. This is the early warning. | |
+| 1405 | answering. This is the early warning. | |
+| 1408 | Reads are the one to watch. A row read is a row scanned, not a row returned, which is why every list on this site is one indexed query. | |
+| 1409 | row returned, which is why every list on this site is one | |
+| 1415 | Database connections are kept open and reused, so a page does not wait for a new handshake. | |
+| 1416 | not wait for a new handshake. | |
+| 1424 | This database holds demonstration data. Resetting rebuilds it as it started, empties every chapter's scanned-forms folder and deletes the backups. | |
+| 1425 | as it started, empties every chapter's scanned-forms folder | |
+| 1426 | and deletes the backups. | |
+| 1428 | Rebuild sample data | |
+| 1432 | Erase everything and rebuild the demonstration data? | |
+| 1434 | This drops every table, trashes the scanned-forms folders and deletes every backup. Board members are added back from board.json with new login tokens. | |
+| 1435 | folders and deletes every backup. Board members | |
+| 1436 | are added back from board.json with new login | |
+| 1438 | Erase and rebuild | |
+| 1442 | Sample data rebuilt. New login tokens were issued. | |
+| 1462 | — every page opens its own connections. DB_POOL=0 is set in the Modal secret. | |
+| 1465 | {…} opened since this container started. | |
+| 1479 | Preparing the export… | |
+| 1492 | The export failed. Try again. | |
+| 1507 | Downloaded the {…} {…} export. | |
+| 1530 | Open the database dashboard | |
+| 1537 | Open the database dashboard | |
+| 1563 | Could not read the quota: {…} | |
+| 1578 | The number printed on their sheet. | |
+| 1579 | Your own login token | |
+| 1580 | Proves it is you at the keyboard. | |
+| 1582 | View as this person | |
 
 ### `frontend/public/js/pages/adult.js`
 
 | Line | Current text | Your version |
 |---|---|---|
-| 23 | No meal — I am bringing my own | |
-| 40 | Latin teacher or sponsor | |
-| 86 | unsaved changes to your registration form | |
-| 109 | Forms are closed. | |
-| 112 | Unsaved changes — press Save my answers. | |
-| 114 | Saved. You can change any of this until the deadline. | |
-| 156 | These are the answers you had open last time on this device, which were never saved. Check them over and press Save my answers. | |
-| 157 | device, which were never saved. Check them over and | |
-| 163 | Forms are closed | |
-| 164 | The deadline has passed. Ask a registration chair if something needs to change. | |
-| 165 | something needs to change. | |
-| 170 | Your registration is saved | |
-| 174 | You can change it any time before the deadline. | |
-| 180 | Tell us which events you are willing to help run. There are no time blocks to choose — chairs build the schedule around who is available, and the notes field at the bottom is where to explain anything they should know. | |
-| 181 | blocks to choose — chairs build the schedule around who is available, | |
-| 182 | and the notes field at the bottom is where to explain anything they | |
-| 199 | Your sign-in codes go here. To change it: state@uhsjcl.org. | |
-| 200 | Chairs use this to reach you about your shifts. | |
-| 209 | Used only during convention weekend. | |
-| 226 | How much Latin do you know? | |
-| 227 | Some roles need advanced Latin. Answering honestly here is what opens or closes them below. | |
-| 228 | what opens or closes them below. | |
-| 255 | Notes for the chairs | |
-| 256 | When you can and cannot be there, what you would rather not do, anyone you need to be near — anything at all. | |
-| 257 | anyone you need to be near — anything at all. | |
-| 302 | You have said you will go wherever you are needed, which is the most useful answer there is. Untick it if you would rather pick particular roles. | |
-| 303 | which is the most useful answer there is. Untick it if | |
-| 304 | you would rather pick particular roles. | |
-| 307 | You have chosen {…}.{…} | |
-| 309 | Please choose at least {…} if you can — you can still submit either way. | |
-| 310 | you can still submit either way. | |
+| 24 | No meal — I am bringing my own | |
+| 41 | Latin teacher or sponsor | |
+| 91 | unsaved changes to your registration form | |
+| 114 | Forms are closed. | |
+| 117 | Unsaved changes — press Save my answers. | |
+| 119 | Saved. You can change any of this until the deadline. | |
+| 161 | These are the answers you had open last time on this device, which were never saved. Check them over and press Save my answers. | |
+| 162 | device, which were never saved. Check them over and | |
+| 168 | Forms are closed | |
+| 169 | The deadline has passed. Ask a registration chair if something needs to change. | |
+| 170 | something needs to change. | |
+| 175 | Your registration is saved | |
+| 179 | You can change it any time before the deadline. | |
+| 186 | Tell us which events you would help run. Nothing is binding. You can save whenever you like, and you can edit as often as you want before the deadline. | |
+| 187 | save whenever you like, and you can edit as often as you want before | |
+| 205 | To change it, email state@uhsjcl.org. | |
+| 210 | Your sign-in codes go here. | |
+| 232 | How much Latin do you know? | |
+| 233 | Some roles below need advanced Latin. | |
+| 265 | When you can and cannot be there, what you would rather not do, anyone you need to be near. | |
+| 266 | anyone you need to be near. | |
+| 307 | You have said you will go wherever you are needed, which is the most useful answer there is. Untick it if you would rather pick particular roles. | |
+| 308 | which is the most useful answer there is. Untick it if | |
+| 309 | you would rather pick particular roles. | |
+| 312 | You have chosen {…}.{…} | |
+| 314 | Please choose at least {…} if you can — you can still submit either way. | |
+| 315 | you can still submit either way. | |
+| 401 | You've finished your registration sheet, but you can edit it{…} | |
+| 405 | Please {…} your registration sheet{…} | |
+| 418 | panel paper-forms | |
+| 419 | Your medical form | |
+| 425 | Your chapter's sponsor uploads a scan to the chapter's folder and mails the original; the Registration Chairs tick it off here. | |
+| 426 | mails the original; the Registration Chairs tick it off here. | |
 
 ### `frontend/public/js/pages/athletics.js`
 
@@ -819,20 +831,15 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 118 | Load older entries | |
 | 219 | . Chapter total is now {…}. | |
 
-### `frontend/public/js/pages/certamen.js`
+### `frontend/public/js/pages/board.js`
 
 | Line | Current text | Your version |
 |---|---|---|
-| 22 | Loading the arena | |
-| 123 | Press Start. Buzz with the space bar as soon as you know it. | |
-| 124 | as you know it. | |
-| 130 | Show the whole question | |
-| 146 | Correct. One point for your chapter. | |
-| 147 | Correct (you already had this one). | |
-| 162 | Your points: {…}, from {…} tossup{…}. | |
-| 179 | No points yet. Be the first. | |
-| 205 | Tossups, read a word at a time. Every one you get right is a point for your chapter. | |
-| 213 | Open my activity sheet | |
+| 28 | How many delegates have chosen each activity so far. Activity sheets can change until {…}, so these are not final. | |
+| 29 | can change until | |
+| 31 | , so these are not final. | |
+| 53 | Nothing chosen yet | |
+| 54 | Counts appear as delegates fill in their activity sheets. | |
 
 ### `frontend/public/js/pages/checkin.js`
 
@@ -924,46 +931,54 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 42 | How large each chapter is, how far along its attendees are, and what it has paid. | |
-| 43 | what it has paid. | |
-| 190 | Payment recorded for {…} | |
-| 191 | The Convention Book promises sponsors an email when their check arrives. Here it is, ready to send. | |
-| 192 | check arrives. Here it is, ready to send. | |
-| 193 | Payment received email | |
-| 213 | Copy the email below before you leave this page. The login tokens cannot be shown again; if they are lost, issue new ones from the chapter's roster. | |
-| 214 | login tokens cannot be shown again; if they are lost, issue new | |
-| 215 | ones from the chapter's roster. | |
-| 223 | Sponsor login tokens | |
-| 224 | No sponsors yet. Add them from the chapter's roster with Add the sponsor. | |
-| 225 | chapter's roster with Add the sponsor. | |
-| 229 | Download the join sheet (PDF) | |
-| 234 | Print the join sheet | |
-| 240 | Open the roster | |
-| 253 | Anything worth remembering | |
-| 260 | Record a payment from {…} | |
-| 262 | Enter the exact amount received. Payments are never edited — a correction is a new entry, and a refund is a negative one. | |
-| 263 | correction is a new entry, and a refund is a negative one. | |
-| 283 | Enter the amount received, in dollars. A refund is entered as a negative number. | |
-| 284 | A refund is entered as a negative number. | |
-| 375 | Nothing recorded yet. A payment entered here would appear in this list, and the balance above would move with it. | |
-| 376 | this list, and the balance above would move with it. | |
-| 387 | What changed this chapter | |
-| 419 | Nothing recorded yet. Adding people, cancelling them, and changing a discount all appear here. | |
-| 420 | a discount all appear here. | |
-| 425 | history__when small muted | |
-| 431 | Could not load the history: {…} | |
-| 507 | Changing the name changes it everywhere, including on sheets printed from now on. Nobody's login token is affected. | |
-| 508 | printed from now on. Nobody's login token is affected. | |
-| 509 | Copy these from the CAJCL Database once the chapter is in good standing. A school with both middle and high school delegates registers twice. | |
-| 510 | standing. A school with both middle and high school delegates | |
-| 520 | Only if another chapter has the same name. | |
-| 524 | Each sponsor gets their own login token. Their sign-in codes go to the email you type here. The phone is for emergencies only. | |
-| 525 | the email you type here. The phone is for emergencies only. | |
-| 542 | New school: 75% off | |
-| 547 | This chapter is not billed | |
-| 549 | Rare: a chapter that attends but pays nothing at all. SCL members inside a chapter are never billed anyway. | |
-| 550 | inside a chapter are never billed anyway. | |
-| 552 | Add the chapter | |
+| 43 | How large each chapter is, how far along its attendees are, and what it has paid. | |
+| 44 | what it has paid. | |
+| 192 | Payment recorded for {…} | |
+| 193 | The Convention Book promises sponsors an email when their check arrives. Here it is, ready to send. | |
+| 194 | check arrives. Here it is, ready to send. | |
+| 195 | Payment received email | |
+| 215 | Copy the email below before you leave this page. The login tokens cannot be shown again; if they are lost, issue new ones from the chapter's roster. | |
+| 216 | login tokens cannot be shown again; if they are lost, issue new | |
+| 217 | ones from the chapter's roster. | |
+| 225 | Sponsor login tokens | |
+| 226 | No sponsors yet. Add them from the chapter's roster with Add the sponsor. | |
+| 227 | chapter's roster with Add the sponsor. | |
+| 232 | Download the join sheet (PDF) | |
+| 237 | Print the join sheet | |
+| 243 | Open the roster | |
+| 256 | Scanned forms folder | |
+| 258 | Open in Drive ↗ | |
+| 259 | The scanned-forms folder could not be made{…} Try again from Scans. | |
+| 261 | Try again from Scans. | |
+| 265 | Drive would not share the folder with | |
+| 267 | . Usually the address is not a Google account. The email | |
+| 268 | below says so; share it by hand or change their sign-in | |
+| 269 | email and choose Share again on Scans. | |
+| 281 | Anything worth remembering | |
+| 288 | Record a payment from {…} | |
+| 290 | Enter the exact amount received. Payments are never edited — a correction is a new entry, and a refund is a negative one. | |
+| 291 | correction is a new entry, and a refund is a negative one. | |
+| 311 | Enter the amount received, in dollars. A refund is entered as a negative number. | |
+| 312 | A refund is entered as a negative number. | |
+| 403 | Nothing recorded yet. A payment entered here would appear in this list, and the balance above would move with it. | |
+| 404 | this list, and the balance above would move with it. | |
+| 415 | What changed this chapter | |
+| 447 | Nothing recorded yet. Adding people, cancelling them, and changing a discount all appear here. | |
+| 448 | a discount all appear here. | |
+| 453 | history__when small muted | |
+| 459 | Could not load the history: {…} | |
+| 535 | Changing the name changes it everywhere, including on sheets printed from now on. Nobody's login token is affected. | |
+| 536 | printed from now on. Nobody's login token is affected. | |
+| 537 | Copy these from the CAJCL Database once the chapter is in good standing. A school with both middle and high school delegates registers twice. | |
+| 538 | standing. A school with both middle and high school delegates | |
+| 548 | Only if another chapter has the same name. | |
+| 552 | Each sponsor gets their own login token. Their sign-in codes go to the email you type here. The phone is for emergencies only. | |
+| 553 | the email you type here. The phone is for emergencies only. | |
+| 570 | New school: 75% off | |
+| 575 | This chapter is not billed | |
+| 577 | Rare: a chapter that attends but pays nothing at all. SCL members inside a chapter are never billed anyway. | |
+| 578 | inside a chapter are never billed anyway. | |
+| 580 | Add the chapter | |
 
 ### `frontend/public/js/pages/import.js`
 
@@ -1066,7 +1081,7 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 |---|---|---|
 | 52 | This chapter has no join code yet. Make one and students can register themselves, without you pasting a roster first. | |
 | 53 | themselves, without you pasting a roster first. | |
-| 55 | Make a join code | |
+| 55 | Make join code | |
 | 64 | They show up on the chapter's roster as waiting for the sponsor, who approves them. | |
 | 66 | They show up below, under Waiting for approval, until you approve them. | |
 | 67 | the sponsor approves them | |
@@ -1318,50 +1333,57 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 46 | Optional: photos a student uploads to the convention photo contest, with a caption, and sign-ups for Olympika events and activities. Location and camera data are removed from each photo before it is stored. | |
 | 47 | with a caption, and sign-ups for Olympika events and activities. | |
 | 48 | Location and camera data are removed from each photo before it is | |
-| 50 | To keep the site secure: a scrambled copy of each login token, and a scrambled copy of the visitor's network address. We keep no readable record of either. | |
-| 51 | scrambled copy of the visitor's network address. We keep no | |
-| 52 | readable record of either. | |
-| 54 | What we never collect | |
-| 56 | Student email addresses (except a student convention chair's sign-in address), home street addresses, dates of birth, or Social Security numbers. | |
-| 57 | address), home street addresses, dates of birth, or Social Security | |
-| 59 | Credit or debit card numbers. Fees are paid by check. | |
-| 60 | Health records. Medical forms and signed waivers stay on paper and are never scanned or uploaded. | |
-| 61 | are never scanned or uploaded. | |
-| 63 | Who can see it | |
-| 65 | A chapter's sponsor sees that chapter and no other. | |
-| 66 | The Convention Presidents and registration chairs see every chapter, in order to run registration. | |
-| 67 | in order to run registration. | |
-| 68 | Other chairs see only what their job needs: the Athletics Director sees Olympika entrants, and the Activities chair sees photos and the names of approved activity helpers. Contest judges see entries as “Entry N”, with no name or chapter. | |
-| 69 | sees Olympika entrants, and the Activities chair sees photos and | |
-| 70 | the names of approved activity helpers. Contest judges see entries | |
-| 71 | as “Entry N”, with no name or chapter. | |
-| 72 | The public sees only totals and the convention schedule, never names. | |
-| 77 | Every connection is encrypted, and the database is encrypted where it is stored. | |
-| 79 | Login tokens are stored only in scrambled form, and repeated wrong guesses lock the sign-in. | |
-| 80 | guesses lock the sign-in. | |
-| 81 | Sponsors and chairs also enter a code emailed to them when they sign in on a new browser. | |
-| 82 | in on a new browser. | |
-| 83 | Every change to a record is written to an audit log. | |
-| 84 | We use these services to run the site: GitHub (the website), Modal (the server), a hosted database service and Gmail (sign-in codes). The website's code is public; it contains no personal information or passwords. Full list: state@uhsjcl.org. | |
-| 85 | (the server), a hosted database service and Gmail (sign-in codes). The | |
-| 86 | website's code is public; it contains no personal information or | |
-| 87 | passwords. Full list: state@uhsjcl.org. | |
-| 89 | We never sell or profile | |
-| 91 | We never sell student data, show advertisements, or build marketing profiles. The site has no advertising or tracking code. | |
-| 92 | profiles. The site has no advertising or tracking code. | |
-| 96 | All names, contact details, uploaded files and photos are deleted on April 12, 2027, 30 days after the convention. We keep only the year, badge number, chapter, grade, Latin level and competition placements, with no names or contact details. A sponsor can delete a student's information sooner. Financial records are kept for the seven years required for non-profit tax purposes. | |
-| 97 | April 12, 2027, 30 days after the convention. We keep only the year, | |
-| 98 | badge number, chapter, grade, Latin level and competition | |
-| 99 | placements, with no names or contact details. A sponsor can delete | |
-| 100 | a student's information sooner. Financial records are kept for the | |
-| 101 | seven years required for non-profit tax purposes. | |
-| 103 | Parents and guardians | |
-| 105 | You may ask to see, correct or delete your child's information at any time, through your child's sponsor or by writing to | |
-| 106 | time, through your child's sponsor or by writing to | |
-| 108 | . If we ever find that personal information has been exposed, we will tell the affected sponsors and families in writing within 30 days. | |
-| 109 | tell the affected sponsors and families in writing within 30 days. | |
-| 112 | Join your chapter | |
-| 113 | Back to the welcome page | |
+| 50 | Paper forms: each signed waiver and medical form is mailed with the chapter's check, and the sponsor also uploads a scan of it to the chapter's own Google Drive folder, in case the mail is lost. That folder is shared only with the chapter's sponsors and the Registration Chairs, is not part of the website, and is deleted with everything else after the convention. | |
+| 51 | chapter's check, and the sponsor also uploads a scan of it to the | |
+| 52 | chapter's own Google Drive folder, in case the mail is lost. That | |
+| 53 | folder is shared only with the chapter's sponsors and the | |
+| 54 | Registration Chairs, is not part of the website, and is deleted with | |
+| 55 | everything else after the convention. | |
+| 56 | To keep the site secure: a scrambled copy of each login token, and a scrambled copy of the visitor's network address. We keep no readable record of either. | |
+| 57 | scrambled copy of the visitor's network address. We keep no | |
+| 58 | readable record of either. | |
+| 60 | What we never collect | |
+| 62 | Student email addresses (except a student convention chair's sign-in address), home street addresses, dates of birth, or Social Security numbers. | |
+| 63 | address), home street addresses, dates of birth, or Social Security | |
+| 65 | Credit or debit card numbers. Fees are paid by check. | |
+| 66 | Health information typed into the site. Medical forms and waivers are signed on paper (see above). | |
+| 67 | are signed on paper (see above). | |
+| 69 | Who can see it | |
+| 71 | A chapter's sponsor sees that chapter and no other. | |
+| 72 | The Convention Presidents and registration chairs see every chapter, in order to run registration. | |
+| 73 | in order to run registration. | |
+| 74 | Other chairs see only what their job needs: the Athletics Director sees Olympika entrants, and the Activities chair sees photos and the names of approved activity helpers. Contest judges see entries as “Entry N”, with no name or chapter. | |
+| 75 | sees Olympika entrants, and the Activities chair sees photos and | |
+| 76 | the names of approved activity helpers. Contest judges see entries | |
+| 77 | as “Entry N”, with no name or chapter. | |
+| 78 | The public sees only totals and the convention schedule, never names. | |
+| 83 | Every connection is encrypted, and the database is encrypted where it is stored. | |
+| 85 | Login tokens are stored only in scrambled form, and repeated wrong guesses lock the sign-in. | |
+| 86 | guesses lock the sign-in. | |
+| 87 | Sponsors and chairs also enter a code emailed to them when they sign in on a new browser. | |
+| 88 | in on a new browser. | |
+| 89 | Every change to a record is written to an audit log. | |
+| 90 | We use these services to run the site: GitHub (the website), Modal (the server), a hosted database service and Gmail (sign-in codes). The website's code is public; it contains no personal information or passwords. Full list: state@uhsjcl.org. | |
+| 91 | (the server), a hosted database service and Gmail (sign-in codes). The | |
+| 92 | website's code is public; it contains no personal information or | |
+| 93 | passwords. Full list: state@uhsjcl.org. | |
+| 95 | We never sell or profile | |
+| 97 | We never sell student data, show advertisements, or build marketing profiles. The site has no advertising or tracking code. | |
+| 98 | profiles. The site has no advertising or tracking code. | |
+| 102 | All names, contact details, uploaded files, scanned forms and photos are deleted on April 12, 2027, 30 days after the convention. We keep only the year, badge number, chapter, grade, Latin level and competition placements, with no names or contact details. A sponsor can delete a student's information sooner. Financial records are kept for the seven years required for non-profit tax purposes. | |
+| 103 | are deleted on | |
+| 104 | April 12, 2027, 30 days after the convention. We keep only the year, | |
+| 105 | badge number, chapter, grade, Latin level and competition | |
+| 106 | placements, with no names or contact details. A sponsor can delete | |
+| 107 | a student's information sooner. Financial records are kept for the | |
+| 108 | seven years required for non-profit tax purposes. | |
+| 110 | Parents and guardians | |
+| 112 | You may ask to see, correct or delete your child's information at any time, through your child's sponsor or by writing to | |
+| 113 | time, through your child's sponsor or by writing to | |
+| 115 | . If we ever find that personal information has been exposed, we will tell the affected sponsors and families in writing within 30 days. | |
+| 116 | tell the affected sponsors and families in writing within 30 days. | |
+| 119 | Join your chapter | |
+| 120 | Back to the welcome page | |
 
 ### `frontend/public/js/pages/resources.js`
 
@@ -1391,159 +1413,192 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 40 | Loading the roster | |
-| 57 | Not on this roster | |
-| 58 | Person #{…} is not listed here. They may belong to another chapter, or be an administrator. | |
-| 59 | another chapter, or be an administrator. | |
-| 115 | Nobody can sign in to manage this chapter's roster or receive its invoice. | |
-| 116 | or receive its invoice. | |
-| 120 | Add the sponsor | |
-| 127 | Use an existing sponsor | |
-| 141 | Everyone this chapter is bringing. To change a form or paste a roster, sign in as the sponsor. | |
-| 142 | roster, sign in as the sponsor. | |
-| 143 | Students join with your chapter's join code and appear here once you approve them. You can also add people yourself, correct details, and tick each paper form as it comes back to you. | |
-| 144 | once you approve them. You can also add people yourself, | |
-| 145 | correct details, and tick each paper form as it comes | |
-| 184 | Add one person | |
-| 193 | Sign in as the sponsor | |
-| 204 | Preview the packet | |
-| 205 | This is a preview, not something to hand out. | |
-| 206 | Login tokens are stored scrambled and cannot be read back, so the sheets will show blocks where the codes would be. | |
-| 207 | back, so the sheets will show blocks where the codes | |
-| 209 | To give somebody a working sheet, use Issue new codes and print from the screen that follows. | |
-| 210 | and print from the screen that follows. | |
-| 211 | Show the preview | |
-| 219 | Issue new codes | |
-| 253 | No delegates yet | |
-| 254 | Print the join sheet above and hand it to every student who might come: they register themselves with the code, and you approve them here. Or paste a roster — any format works, a spreadsheet column, a numbered list, or one name per line. | |
-| 255 | might come: they register themselves with the code, and you | |
-| 256 | approve them here. Or paste a roster — any format works, | |
-| 257 | a spreadsheet column, a numbered list, or one name per line. | |
-| 259 | Paste your roster | |
-| 274 | Waiting for approval ({…}) | |
-| 276 | These students joined with your join code. Their registration is marked preliminary: it is not on your invoice and not in the totals until you approve it. Denying a student removes everything they entered. | |
-| 277 | marked preliminary: it is not on your invoice and not in the totals | |
-| 278 | until you approve it. Denying a student removes everything they | |
-| 308 | Students waiting for approval at {…} | |
-| 315 | Approve all {…} students? | |
-| 316 | They join your roster and your invoice. You can still cancel any of them afterwards. | |
-| 317 | still cancel any of them afterwards. | |
-| 318 | Approve them all | |
-| 341 | Activities potluck: waiting for you ({…}) | |
-| 343 | These students offered to help run an activity at convention. The Activities chair sees only the ones you approve. | |
-| 344 | Activities chair sees only the ones you approve. | |
-| 366 | Potluck offers waiting at {…} | |
-| 405 | Everything they entered is removed, and their login token stops working. This cannot be undone. | |
-| 406 | working. This cannot be undone. | |
-| 407 | If they still want to come they can join again with the code. | |
-| 408 | Deny and remove | |
-| 448 | Their login token does not change. | |
-| 463 | That needs a name | |
-| 464 | Leave at least a first or last name, then try again. | |
-| 487 | Sign-in email for {…} | |
-| 489 | Their sign-in codes go to this address. They have already used it, so check the new one with them first. | |
-| 490 | so check the new one with them first. | |
-| 491 | Their sign-in codes will go to this address. The first time they sign in they can still choose a different one. | |
-| 492 | sign in they can still choose a different one. | |
-| 509 | Close {…}'s form again? | |
-| 510 | {…} will no longer be able to edit their own answers, the same as everybody else after the deadline. Everything they have already saved is kept. | |
-| 511 | answers, the same as everybody else after the deadline. | |
-| 512 | Everything they have already saved is kept. | |
-| 528 | Waive {…}'s activity sheet? | |
-| 529 | Require {…}'s activity sheet again? | |
-| 531 | They count as complete once their waiver and medical are in. Those are safety documents and are still required. | |
-| 532 | are safety documents and are still required. | |
-| 533 | They are entered in nothing, so they will not appear on any proctor's sheet. | |
-| 535 | They go back to needing a submitted activity sheet before they count as complete. | |
-| 565 | Add one person to {…} | |
-| 567 | This mints their login token, which you will see once on the next screen. Everything else about them — grade, Latin level, meal — they fill in themselves. | |
-| 568 | the next screen. Everything else about them — grade, | |
-| 569 | Latin level, meal — they fill in themselves. | |
-| 574 | They are a | |
-| 582 | That needs a name | |
-| 583 | Give at least a first or last name, then try again. | |
-| 603 | Give this to {…} with their sheet. | |
-| 626 | Substitutions closed on {…}. | |
-| 627 | Activity sheets are past due. To bring someone new, remove the | |
-| 628 | person they replace first; the new person is marked as a | |
-| 629 | substitute. Open places: {…} student | |
-| 638 | Login token for {…} | |
-| 641 | tabula__code mono | |
-| 642 | This is the only time this code is shown, and nothing can recover it. {…} | |
-| 646 | Print their sheet | |
-| 660 | Back to the roster | |
-| 680 | Chapters you cover: | |
-| 710 | No other sponsors yet | |
-| 711 | There is nobody at another chapter to share. Add this chapter's own sponsor instead. | |
-| 712 | chapter's own sponsor instead. | |
-| 729 | Their own chapter is {…}{…} | |
-| 735 | Remove {…}'s access to {…}? | |
-| 736 | They keep their own chapter and their login token. This only stops them seeing this one. | |
-| 737 | only stops them seeing this one. | |
-| 750 | Who else can act for {…}? | |
-| 752 | For one person covering two chapters. They keep their own chapter, their own code, and their own number — this adds this chapter to what that code reaches. | |
-| 753 | chapter, their own code, and their own number — this adds | |
-| 754 | this chapter to what that code reaches. | |
-| 757 | Already covering it | |
-| 762 | Sponsors at other chapters. | |
-| 763 | There is nobody else to add. | |
-| 766 | "Covering while Ms Alvarez is on leave." Optional, and worth writing: access nobody can explain is access nobody dares remove. | |
-| 767 | and worth writing: access nobody can explain is | |
-| 768 | access nobody dares remove. | |
-| 771 | Give them access | |
-| 802 | Add the sponsor for {…} | |
-| 804 | This creates their account and issues their login token. You will see the code once, on the next screen. | |
-| 805 | You will see the code once, on the next screen. | |
-| 812 | Their sign-in codes go here. | |
-| 814 | For emergencies only. | |
-| 816 | Create the account | |
-| 821 | That needs a name | |
-| 822 | Give the sponsor at least a first or last name, then try again. | |
-| 841 | Send it with the email below, from state@uhsjcl.org. | |
-| 858 | How many Certamen machines? Roughly when do you arrive? Anything the desk should know. | |
-| 859 | Anything the desk should know. | |
-| 870 | Read by the registration chairs and at the desk on the Friday. Not about any one person — for that, use their row. | |
-| 871 | about any one person — for that, use their row. | |
-| 874 | Save the note | |
-| 897 | Issue new codes | |
-| 899 | Tick the people whose code has been lost, or who never received a sheet. Their old codes stop working at once and every device signed in with one is signed out, so leave everybody else alone. | |
-| 900 | sheet. Their old codes stop working at once and every device signed | |
-| 901 | in with one is signed out, so leave everybody else alone. | |
-| 914 | Issue 1 new code | |
-| 914 | Issue {…} new codes | |
-| 931 | Issue new codes for {…} {…}? | |
-| 937 | Their current codes stop working immediately. | |
-| 938 | Issue the codes | |
-| 953 | New login tokens | |
-| 955 | One new login token | |
-| 955 | {…} new login tokens | |
-| 956 | This is the only time these are shown. Print the sheets now — nothing can recover a code after you leave this page. | |
-| 957 | now — nothing can recover a code after you leave this page. | |
-| 970 | Print these sheets | |
-| 1001 | Issue a new code for {…} | |
-| 1164 | Sign in as {…} | |
-| 1165 | You will see exactly what they see, read-only, for thirty minutes. Both names appear in a banner on every page, and this is recorded in the log. | |
-| 1166 | minutes. Both names appear in a banner on every page, and this is | |
-| 1167 | recorded in the log. | |
-| 1168 | Your own login token | |
-| 1269 | Un-waive sheet | |
-| 1310 | They can be restored later, and the roster keeps their row. | |
-| 1311 | Leave them on | |
-| 1337 | Issue a new code for {…}? | |
-| 1338 | Their old code, and every device signed in with it, stop working immediately — so you will need to give them the new sheet. | |
-| 1339 | immediately — so you will need to give them the new sheet. | |
-| 1340 | Issue a new code | |
-| 1346 | New code for {…} | |
-| 1347 | New login token | |
-| 1348 | tabula__code mono | |
-| 1350 | This is the only time this code is shown. Print the new sheet now and give it to {…}. | |
-| 1351 | give it to {…}. | |
-| 1353 | Print their new sheet | |
-| 1424 | The PDF did not build | |
-| 1438 | The print window was blocked | |
-| 1439 | Your browser stopped this page opening a new tab. Allow pop-ups for this site, then try again. | |
-| 1440 | Allow pop-ups for this site, then try again. | |
-| 1443 | <p style="font:14px system-ui;padding:2rem">Preparing…</p> | |
+| 45 | Loading the roster | |
+| 62 | Not on this roster | |
+| 63 | Person #{…} is not listed here. They may belong to another chapter, or be an administrator. | |
+| 64 | another chapter, or be an administrator. | |
+| 120 | Nobody can sign in to manage this chapter's roster or receive its invoice. | |
+| 121 | or receive its invoice. | |
+| 125 | Add the sponsor | |
+| 132 | Use an existing sponsor | |
+| 146 | Everyone this chapter is bringing. Edit opens the site as that person, with editing on. To mark forms received, choose Mark forms and tick the people. | |
+| 147 | person, with editing on. To mark forms received, choose | |
+| 148 | Mark forms and tick the people. | |
+| 149 | Students join with your chapter's join code and appear here once you approve them. You can also add people yourself and correct details. Forms show as received once the Registration Chairs have checked them. | |
+| 150 | once you approve them. You can also add people yourself and | |
+| 151 | correct details. Forms show as received once the | |
+| 152 | Registration Chairs have checked them. | |
+| 205 | Preview the packet | |
+| 206 | This is a preview, not something to hand out. | |
+| 207 | Login tokens are stored scrambled and cannot be read back, so the sheets will show blocks where the codes would be. | |
+| 208 | back, so the sheets will show blocks where the codes | |
+| 210 | To give somebody a working sheet, use Issue new codes and print from the screen that follows. | |
+| 211 | and print from the screen that follows. | |
+| 212 | Show the preview | |
+| 231 | Issue new codes | |
+| 267 | No delegates yet | |
+| 268 | Print the join sheet above and hand it to every student who might come: they register themselves with the code, and you approve them here. Or paste a roster — any format works, a spreadsheet column, a numbered list, or one name per line. | |
+| 269 | might come: they register themselves with the code, and you | |
+| 270 | approve them here. Or paste a roster — any format works, | |
+| 271 | a spreadsheet column, a numbered list, or one name per line. | |
+| 288 | Waiting for approval ({…}) | |
+| 290 | These students joined with your join code. Their registration is marked preliminary: it is not on your invoice and not in the totals until you approve it. Denying a student removes everything they entered. | |
+| 291 | marked preliminary: it is not on your invoice and not in the totals | |
+| 292 | until you approve it. Denying a student removes everything they | |
+| 322 | Students waiting for approval at {…} | |
+| 329 | Approve all {…} students? | |
+| 330 | They join your roster and your invoice. You can still cancel any of them afterwards. | |
+| 331 | still cancel any of them afterwards. | |
+| 332 | Approve them all | |
+| 355 | Activities potluck: waiting for you ({…}) | |
+| 357 | These students offered to help run an activity at convention. The Activities chair sees only the ones you approve. | |
+| 358 | Activities chair sees only the ones you approve. | |
+| 380 | Potluck offers waiting at {…} | |
+| 419 | Everything they entered is removed, and their login token stops working. This cannot be undone. | |
+| 420 | working. This cannot be undone. | |
+| 421 | If they still want to come they can join again with the code. | |
+| 422 | Deny and remove | |
+| 462 | Their login token does not change. | |
+| 464 | To fill in their activity sheet for them, | |
+| 481 | That needs a name | |
+| 482 | Leave at least a first or last name, then try again. | |
+| 505 | Sign-in email for {…} | |
+| 507 | Their sign-in codes go to this address. They have already used it, so check the new one with them first. | |
+| 508 | so check the new one with them first. | |
+| 509 | Their sign-in codes will go to this address. The first time they sign in they can still choose a different one. | |
+| 510 | sign in they can still choose a different one. | |
+| 527 | Close {…}'s form again? | |
+| 528 | {…} will no longer be able to edit their own answers, the same as everybody else after the deadline. Everything they have already saved is kept. | |
+| 529 | answers, the same as everybody else after the deadline. | |
+| 530 | Everything they have already saved is kept. | |
+| 546 | Waive {…}'s activity sheet? | |
+| 547 | Require {…}'s activity sheet again? | |
+| 549 | They count as complete once their waiver and medical are in. Those are safety documents and are still required. | |
+| 550 | are safety documents and are still required. | |
+| 551 | They are entered in nothing, so they will not appear on any proctor's sheet. | |
+| 553 | They go back to needing a submitted activity sheet before they count as complete. | |
+| 583 | Add one person to {…} | |
+| 585 | This mints their login token, which you will see once on the next screen. Everything else about them — grade, Latin level, meal — they fill in themselves. | |
+| 586 | the next screen. Everything else about them — grade, | |
+| 587 | Latin level, meal — they fill in themselves. | |
+| 592 | They are a | |
+| 600 | That needs a name | |
+| 601 | Give at least a first or last name, then try again. | |
+| 621 | Give this to {…} with their sheet. | |
+| 644 | Substitutions closed on {…}. | |
+| 645 | Activity sheets are past due. To bring someone new, remove the | |
+| 646 | person they replace first; the new person is marked as a | |
+| 647 | substitute. Open places: {…} student | |
+| 656 | Login token for {…} | |
+| 659 | tabula__code mono | |
+| 660 | This is the only time this code is shown, and nothing can recover it. {…} | |
+| 664 | Print their sheet | |
+| 678 | Back to the roster | |
+| 698 | Chapters you cover: | |
+| 728 | No other sponsors yet | |
+| 729 | There is nobody at another chapter to share. Add this chapter's own sponsor instead. | |
+| 730 | chapter's own sponsor instead. | |
+| 747 | Their own chapter is {…}{…} | |
+| 753 | Remove {…}'s access to {…}? | |
+| 754 | They keep their own chapter and their login token. This only stops them seeing this one. | |
+| 755 | only stops them seeing this one. | |
+| 768 | Who else can act for {…}? | |
+| 770 | For one person covering two chapters. They keep their own chapter, their own code, and their own number — this adds this chapter to what that code reaches. | |
+| 771 | chapter, their own code, and their own number — this adds | |
+| 772 | this chapter to what that code reaches. | |
+| 775 | Already covering it | |
+| 780 | Sponsors at other chapters. | |
+| 781 | There is nobody else to add. | |
+| 784 | "Covering while Ms Alvarez is on leave." Optional, and worth writing: access nobody can explain is access nobody dares remove. | |
+| 785 | and worth writing: access nobody can explain is | |
+| 786 | access nobody dares remove. | |
+| 789 | Give them access | |
+| 820 | Add the sponsor for {…} | |
+| 822 | This creates their account and issues their login token. You will see the code once, on the next screen. | |
+| 823 | You will see the code once, on the next screen. | |
+| 830 | Their sign-in codes go here. | |
+| 832 | For emergencies only. | |
+| 834 | Create the account | |
+| 839 | That needs a name | |
+| 840 | Give the sponsor at least a first or last name, then try again. | |
+| 859 | Send it with the email below, from state@uhsjcl.org. | |
+| 876 | How many Certamen machines? Roughly when do you arrive? Anything the desk should know. | |
+| 877 | Anything the desk should know. | |
+| 888 | Read by the registration chairs and at the desk on the Friday. Not about any one person — for that, use their row. | |
+| 889 | about any one person — for that, use their row. | |
+| 892 | Save the note | |
+| 915 | Issue new codes | |
+| 917 | Tick the people whose code has been lost, or who never received a sheet. Their old codes stop working at once and every device signed in with one is signed out, so leave everybody else alone. | |
+| 918 | sheet. Their old codes stop working at once and every device signed | |
+| 919 | in with one is signed out, so leave everybody else alone. | |
+| 932 | Issue 1 new code | |
+| 932 | Issue {…} new codes | |
+| 949 | Issue new codes for {…} {…}? | |
+| 955 | Their current codes stop working immediately. | |
+| 956 | Issue the codes | |
+| 971 | New login tokens | |
+| 973 | One new login token | |
+| 973 | {…} new login tokens | |
+| 974 | This is the only time these are shown. Print the sheets now — nothing can recover a code after you leave this page. | |
+| 975 | now — nothing can recover a code after you leave this page. | |
+| 988 | Print these sheets | |
+| 1021 | Issue a new code for {…} | |
+| 1183 | You will see the site exactly as they do, and can make changes, for thirty minutes. Both names appear in a banner on every page, and this is recorded in the log. You only need to do this once until you reload the page. | |
+| 1184 | for thirty minutes. Both names appear in a banner on every page, | |
+| 1185 | and this is recorded in the log. You only need to do this once | |
+| 1186 | until you reload the page. | |
+| 1187 | Your own login token | |
+| 1242 | Signed paper received | |
+| 1254 | {…} skipped: adults have no waiver. | |
+| 1265 | Tick the people, choose the form, then mark it. A scan counts toward their registration being complete; the signed paper comes later by mail. | |
+| 1266 | their registration being complete; the signed paper comes later | |
+| 1286 | Mark not received | |
+| 1295 | Keeps their sign-in and roles; not counted or billed | |
+| 1306 | Scanned forms folder ↗ | |
+| 1308 | Shared with this chapter's sponsors. | |
+| 1309 | Upload a scan of every signed waiver and medical form here. | |
+| 1345 | Un-waive sheet | |
+| 1381 | They can be restored later, and the roster keeps their row. | |
+| 1382 | Leave them on | |
+| 1408 | Issue a new code for {…}? | |
+| 1409 | Their old code, and every device signed in with it, stop working immediately — so you will need to give them the new sheet. | |
+| 1410 | immediately — so you will need to give them the new sheet. | |
+| 1411 | Issue a new code | |
+| 1417 | New code for {…} | |
+| 1418 | New login token | |
+| 1419 | tabula__code mono | |
+| 1421 | This is the only time this code is shown. Print the new sheet now and give it to {…}. | |
+| 1422 | give it to {…}. | |
+| 1424 | Print their new sheet | |
+| 1495 | The PDF did not build | |
+| 1509 | The print window was blocked | |
+| 1510 | Your browser stopped this page opening a new tab. Allow pop-ups for this site, then try again. | |
+| 1511 | Allow pop-ups for this site, then try again. | |
+| 1514 | <p style="font:14px system-ui;padding:2rem">Preparing…</p> | |
+
+### `frontend/public/js/pages/scans.js`
+
+| Line | Current text | Your version |
+|---|---|---|
+| 17 | Counting files in each folder | |
+| 41 | Each chapter's folder in Google Drive, shared with its sponsors. Chapters with no files yet come first. Mark forms received on each chapter's roster. | |
+| 42 | Chapters with no files yet come first. Mark forms received on each | |
+| 47 | Could not count files: {…} | |
+| 51 | Set up {…} missing {…} | |
+| 52 | Share every folder again | |
+| 58 | Copy sponsor emails ({…} with no files) | |
+| 66 | an address Drive would not share with (shown in red). Usually | |
+| 67 | it is not a Google account; ask the sponsor for one that is, | |
+| 68 | and change their sign-in email. | |
+| 91 | Could not share | |
+| 94 | No sponsor email | |
+| 106 | Scanned-forms folders | |
+| 113 | Working on {…} ({…} of {…})… | |
+| 119 | {…}: could not share with {…} | |
+| 127 | Some folders need attention | |
+| 136 | {…} addresses, ready to paste into Bcc. | |
+| 137 | ready to paste into Bcc. | |
+| 139 | Copy these by hand | |
 
 ### `frontend/public/js/pages/schedule.js`
 
@@ -1551,30 +1606,30 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 |---|---|---|
 | 56 | small muted photo-description | |
 | 69 | Loading the schedule | |
-| 78 | What happens at convention, and where. Times are California time. If something moves, this page is where it changes first. | |
-| 79 | If something moves, this page is where it changes first. | |
+| 78 | What happens at convention, and where. If something moves, it changes here first. | |
+| 79 | changes here first. | |
 | 89 | Search, like “Frisbee” or “Auditorium” | |
 | 90 | Search the schedule | |
 | 100 | Edit the schedule | |
 | 118 | Nothing is scheduled yet | |
-| 119 | The schedule is posted here as it is settled. Check back closer to convention. | |
-| 125 | Nothing on the schedule mentions that. Clear the search to see all of it. | |
-| 156 | Loading the schedule | |
-| 164 | Edit the schedule | |
-| 166 | Everything here is what delegates read on the Schedule page. Untick “Show on the schedule” to keep an entry back until it is ready. Heats and games the Athletics Director sets appear on their own; change those on the Athletics page. | |
-| 167 | “Show on the schedule” to keep an entry back until it is ready. | |
-| 168 | Heats and games the Athletics Director sets appear on their own; | |
-| 169 | change those on the Athletics page. | |
-| 179 | Nothing on the schedule | |
-| 180 | Add the first entry below, like “Opening ceremony”. | |
-| 204 | Set on the Potluck page | |
-| 205 | Set on the Athletics page | |
-| 235 | Anything delegates should know: what to bring, what to wear. | |
-| 253 | Leave empty for a moment, like “Lights out”. | |
-| 260 | Show on the schedule | |
-| 262 | Untick to keep it as a draft only you can see. | |
-| 264 | Add to the schedule | |
-| 302 | It comes off the schedule at once, for everyone. | |
+| 119 | Check back closer to convention. | |
+| 124 | Nothing on the schedule mentions that. Clear the search to see all of it. | |
+| 155 | Loading the schedule | |
+| 163 | Edit the schedule | |
+| 165 | Everything here is what delegates read on the Schedule page. Untick “Show on the schedule” to keep an entry back until it is ready. Heats and games the Athletics Director sets appear on their own; change those on the Athletics page. | |
+| 166 | “Show on the schedule” to keep an entry back until it is ready. | |
+| 167 | Heats and games the Athletics Director sets appear on their own; | |
+| 168 | change those on the Athletics page. | |
+| 178 | Nothing on the schedule | |
+| 179 | Add the first entry below, like “Opening ceremony”. | |
+| 203 | Set on the Potluck page | |
+| 204 | Set on the Athletics page | |
+| 234 | Anything delegates should know: what to bring, what to wear. | |
+| 252 | Leave empty for a moment, like “Lights out”. | |
+| 259 | Show on the schedule | |
+| 261 | Untick to keep it as a draft only you can see. | |
+| 263 | Add to the schedule | |
+| 301 | It comes off the schedule at once, for everyone. | |
 
 ### `frontend/public/js/pages/signin.js`
 
@@ -1587,36 +1642,36 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 | 172 | On your registration sheet, or shown once when you joined your chapter. Case does not matter, and you can paste the whole thing into the first box. | |
 | 173 | chapter. Case does not matter, and you can paste the whole thing | |
 | 174 | into the first box. | |
-| 186 | Scan the square code on your sheet with your phone camera and you will not need to type anything at all. | |
-| 187 | will not need to type anything at all. | |
-| 189 | Students and adults | |
-| 191 | Your sponsor gives you your chapter's join code once your signed paper forms are turned in. | |
-| 192 | paper forms are turned in. | |
-| 193 | Join your chapter | |
-| 194 | and you get a login token of your own. | |
-| 196 | Lost your login token? | |
-| 198 | Your sponsor can issue a new one. The old one stops working the moment they do. | |
-| 199 | moment they do. | |
-| 203 | Enter your login token. You will stay signed in on this device. | |
-| 208 | Your login token comes by email from a Registration Chair, after your chapter has started Convention registration on the | |
-| 209 | your chapter has started Convention registration on the | |
-| 212 | and is confirmed in good standing. Questions about standing go to Ms. Masoni at | |
-| 217 | It comes from state@uhsjcl.org within 24 hours of that step, with your login token and your chapter's join code. Nothing after 24 hours (and nothing in spam)? state@uhsjcl.org | |
-| 218 | your login token and your chapter's join code. Nothing after 24 | |
-| 219 | hours (and nothing in spam)? state@uhsjcl.org | |
-| 221 | Each time you sign in on a new device we also email you a six-digit code from the same address. Add state@uhsjcl.org to your contacts, or ask your school to allow it, so the code is not filtered out. | |
-| 222 | code from the same address. Add state@uhsjcl.org to your contacts, | |
-| 223 | or ask your school to allow it, so the code is not filtered out. | |
-| 226 | Using a shared computer? Sign out when you are finished. The button is in the bar at the top of every page. | |
-| 227 | is in the bar at the top of every page. | |
-| 229 | Convention President sign-in | |
-| 259 | Convention President sign-in | |
-| 261 | For the Convention Presidents, to set up the site each year: what the public sees, the host chapters, and the board. | |
-| 262 | public sees, the host chapters, and the board. | |
-| 264 | A six-digit code goes to the Convention Presidents' shared address (conventionpresident@cajcl.org). Everyone else signs in with their own login token. | |
-| 265 | (conventionpresident@cajcl.org). Everyone else signs in with their | |
-| 266 | own login token. | |
-| 270 | Sign in with a login token | |
+| 188 | Scan the square code on your sheet with your phone camera and you will not need to type anything at all. | |
+| 189 | will not need to type anything at all. | |
+| 191 | Students and adults | |
+| 193 | Your sponsor gives you your chapter's join code once your signed forms are in. | |
+| 194 | forms are in. | |
+| 195 | Join your chapter | |
+| 196 | and you get a login token of your own. | |
+| 198 | Lost your login token? | |
+| 200 | Your sponsor can issue a new one. The old one stops working the moment they do. | |
+| 201 | moment they do. | |
+| 205 | Enter your login token. You will stay signed in on this device. | |
+| 210 | Your login token comes by email from a Registration Chair, after your chapter has started Convention registration on the | |
+| 211 | your chapter has started Convention registration on the | |
+| 214 | and is confirmed in good standing. Questions about standing go to Ms. Masoni at | |
+| 219 | It comes from state@uhsjcl.org within 24 hours of that step, with your login token and your chapter's join code. Nothing after 24 hours (and nothing in spam)? state@uhsjcl.org | |
+| 220 | your login token and your chapter's join code. Nothing after 24 | |
+| 221 | hours (and nothing in spam)? state@uhsjcl.org | |
+| 223 | Each time you sign in on a new device we also email you a six-digit code from the same address. Add state@uhsjcl.org to your contacts, or ask your school to allow it, so the code is not filtered out. | |
+| 224 | code from the same address. Add state@uhsjcl.org to your contacts, | |
+| 225 | or ask your school to allow it, so the code is not filtered out. | |
+| 228 | Using a shared computer? Sign out when you are finished. The button is in the bar at the top of every page. | |
+| 229 | is in the bar at the top of every page. | |
+| 231 | Convention President sign-in | |
+| 261 | Convention President sign-in | |
+| 263 | For the Convention Presidents, to set up the site each year: what the public sees, the host chapters, and the board. | |
+| 264 | public sees, the host chapters, and the board. | |
+| 266 | A six-digit code goes to the Convention Presidents' shared address (conventionpresident@cajcl.org). Everyone else signs in with their own login token. | |
+| 267 | (conventionpresident@cajcl.org). Everyone else signs in with their | |
+| 268 | own login token. | |
+| 272 | Sign in with a login token | |
 
 ### `frontend/public/js/pages/sitepages.js`
 
@@ -1695,9 +1750,9 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 32 | Nobody matches that. | |
-| 53 | {…} more. Type more of the name or number. | |
-| 68 | Sponsors, chaperones and SCL members. For emergencies; every search is logged. | |
+| 34 | Nobody matches that. | |
+| 55 | {…} more. Type more of the name or number. | |
+| 70 | Sponsors, chaperones and SCL members. For emergencies; every search is logged. | |
 
 ### `frontend/public/js/potluck.js`
 
@@ -1718,9 +1773,9 @@ Each row is one paragraph. The *title* is the heading (or the email subject).
 
 | Line | Current text | Your version |
 |---|---|---|
-| 288 | There are {…} things to fix | |
-| 454 | You have {…}. Leave this page and lose them? | |
-| 571 | That did not work | |
+| 319 | There are {…} things to fix | |
+| 502 | You have {…}. Leave this page and lose them? | |
+| 619 | That did not work | |
 
 ### `frontend/public/js/verify.js`
 

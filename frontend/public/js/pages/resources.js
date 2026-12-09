@@ -53,7 +53,7 @@ const RESOURCES = [
   {
     name: "Certamen practice",
     where: "on this site",
-    href: "#/certamen",
+    href: "certamen/",
     internal: true,
     what: "Tossups read a word at a time. Opens once your activity sheet is "
         + "in; every right answer is a point for your chapter.",

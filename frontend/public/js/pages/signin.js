@@ -175,6 +175,8 @@ export async function signInPage(host) {
       el("div", { class: "btn-row" }, submit),
       status,
     );
+    // The first box is where every sign-in starts: put the cursor there.
+    if (!error) requestAnimationFrame(() => { if (boxes[0]) boxes[0].focus(); });
 
     add(host, el("section", { class: "with-rail" },
       // Each heading and its text are ONE element. On a phone the rail becomes
@@ -189,7 +191,7 @@ export async function signInPage(host) {
           el("p", { class: "label label--ink" }, "Students and adults"),
           el("p", { class: "small muted" },
             "Your sponsor gives you your chapter's join code once your signed "
-            + "paper forms are turned in. ",
+            + "forms are in. ",
             el("a", { href: "#/join" }, "Join your chapter"),
             " and you get a login token of your own.")),
         el("div", { class: "rail__item" },

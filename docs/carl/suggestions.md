@@ -17,20 +17,26 @@ deserve a look from someone who is (see W5 and W6).
 
 ### Must
 
-**P1. Say which information is collected online and which only on paper.**
+**P1. Say which information is collected on the website and which on paper.**
 The list in section 1 mixes the two. A parent reading "medical conditions,
 medication, allergies" and "emergency contact" next to "websites" will assume
-it is online. For 2027 it is not. Suggested split:
+they are typed into a website. For 2027 they are not. Suggested split:
 
-> *On paper only (Medical Form and Waiver, mailed by the sponsor, never scanned
-> or entered into any website):* medical conditions, medications, allergies,
-> emergency contacts, parent/guardian signatures.
+> *On the paper forms (Medical Form and Waiver), mailed by the sponsor with a
+> scan kept in the chapter's private Google Drive folder, and never typed into
+> any website:* medical conditions, medications, allergies, emergency contacts,
+> parent/guardian signatures.
 >
 > *On the convention website:* for students, name, chapter, grade, Latin level,
 > meal preference, event and test choices, and any contest entries or photos
 > they submit (no student email, phone number or address); for adults, name,
 > chapter, role, email, phone number, meal preference and volunteer
 > availability; for chapters, payments received.
+
+*Update, 8 December 2026:* sponsors will again scan the signed forms into a
+Drive folder for their chapter, as in past years. The waiver already allows
+the convention to collect these forms, so the waiver needs no change; only
+this sentence of the policy should mention the scans.
 
 **P2. Contact information for students.** Section 1 says email and phone are
 collected "for attendee, parent/guardian, and emergency contact." The website

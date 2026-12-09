@@ -15,6 +15,7 @@ import { add, el, clear, field, input, select, button, errorSummary, table,
          localDate, loadingRows, guardUnsaved, ask, check,
          tell, closeOnBackdropClick } from "../ui.js";
 import { state, route, adopt, hasScope } from "../main.js";
+import { announcementsPanel } from "../announcements.js";
 
 export async function adminPage(host) {
   let tab = "site";
@@ -575,100 +576,7 @@ export async function adminPage(host) {
   /* -------------------------------------------------------------------- */
 
   async function renderAnnouncements() {
-    const body = el("textarea", { placeholder:
-      "Certamen has moved to the gym. Follow the signs from the quad." });
-    const level = el("select", {},
-      el("option", { value: "info" }, "Notice"),
-      el("option", { value: "warning" }, "Important"),
-      el("option", { value: "critical" }, "Urgent"));
-    const until = input({ type: "date" });
-
-    add(host, 
-      el("section", { class: "panel" },
-        el("h2", {}, "Put a banner on every page"),
-        el("p", { class: "muted" },
-          // NOTHING POLLS. There is no background request anywhere on this
-          // site asking whether an announcement has appeared, so a page
-          // already open stays as it is until the person using it does
-          // something. Saying "within seconds" promised a mechanism that does
-          // not exist, which is the worst thing to be wrong about on the one
-          // screen used when something has gone wrong.
-          "For a schedule change, a room change, or anything that cannot wait. "
-          + "It appears at the top of every page for anyone arriving, and for "
-          + "anyone already on the site the next time they move between "
-          + "pages. A page sitting open and untouched will not change on its "
-          + "own — so this reaches people as they use the site, not the "
-          + "instant you save it."),
-        field({ id: "ann-body", label: "What it should say", wide: true,
-                required: true, control: body }),
-        el("div", { class: "grid" },
-          el("div", { class: "span-6" },
-            field({ id: "ann-level", label: "How urgent", control: level })),
-          el("div", { class: "span-6" },
-            field({ id: "ann-until", label: "Take it down after",
-                    help: "Optional. A California date; it disappears at the "
-                        + "end of that day whether or not anyone remembers.",
-                    control: until }))),
-        el("div", { class: "btn-row" },
-          button("Publish announcement", {
-            variant: "btn--primary",
-            onclick: async () => {
-              if (!body.value.trim()) { errors = ["Write the announcement first."]; render(); return; }
-              try {
-                await api.post("/admin/announcements", {
-                  body_md: body.value, level: level.value, active: true,
-                  ends_at: until.value || null });
-                message = until.value
-                  ? `Published. It comes down after ${until.value}.`
-                  : "Published. It stays up until you take it down.";
-                render();
-              } catch (error) { errors = [error.message]; render(); }
-            },
-          }))),
-      el("p", { class: "small muted", style: "margin-top:1rem" },
-        "If the server is down entirely, edit ",
-        el("a", {
-          href: "https://github.com/tech-ovo/CAJCL-2027/edit/main/frontend/public/announcement.json",
-          target: "_blank", rel: "noreferrer",
-        }, "announcement.json"),
-        " on GitHub and commit it. That file is the second layer: it is part " +
-        "of the site itself, so it shows even with nothing running behind it."));
-
-    const existing = await api.get("/admin/announcements");
-    if (existing.announcements.length) {
-      add(host, el("h2", {}, "Recent announcements"),
-        table([
-          { key: "body_md", label: "Message" },
-          { key: "level", label: "Level" },
-          { key: "active", label: "Live",
-            render: (row) => row.active
-              ? el("span", { class: "pill pill--done" }, "On screen")
-              : el("span", { class: "pill" }, "Down") },
-          { key: "ends_at", label: "Comes down",
-            render: (row) => row.ends_at ? localDate(row.ends_at) : "—" },
-          { key: "created_at", label: "Created",
-            render: (row) => localDate(row.created_at) },
-          { key: "actions", label: "Actions",
-            render: (row) => button(row.active ? "Take down" : "Put back up", {
-              variant: row.active ? "btn--small btn--danger" : "btn--small",
-              onclick: async (event) => {
-                event.target.disabled = true;
-                try {
-                  await api.post(`/admin/announcements/${row.id}/active`,
-                                 { active: !row.active });
-                  message = row.active
-                    ? "Taken down. It is gone from every page."
-                    : "Back up on every page.";
-                  render();
-                } catch (error) {
-                  event.target.disabled = false;
-                  errors = [error.message];
-                  render();
-                }
-              },
-            }) },
-        ], existing.announcements, { caption: "Announcements" }));
-    }
+    await announcementsPanel(host);
   }
 
   /* -------------------------------------------------------------------- */
@@ -728,6 +636,12 @@ export async function adminPage(host) {
               render: (row) => cell(row, "roles",
                 (row.role_names || "").split(",").filter(Boolean).join(", ")
                   || "—") },
+            // Not coming: keeps sign-in and roles, leaves every count, meal,
+            // invoice and name tag, and has no Registration tab.
+            { key: "attending", label: "Attending",
+              render: (row) => row.attending === 0
+                ? el("span", { class: "pill" }, "Not attending")
+                : el("span", { class: "muted" }, "Yes") },
             { key: "actions", label: "Actions",
               render: (row) => el("span",
                 { style: "display:flex;gap:.5rem;flex-wrap:wrap" },
@@ -747,6 +661,20 @@ export async function adminPage(host) {
                 button("Sign-in email", {
                   variant: "btn--small btn--quiet",
                   onclick: () => setSignInEmail(row),
+                }),
+                button(row.attending === 0 ? "Attending" : "Not attending", {
+                  variant: "btn--small btn--quiet",
+                  onclick: async () => {
+                    try {
+                      await api.post(`/admin/people/${row.id}/attending`,
+                                     { attending: row.attending === 0 });
+                      message = row.attending === 0
+                        ? `${row.first_name} ${row.last_name} is attending again.`
+                        : `${row.first_name} ${row.last_name} is marked not `
+                          + "attending. They keep their sign-in and roles.";
+                    } catch (error) { errors = [error.message]; }
+                    render();
+                  },
                 })) },
           ], board.people, { caption: "Board members and their roles" })
         : el("p", { class: "muted" }, "Nobody has been given a role yet."),
@@ -781,7 +709,8 @@ export async function adminPage(host) {
     const key = input({ placeholder: "colloquia_chair" });
     const name = input({ placeholder: "Colloquia Chair" });
     const scopes = ["registration", "academics", "awards", "sponsor",
-                    "delegate", "chapter", "judge", "activities", "athletics", "logistics", "*"];
+                    "delegate", "chapter", "judge", "activities", "athletics", "logistics",
+                    "board", "*"];
     const chosen = new Set();
 
     add(host, 
@@ -1099,6 +1028,7 @@ export async function adminPage(host) {
       activities: "Runs the photo contest: its categories, and every photo with whose it is.",
       athletics: "Runs Olympika: its events, every sign-up with a name, heats, brackets and results.",
       logistics: "Keeps the master convention schedule. Sees no people.",
+      board: "Signup counts (no names) and the announcement banner.",
     }[scope] || "";
   }
 
@@ -1340,13 +1270,23 @@ export async function adminPage(host) {
   async function backupPanel() {
     const panel = el("section", { class: "panel", style: "margin-bottom:1.5rem" },
       el("h2", {}, "Backups"), loadingRows(2, "Loading backups"));
-    api.get("/admin/backups").then((data) => {
+
+    function draw(data, problem) {
       clear(panel);
-      const result = el("div", { "aria-live": "polite" });
+      const columns = [
+        { key: "name", label: "File",
+          render: (row) => row.url
+            ? el("a", { href: row.url, target: "_blank", rel: "noreferrer" }, row.name)
+            : row.name },
+        { key: "taken_at", label: "Taken",
+          render: (row) => localDate(row.taken_at, { withTime: true }) },
+        { key: "size", label: "Size", num: true,
+          render: (row) => row.size ? `${Math.ceil(row.size / 1024)} KB` : "—" },
+      ];
       add(panel,
         el("h2", {}, "Backups"),
         el("p", { class: "muted" },
-          `A full copy of the database goes to Google Drive (Backups) every night `
+          "A full copy of the database goes to Google Drive (Backups) every night "
           + `and is kept for ${data.keep_days} days. It contains names and contact `
           + "details: never share that folder. To restore one, see "
           + "docs/RUNBOOK.md."),
@@ -1354,29 +1294,30 @@ export async function adminPage(host) {
           ? `Last backup: ${localDate(data.last_at, { withTime: true })}.`
           : "No backup yet."),
         data.error ? errorSummary([data.error]) : null,
+        problem ? errorSummary([problem]) : null,
         data.backups.length
-          ? table([
-              { key: "name", label: "File" },
-              { key: "taken_at", label: "Taken",
-                render: (row) => localDate(row.taken_at, { withTime: true }) },
-              { key: "size", label: "Size", num: true,
-                render: (row) => row.size ? `${Math.ceil(row.size / 1024)} KB` : "—" },
-            ], data.backups, { caption: "Backups in Drive" })
+          ? table(columns, data.backups, { caption: "Backups in Drive" })
           : null,
         el("div", { class: "btn-row" },
           button("Back up now", {
             onclick: async () => {
-              clear(result);
               try {
                 const made = await api.post("/admin/backups", {});
-                add(result, el("p", {}, `Saved ${made.name}.`));
+                // The new file goes to the top of the table, with its link.
+                data.backups = [{ name: made.name, taken_at: made.taken_at,
+                                  size: made.bytes, url: made.url },
+                                ...data.backups];
+                data.last_at = made.taken_at;
+                draw(data, null);
               } catch (error) {
-                add(result, errorSummary([error.message]));
+                draw(data, error.message);
               }
             },
-          })),
-        result);
-    }).catch((error) => { clear(panel); add(panel, errorSummary([error.message])); });
+          })));
+    }
+
+    api.get("/admin/backups").then((data) => draw(data, null))
+      .catch((error) => { clear(panel); add(panel, errorSummary([error.message])); });
     return panel;
   }
 
@@ -1394,93 +1335,95 @@ export async function adminPage(host) {
     const until = warm.warm_until ? new Date(warm.warm_until) : null;
     const isWarm = !!until && until.getTime() > Date.now();
 
-    add(host, 
+    // Two columns, each a stack, so a tall block on one side does not push
+    // the next block on the other side down to meet it.
+    add(host,
       el("section", { class: "grid" },
-        el("div", { class: "span-6" },
-          el("h2", {}, "Keep the server warm"),
-          el("p", { class: "muted" },
-            "The server sleeps when nobody is using it, which is what keeps it " +
-            "free. Before a live event, keep it awake so nobody waits."),
-          el("dl", { class: "detail" },
-            el("dt", {}, "Right now"),
-            el("dd", {}, isWarm
-              ? el("span", {},
-                  el("span", { class: "pill pill--done" }, "Awake"),
-                  el("span", { class: "small muted" },
-                    ` until ${localDate(warm.warm_until, { withTime: true })}`))
-              : el("span", { class: "pill" }, "Sleeping when idle"))),
-          field({ id: "warm-hours", label: "Keep warm for", help: "Hours from now.",
-                  control: hours }),
-          el("div", { class: "btn-row" },
-            button("Keep warm", {
-              variant: "btn--primary",
-              onclick: async () => {
-                await api.put("/admin/warm", { hours: Number(hours.value) });
-                message = `Containers will stay warm for ${hours.value} hours.`;
-                render();
-              },
-            }),
-            // Only offered when there is something to stop. Pressing it while
-            // the server is already sleeping did nothing and looked broken.
-            isWarm
-              ? button("Let it sleep", {
-                  onclick: async () => {
-                    await api.put("/admin/warm", { hours: 0 });
-                    message = "Containers will sleep when idle.";
-                    render();
-                  },
-                })
-              : null)),
+        el("div", { class: "span-6 stack" },
+          el("div", {},
+            el("h2", {}, "Keep the server warm"),
+            el("p", { class: "muted" },
+              "The server sleeps when nobody is using it, which is what keeps it " +
+              "free. Before a live event, keep it awake so nobody waits."),
+            el("dl", { class: "detail" },
+              el("dt", {}, "Right now"),
+              el("dd", {}, isWarm
+                ? el("span", {},
+                    el("span", { class: "pill pill--done" }, "Awake"),
+                    el("span", { class: "small muted" },
+                      ` until ${localDate(warm.warm_until, { withTime: true })}`))
+                : el("span", { class: "pill" }, "Sleeping when idle"))),
+            field({ id: "warm-hours", label: "Keep warm for", help: "Hours from now.",
+                    control: hours }),
+            el("div", { class: "btn-row" },
+              button("Keep warm", {
+                variant: "btn--primary",
+                onclick: async () => {
+                  await api.put("/admin/warm", { hours: Number(hours.value) });
+                  message = `The server will stay awake for ${hours.value} hours.`;
+                  render();
+                },
+              }),
+              // Only offered when there is something to stop.
+              isWarm
+                ? button("Let it sleep", {
+                    onclick: async () => {
+                      await api.put("/admin/warm", { hours: 0 });
+                      message = "The server will sleep when idle.";
+                      render();
+                    },
+                  })
+                : null)),
 
-        el("div", { class: "span-6" },
-          el("h2", {}, "Database quota"),
-          el("p", { class: "muted" },
-            "Exceeding the read quota does not slow the site down — it stops "
-            + "answering, and no amount of money fixes that during a "
-            + "convention. This is the early warning."),
-          quotaBlock(),
-          el("p", { class: "small muted" },
-            "Reads are the one to watch. A row read is a row SCANNED, not a "
-            + "row returned, which is why every list on this site is one "
-            + "indexed query and no total is ever counted live."),
+          el("div", {},
+            el("h2", {}, "Impersonate someone"),
+            el("p", { class: "muted" },
+              "See the site exactly as another person does, read-only. To make "
+              + "changes as them, use Edit on their chapter's roster instead. "
+              + "Both names appear in a banner on every page and in the log."),
+            impersonateForm()),
 
-          el("hr", { class: "rule" }),
-          el("h2", {}, "Connections"),
-          el("p", { class: "muted" },
-            "Opening a connection to the database costs a handshake, and a "
-            + "page that opens two waits twice. They are kept open and reused "
-            + "instead."),
-          connectionBlock(warm.connections)),
+          el("div", {},
+            el("h2", {}, "Export everything"),
+            el("p", { class: "muted" },
+              "Downloads immediately. The full files contain names and contact "
+              + "details; the anonymised ones do not, and are the ones you can "
+              + "share or hand to someone helping out."),
+            el("div", { class: "btn-row" },
+              button("Full SQL", { onclick: () => download("sql", false) }),
+              button("Full Excel", { onclick: () => download("xlsx", false) }),
+              button("Anonymised SQL", { variant: "btn--quiet",
+                                         onclick: () => download("sql", true) }),
+              button("Anonymised Excel", { variant: "btn--quiet",
+                                           onclick: () => download("xlsx", true) })))),
 
-        el("div", { class: "span-6" },
-          el("h2", {}, "Impersonate someone"),
-          el("p", { class: "muted" },
-            "Open a read-only view of exactly what another person sees. You will " +
-            "be asked for your own code, and both names appear in a banner on " +
-            "every page and in the log."),
-          impersonateForm(),
+        el("div", { class: "span-6 stack" },
+          el("div", {},
+            el("h2", {}, "Database quota"),
+            el("p", { class: "muted" },
+              "Going over the read quota does not slow the site down: it stops "
+              + "answering. This is the early warning."),
+            quotaBlock(),
+            el("p", { class: "small muted", style: "margin-top:var(--space-4)" },
+              "Reads are the one to watch. A row read is a row scanned, not a "
+              + "row returned, which is why every list on this site is one "
+              + "indexed query.")),
 
-          el("hr", { class: "rule" }),
-          el("h2", {}, "Export everything"),
-          el("p", { class: "muted" },
-            "Downloads immediately. The full files contain names and guardian " +
-            "contact details; the anonymised ones do not, and are the ones you " +
-            "can share or hand to someone helping out."),
-          el("div", { class: "btn-row" },
-            button("Full SQL", { onclick: () => download("sql", false) }),
-            button("Full Excel", { onclick: () => download("xlsx", false) }),
-            button("Anonymised SQL", { variant: "btn--quiet",
-                                       onclick: () => download("sql", true) }),
-            button("Anonymised Excel", { variant: "btn--quiet",
-                                         onclick: () => download("xlsx", true) })),
+          el("div", {},
+            el("h2", {}, "Connections"),
+            el("p", { class: "muted" },
+              "Database connections are kept open and reused, so a page does "
+              + "not wait for a new handshake."),
+            connectionBlock(warm.connections)),
 
-          el("hr", { class: "rule" }),
-          el("h2", {}, "Sample data"),
+          // Only while the database is flagged as demonstration data.
           state.demoMode
             ? el("div", {},
+                el("h2", {}, "Sample data"),
                 el("p", { class: "muted" },
-                  "This database holds invented data. Resetting rebuilds it " +
-                  "exactly as it started — useful after trying something out."),
+                  "This database holds demonstration data. Resetting rebuilds it "
+                  + "as it started, empties every chapter's scanned-forms folder "
+                  + "and deletes the backups."),
                 el("div", { class: "btn-row" },
                   button("Rebuild sample data", {
                     variant: "btn--danger",
@@ -1488,20 +1431,19 @@ export async function adminPage(host) {
                       const ok = await check({
                         title: "Erase everything and rebuild the "
                                + "demonstration data?",
-                        body: "This drops every table. It is only possible "
-                              + "because this database is flagged as "
-                              + "demonstration data.",
+                        body: "This drops every table, trashes the scanned-forms "
+                              + "folders and deletes every backup. Board members "
+                              + "are added back from board.json with new login "
+                              + "tokens.",
                         confirmLabel: "Erase and rebuild", danger: true,
                       });
                       if (!ok) return;
                       await api.post("/admin/demo/reset", {});
-                      message = "Sample data rebuilt. New codes were issued.";
+                      message = "Sample data rebuilt. New login tokens were issued.";
                       render();
                     },
                   })))
-            : el("p", { class: "muted" },
-                "This database is not flagged as demonstration data, so the " +
-                "reset is disabled."))));
+            : null)));
   }
 
   /* HOW TO READ THIS PANEL, in one line, because a number with no expectation
@@ -1625,28 +1567,31 @@ export async function adminPage(host) {
   }
 
   function impersonateForm() {
-    const personId = input({ type: "number", placeholder: "Person ID" });
-    const code = input({ class: "mono", placeholder: "Your own code" });
+    // Text, not a number field: "01005" must keep its leading zero, because
+    // the first two digits are the chapter.
+    const personId = input({ inputmode: "numeric", class: "mono",
+                             placeholder: "e.g. 01005" });
+    const code = input({ class: "input--secret mono", spellcheck: "false" });
 
     return el("div", {},
-      field({ id: "imp-person", label: "Person ID", control: personId,
+      field({ id: "imp-person", label: "Person number", control: personId,
               help: "The number printed on their sheet." }),
-      field({ id: "imp-code", label: "Re-enter your own code", control: code,
-              help: "Proves it is you at the keyboard, not someone who found " +
-                    "your laptop unlocked." }),
+      field({ id: "imp-code", label: "Your own login token", control: code,
+              help: "Proves it is you at the keyboard." }),
       el("div", { class: "btn-row" },
         button("View as this person", {
           onclick: async () => {
             errors = [];
             try {
               const result = await api.post("/auth/impersonate", {
-                target_person_id: Number(personId.value),
-                admin_code: code.value,
+                target_person_id: personId.value.trim(),
+                admin_code: code.value.trim(),
               });
-              // Keep the admin's own session so ending impersonation returns to
-              // it rather than signing them out.
+              // Keep the admin's own session so Stop returns to it, here.
               api.adminToken.set(api.token.get());
               api.token.set(result.token);
+              try { sessionStorage.setItem("impersonation.return", "#/admin"); }
+              catch (ignored) { /* private mode */ }
               state.me = null;
               location.hash = "#/";
               location.reload();

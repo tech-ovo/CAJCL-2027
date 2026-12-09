@@ -52,7 +52,7 @@ export function joinCodePanel({ school, reload, print, forChair = false,
         "This chapter has no join code yet. Make one and students can register "
         + "themselves, without you pasting a roster first."),
       el("div", { class: "btn-row" },
-        button("Make a join code", {
+        button("Make join code", {
           variant: "btn--primary",
           onclick: async () => { if (await post("/sponsor/join/code", {})) await reload(); },
         })));

@@ -55,13 +55,18 @@ ACTIVITY_SCOPES = frozenset({"activities"})
 # chapter of everyone entered in Olympika, and the Logistics chair keeps the
 # master schedule, which names nobody. Neither reaches a roster.
 CONVENTION_SCOPES = frozenset({"athletics", "logistics"})
+# Every board member (migration 006): counts of activity-sheet choices with no
+# names, and announcements. Global so the emailed sign-in code applies; it
+# reaches no roster.
+BOARD_SCOPES = frozenset({"board"})
 ALL_SCOPES = (ADMIN_SCOPES | IDENTITY_SCOPES | JUDGING_SCOPES | ACTIVITY_SCOPES
-              | CONVENTION_SCOPES)
+              | CONVENTION_SCOPES | BOARD_SCOPES)
 # Every global scope: the accounts that can see people outside their own
 # record. These, and `sponsor`, are asked for an emailed code when signing in
 # (backend/lib/twofactor.py). queries/roster.sql `signs_in_with_email`
 # repeats this list.
-GLOBAL_SCOPES = ADMIN_SCOPES | JUDGING_SCOPES | ACTIVITY_SCOPES | CONVENTION_SCOPES
+GLOBAL_SCOPES = (ADMIN_SCOPES | JUDGING_SCOPES | ACTIVITY_SCOPES | CONVENTION_SCOPES
+                 | BOARD_SCOPES)
 TWO_FACTOR_SCOPES = GLOBAL_SCOPES | {"sponsor"}
 
 
@@ -261,8 +266,8 @@ def require_writable(principal: Principal) -> None:
     """Impersonation sessions are read-only unless explicitly toggled."""
     if principal.is_impersonating and not principal.impersonation_can_write:
         raise ReadOnlySession(
-            "this is a read-only impersonation session. Turn on editing in the "
-            "banner if you really need to make a change as this person."
+            "This is a read-only view. To make changes, stop and choose Edit "
+            "beside them on their chapter's roster."
         )
 
 
@@ -610,6 +615,7 @@ def revoke_session(tx: Tx, principal: Principal, session_id: int) -> None:
 def start_impersonation(
     tx: Tx, admin: Principal, target_person_id: int, admin_code: str,
     *, ip: str | None = None, user_agent: str | None = None,
+    can_write: bool = False,
 ) -> tuple[str, Principal]:
     """Open a read-only view of exactly what another person sees.
 
@@ -619,28 +625,41 @@ def start_impersonation(
     explicitly toggled, shows a permanent banner naming both identities, and
     never reveals the target's code.
     """
-    require_scope(admin, "*")
+    # `*` may open anyone. A Registration Chair may open (and edit as) the
+    # people in chapters -- delegates, sponsors, chaperones -- but never
+    # somebody holding a global scope, which would be a way to borrow it.
+    if "*" not in admin.scopes and "registration" not in admin.scopes:
+        raise ForbiddenError("This needs an administrator or a Registration Chair.")
     if admin.is_impersonating:
-        raise ForbiddenError("you are already impersonating someone")
+        raise ForbiddenError("You are already signed in as someone else.")
 
     # Step-up. Proves the person at the keyboard is the admin, not someone who
     # walked up to an unlocked laptop -- which is the exact scenario that makes
     # an impersonation feature dangerous.
+    # 403, not 401: a 401 tells the browser its session is over, and a typo
+    # here must not sign the chair out.
     pepper = _pepper()
     if not codes.is_well_formed(admin_code):
-        raise AuthError("Re-enter your own code to confirm.")
+        raise ForbiddenError("Type your own login token to confirm.")
     check = tx.one("auth.person_by_code_hmac",
                    (codes.code_hmac(codes.normalize(admin_code), pepper),))
     if check is None or check["id"] != admin.person_id:
-        raise AuthError("That is not your code.")
+        raise ForbiddenError("That is not your login token.")
 
     target = tx.one("people.get", (target_person_id,))
     if target is None:
-        raise ForbiddenError("no such person")
+        raise ForbiddenError("No such person. Use the number printed on their "
+                             "sheet (for example 01005).")
+    if target["id"] == admin.person_id:
+        raise ForbiddenError("That is you.")
+    if "*" not in admin.scopes:
+        theirs = {r["scope"] for r in tx.all("auth.scopes_for_person", (target["id"],))}
+        if theirs & GLOBAL_SCOPES:
+            raise ForbiddenError("Only an administrator can sign in as a board member.")
 
     token = secrets.token_urlsafe(32)
     session_id = tx.insert("auth.session_create", (
-        target["id"], hash_token(token), admin.person_id, 0,
+        target["id"], hash_token(token), admin.person_id, 1 if can_write else 0,
         clock.now_iso(), clock.now_iso(),
         clock.plus_minutes(IMPERSONATION_MINUTES),
         (user_agent or "")[:200], hash_ip(ip),
@@ -651,11 +670,12 @@ def start_impersonation(
         impersonator={"id": admin.person_id,
                       "first_name": admin.first_name,
                       "last_name": admin.last_name},
-        can_write=False,
+        can_write=can_write,
     )
     tx.audit(
         "impersonation.start",
-        f"{admin.display_name} started viewing the site as "
+        f"{admin.display_name} started "
+        f"{'editing' if can_write else 'viewing'} the site as "
         f"{principal.display_name} ({principal.school_name}).",
         actor_person_id=target["id"],
         impersonator_person_id=admin.person_id,

@@ -97,9 +97,9 @@ Exceeding Turso read limits yields an unrecoverable `BLOCKED` status. To guarant
 ## 6. Google Apps Script Bridge Architecture
 
 Google Apps Script acts as an isolated puppet for convention Google Drive interactions:
-- **Operations Supported:** `upload`, `fetch`, `list`, `mkdir`, `trash`.
+- **Operations Supported:** `upload`, `fetch`, `list`, `mkdir`, `trash`, `convert`, `send`, `share`, `unshare`, `count`.
 - **Cryptographic Request Signing:** Every RPC call from Modal transmits an HMAC signature over `timestamp.operation.folderId.name.fileId`, validated against a shared secret in Script Properties. Requests older than 5 minutes are rejected.
-- **Physical Document Isolation (Paper Only):** Where contest files and photo contest images will be stored is undecided (Drive is not used for the December launch). Signed medical records and liability waivers remain **strictly on paper**, mailed with the chapter's registration check to University High School c/o Mark Michalak (or brought at check-in for substitutions) — they are **not** scanned or uploaded to Google Drive and never enter the codebase or database.
+- **What lives in Drive:** contest entries, convention photos, site pages, nightly backups (under `drive.contests_root`), and each chapter's scanned waiver and medical forms (under `drive.forms_root`, one folder per chapter shared only with its sponsors; `backend/lib/formsfolder.py`). The site never reads the scans: it records only whether each form's scan and signed paper have arrived. The signed paper is mailed with the chapter's check to University High School c/o Mark Michalak (or brought at check-in for substitutions).
 
 ---
 

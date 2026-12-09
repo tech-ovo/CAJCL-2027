@@ -53,14 +53,25 @@ DELETE FROM adult_role_selections WHERE person_id = ?;
 INSERT INTO adult_role_selections (person_id, item_id, created_at) VALUES (?, ?, ?);
 
 -- name: forms.mark_paper
--- The sponsor's attestation that a signed form was received. Records the
--- attestation ONLY -- no medical information, no file, no Drive pointer.
+-- A Registration Chair's record that the SCAN of a signed form is in the
+-- chapter's Drive folder (`received`, which is what completion counts).
+-- Records the tick ONLY -- no medical information, no file, no Drive pointer.
 INSERT INTO paper_forms (person_id, form_type, received, marked_by_person_id, marked_at)
 VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (person_id, form_type) DO UPDATE SET
   received = excluded.received,
   marked_by_person_id = excluded.marked_by_person_id,
   marked_at = excluded.marked_at;
+
+-- name: forms.mark_paper_original
+-- The same, for the signed ORIGINAL arriving in the mail (migration 006).
+INSERT INTO paper_forms (person_id, form_type, paper_received,
+                         paper_marked_by_person_id, paper_marked_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (person_id, form_type) DO UPDATE SET
+  paper_received = excluded.paper_received,
+  paper_marked_by_person_id = excluded.paper_marked_by_person_id,
+  paper_marked_at = excluded.paper_marked_at;
 
 -- name: forms.chapter_entries_for_school
 SELECT ce.id, ce.item_id, ce.team_label, ce.notes, ce.created_at,
@@ -85,7 +96,7 @@ SELECT id, school_id, item_id, team_label FROM chapter_entries WHERE id = ?;
 -- own sheet, because "am I registered?" is not answered by the online half
 -- alone and a delegate has no other way to find out.
 -- Indexed by the primary key on (person_id, form_type).
-SELECT form_type, received FROM paper_forms WHERE person_id = ?;
+SELECT form_type, received, paper_received FROM paper_forms WHERE person_id = ?;
 
 -- name: forms.own_completeness
 -- Is THIS person's registration finished? One row, by primary key.
@@ -100,7 +111,11 @@ SELECT
   COALESCE(pf_w.received, 0) AS waiver_received,
   COALESCE(pf_m.received, 0) AS medical_received,
   COALESCE(pf_a.received, 0) AS adult_medical_received,
-  p.person_type
+  COALESCE(pf_w.paper_received, 0) AS waiver_paper,
+  COALESCE(pf_m.paper_received, 0) AS medical_paper,
+  COALESCE(pf_a.paper_received, 0) AS adult_medical_paper,
+  fs.status AS form_status,
+  p.person_type, p.attending
 FROM people p
 LEFT JOIN form_submissions fs
        ON fs.person_id = p.id

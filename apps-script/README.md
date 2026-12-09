@@ -45,9 +45,10 @@ and so is a SHA-256 of the message (as `fileId`). See *Email* below.
 
 ## Nothing on paper comes here
 
-Waivers and medical forms are paper only. Sponsors mail them with the chapter's
-check (Convention Book, Step 4); they are never scanned or uploaded, and no part
-of this system has a place to put them.
+Waivers and medical forms are mailed with the chapter's check (Convention Book,
+Step 4). Sponsors also upload scans to their chapter's folder under
+`drive.forms_root`; the script makes those folders and shares them (`share`,
+`unshare`, `count`) but never reads the files.
 
 ## Deploying from GitHub
 
@@ -153,16 +154,14 @@ APPS_SCRIPT_KEY="the-shared-key" \
 python -c "
 from backend.lib.drive import client
 d = client()
-folder = d.mkdir('<FOLDER ID>', '_connection test')
-f = d.upload(folder, 'hello.txt', 'text/plain', b'hello')
-assert d.fetch(f) == b'hello'
-d.trash(f)
+print(len(d.list('<FOLDER ID>')), 'entries')
 print('puppet OK')
 "
 ```
 
-A `_connection test` folder appears in Drive with `hello.txt` in its trash.
-Delete the folder. If it fails, see *When it does not work* below.
+It only reads the folder: nothing is created. (An older version of this step
+made a `_connection test` folder; it is safe to delete.) If it fails, see
+*When it does not work* below.
 
 ### 5. Give the two values to Modal
 

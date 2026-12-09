@@ -47,6 +47,12 @@ export async function privacyPage(host) {
       + "with a caption, and sign-ups for Olympika events and activities. "
       + "Location and camera data are removed from each photo before it is "
       + "stored.",
+      "Paper forms: each signed waiver and medical form is mailed with the "
+      + "chapter's check, and the sponsor also uploads a scan of it to the "
+      + "chapter's own Google Drive folder, in case the mail is lost. That "
+      + "folder is shared only with the chapter's sponsors and the "
+      + "Registration Chairs, is not part of the website, and is deleted with "
+      + "everything else after the convention.",
       "To keep the site secure: a scrambled copy of each login token, and a "
       + "scrambled copy of the visitor's network address. We keep no "
       + "readable record of either."),
@@ -57,8 +63,8 @@ export async function privacyPage(host) {
       + "address), home street addresses, dates of birth, or Social Security "
       + "numbers.",
       "Credit or debit card numbers. Fees are paid by check.",
-      "Health records. Medical forms and signed waivers stay on paper and "
-      + "are never scanned or uploaded."),
+      "Health information typed into the site. Medical forms and waivers "
+      + "are signed on paper (see above)."),
 
     el("h2", {}, "Who can see it"),
     list(
@@ -93,7 +99,8 @@ export async function privacyPage(host) {
 
     el("h2", {}, "When it is deleted"),
     el("p", {},
-      "All names, contact details, uploaded files and photos are deleted on "
+      "All names, contact details, uploaded files, scanned forms and photos "
+      + "are deleted on "
       + "April 12, 2027, 30 days after the convention. We keep only the year, "
       + "badge number, chapter, grade, Latin level and competition "
       + "placements, with no names or contact details. A sponsor can delete "

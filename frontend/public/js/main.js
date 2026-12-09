@@ -46,6 +46,8 @@ import { olympikaPage } from "./pages/olympika.js";
 import { certamenPage } from "./pages/certamen.js";
 import { athleticsPage } from "./pages/athletics.js";
 import { sitePagesPage } from "./pages/sitepages.js";
+import { boardPage } from "./pages/board.js";
+import { scansPage } from "./pages/scans.js";
 
 export const state = {
   me: null,          // /auth/me, or null when signed out
@@ -101,6 +103,10 @@ const ROUTES = [
   [/^\/overview$/,               overviewPage,      { scope: "registration" }],
   [/^\/check-in$/,               checkinPage,       { scope: "registration" }],
   [/^\/dashboard$/,              dashboardPage,     { scope: "registration" }],
+  // Each chapter's scanned-forms folder in Google Drive.
+  [/^\/scanned-forms$/,          scansPage,         { scope: "registration" }],
+  // Signup counts and announcements, for every board member.
+  [/^\/board$/,                  boardPage,         { scope: ["board", "*", "registration", "academics"] }],
   [/^\/entries$/,                academicsPage,     { scope: ["academics", "awards"] }],
   // Pre-convention contests. A delegate enters their own; a chapter enters
   // Publicity, and a chair can open any chapter's page the way they open its
@@ -326,6 +332,20 @@ async function route() {
   }
 
   location.hash = "#/";
+}
+
+/* After a person saves their own sheet: ask again where their registration
+ * stands, so the dot on the Registration tab changes without a reload. */
+export async function refreshOwnStatus() {
+  try {
+    const fresh = await api.get("/auth/me");
+    if (state.me && fresh && fresh.person_id === state.me.person_id) {
+      state.me.registration_state = fresh.registration_state;
+      state.me.registration_complete = fresh.registration_complete;
+      state.me.olympika = fresh.olympika;
+      renderNav();
+    }
+  } catch (ignored) { /* the dot stays as it was until the next page load */ }
 }
 
 async function refreshApproval() {
@@ -558,28 +578,45 @@ function renderNav() {
      * is a tab nobody opens twice. The marker is a dot and the word goes
      * semibold — never colour alone, which is the rule everywhere else here
      * too, and the dot carries a title for anyone hovering. */
-    const ownLink = (href) => {
-      const anchor = link(href, "Registration");
-      if (state.me.registration_complete === false) {
-        anchor.classList.add("nav__todo");
-        add(anchor, el("span", { class: "nav__dot", title: "Not finished",
-                                 "aria-hidden": "true" }));
-        add(anchor, el("span", { class: "visually-hidden" },
-                       " — not finished"));
-      }
+    /* The dot: red while their sheet is not done; grey once it is and a scan
+     * of a form is still to come (nothing for them to do but wait); none when
+     * everything is in. A board member who is not attending has no
+     * Registration tab at all. */
+    const withDot = (anchor, kind, title) => {
+      if (kind === "todo") anchor.classList.add("nav__todo");
+      add(anchor, el("span", { class: kind === "todo" ? "nav__dot" : "nav__dot nav__dot--quiet",
+                               title, "aria-hidden": "true" }),
+          el("span", { class: "visually-hidden" }, ` — ${title.toLowerCase()}`));
       return anchor;
     };
+    const ownLink = (href) => {
+      const anchor = link(href, "Registration");
+      const where = state.me.registration_state;
+      if (where === "not_started" || where === "in_progress") {
+        return withDot(anchor, "todo", "Not finished");
+      }
+      if (where === "forms_missing") return withDot(anchor, "quiet", "Waiting for your forms");
+      return anchor;
+    };
+    const attending = state.me.attending !== false;
 
     if (state.me.person_type === "delegate") {
-      add(nav, ownLink("#/activity-sheet"), link("#/contests", "Contests"),
-          link("#/olympika", "Olympika"), link("#/photos", "Photos"),
-          link("#/certamen", "Certamen"));
+      if (attending) add(nav, ownLink("#/activity-sheet"));
+      add(nav, link("#/contests", "Contests"));
+      // Olympika appears once the Athletics Director opens an event, with a
+      // dot until they have signed up for something.
+      const olympika = state.me.olympika;
+      if (olympika && olympika.open_events > 0) {
+        const anchor = link("#/olympika", "Olympika");
+        add(nav, olympika.signed_up ? anchor : withDot(anchor, "todo", "Sign-ups are open"));
+      }
+      add(nav, link("#/photos", "Photos"), link("certamen/", "Certamen"));
     } else if (state.me.person_type === "adult") {
       // NOT gated on scope. This used to be hidden from anyone holding `*`,
       // on the assumption that an administrator is not an attendee -- but a
       // sponsor with admin rights is very much attending, and their own form
       // sat there reading "Not yet" with no way to reach it.
-      add(nav, ownLink("#/adult-sheet"));
+      if (attending) add(nav, ownLink("#/adult-sheet"));
     }
     if (holdsRole("sponsor")) {
       add(nav, link("#/roster", "Roster"), link("#/invoice", "Invoice"));
@@ -603,6 +640,7 @@ function renderNav() {
       // for what they show: Overview, Chapters, Check-in.
       administrative.push(["#/overview", "Overview"],
                           ["#/dashboard", "Chapters"],
+                          ["#/scanned-forms", "Scans"],
                           ["#/check-in", "Check-in"],
                           ["#/contest-submissions", "Submissions"]);
     }
@@ -627,6 +665,10 @@ function renderNav() {
     }
     if (hasScope("registration") || hasScope("academics")) {
       administrative.push(["#/site-pages", "Pages"]);
+    }
+    // Every board member: how many chose each activity, and announcements.
+    if (hasScope("board")) {
+      administrative.push(["#/board", "Board"]);
     }
     if (hasScope("*")) {
       administrative.push(["#/admin", "Settings"], ["#/audit", "Log"]);
@@ -719,7 +761,13 @@ export async function endImpersonation() {
   api.adminToken.clear();
   if (admin) api.token.set(admin); else api.token.clear();
   state.me = null;
-  location.hash = "#/dashboard";
+  // Back to the chapter roster the Edit button was on, when there was one.
+  let back = null;
+  try {
+    back = sessionStorage.getItem("impersonation.return");
+    sessionStorage.removeItem("impersonation.return");
+  } catch (ignored) { /* private mode */ }
+  location.hash = back || "#/dashboard";
   await route();
 }
 
@@ -759,11 +807,12 @@ function renderBanners() {
   const impersonation = state.me && state.me.impersonation;
   if (impersonation && impersonation.active) {
     add(host, el("div", { class: "banner banner--impersonating on-dark" },
-      el("span", { class: "banner__label" }, "Viewing as another person"),
+      el("span", { class: "banner__label" },
+        impersonation.can_write ? "Editing as another person" : "Viewing as another person"),
       el("span", {},
-        `${impersonation.by} is viewing the site as ` +
-        `${state.me.first_name} ${state.me.last_name}` +
-        (impersonation.can_write ? " and can make changes." : ", read-only.")),
+        `${impersonation.by} is ${impersonation.can_write ? "editing" : "viewing"} `
+        + `the site as ${state.me.first_name} ${state.me.last_name}`
+        + (impersonation.can_write ? ". Changes are saved as them." : ", read-only.")),
       button("Stop", { variant: "btn--small", onclick: endImpersonation })));
   }
 

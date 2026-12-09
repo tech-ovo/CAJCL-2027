@@ -146,6 +146,7 @@ LIMIT 200;
 SELECT
        p.id, p.first_name, p.middle_name, p.last_name,
        p.adult_type, p.adult_type_other, p.board_title, p.status,
+       p.attending,
        p.school_id, s.name AS school_name,
        COALESCE(p.login_email, CASE WHEN p.person_type = 'adult' THEN p.email END)
          AS sign_in_email,

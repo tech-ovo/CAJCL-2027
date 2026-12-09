@@ -26,13 +26,14 @@ import os
 import random
 import re
 import uuid
+import sys
 from dataclasses import dataclass
 
-from fastapi import Body, Depends, FastAPI, Header, Query, Request
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, Header, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
-from .lib import (auth, catalog, clock, codes, contests, drafts, drive, forms, joining, mail,
+from .lib import (auth, catalog, clock, codes, contests, drafts, drive, forms, formsfolder, joining, mail,
                   olympika, pages, photos, potluck, printing, roster, schedule, settings,
                   site, stats, twofactor)
 from .lib.db import connect
@@ -70,6 +71,27 @@ MAX_BODY_BYTES = 1_048_576
 # those two paths, and only POST.
 MAX_UPLOAD_BODY_BYTES = contests.MAX_FILE_BYTES * 4 // 3 + 1_048_576
 _UPLOAD_PATH = re.compile(r"^/me/(?:contests|photos)/\d+$")
+
+
+# AN UNEXPECTED ERROR MUST STILL BE AN ANSWER. Registered first, so it sits
+# INSIDE the CORS middleware: without it a crash came back with no CORS
+# headers, the browser refused to read it, and the page said "Could not reach
+# the server" -- the wrong diagnosis, with nothing in it to search the logs
+# for. Now the page shows a reference and Modal's log has the traceback.
+@app.middleware("http")
+async def _unexpected_errors(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:                                  # noqa: BLE001
+        import traceback
+        reference = uuid.uuid4().hex[:8]
+        print(f"[error {reference}] {request.method} {request.url.path}\n"
+              + traceback.format_exc(), file=sys.stderr)
+        return JSONResponse({
+            "error": f"Something went wrong on our side (reference {reference}). "
+                     "Try again; if it keeps happening, tell state@uhsjcl.org "
+                     "with that reference.",
+            "kind": "server"}, status_code=500)
 
 
 @app.middleware("http")
@@ -220,24 +242,35 @@ def any_session(request: Request,
 # Errors -- one shape, always, so the frontend never guesses
 # ---------------------------------------------------------------------------
 
+def sentence(message) -> str:
+    """Every message a person reads starts with a capital and ends with a full
+    stop, however it was written where it was raised ("no such person")."""
+    text = str(message or "").strip()
+    if not text:
+        return text
+    text = text[0].upper() + text[1:]
+    return text if text[-1] in ".!?)" else text + "."
+
+
 @app.exception_handler(auth.AuthError)
 async def _auth_error(request: Request, exc: auth.AuthError):
-    return JSONResponse({"error": str(exc), "kind": "auth"}, status_code=401)
+    return JSONResponse({"error": sentence(exc), "kind": "auth"}, status_code=401)
 
 
 @app.exception_handler(auth.ForbiddenError)
 async def _forbidden(request: Request, exc: auth.ForbiddenError):
-    return JSONResponse({"error": str(exc), "kind": "forbidden"}, status_code=403)
+    return JSONResponse({"error": sentence(exc), "kind": "forbidden"}, status_code=403)
 
 
 @app.exception_handler(auth.RateLimited)
 async def _rate_limited(request: Request, exc: auth.RateLimited):
-    return JSONResponse({"error": str(exc), "kind": "rate_limited"}, status_code=429)
+    return JSONResponse({"error": sentence(exc), "kind": "rate_limited"}, status_code=429)
 
 
 @app.exception_handler(catalog.ValidationError)
 async def _validation(request: Request, exc: catalog.ValidationError):
-    return JSONResponse({"error": exc.errors[0], "errors": exc.errors,
+    errors = [sentence(e) for e in exc.errors]
+    return JSONResponse({"error": errors[0] if errors else "", "errors": errors,
                          "kind": "validation"}, status_code=422)
 
 
@@ -251,7 +284,7 @@ async def _mail_unavailable(request: Request, exc: mail.MailUnavailable):
 
 @app.exception_handler(roster.RosterError)
 async def _roster_error(request: Request, exc: roster.RosterError):
-    return JSONResponse({"error": str(exc), "kind": "roster"}, status_code=409)
+    return JSONResponse({"error": sentence(exc), "kind": "roster"}, status_code=409)
 
 
 def request_id(request: Request) -> str:
@@ -372,11 +405,23 @@ def _signed_in(token: str, principal: auth.Principal) -> dict:
         demo = settings.get_bool(tx, "ops.demo_mode")
         own = tx.one("forms.own_completeness", (principal.person_id,))
 
+        # OLYMPIKA: the tab appears once the Athletics Director opens an event,
+        # with a dot until this delegate has signed up for something.
+        olympika_state = None
+        if own is not None and own["person_type"] == "delegate":
+            open_events = sum(1 for e in tx.all("olympika.events") if e["signup_open"])
+            mine = (len(tx.all("olympika.signups_for_person", (principal.person_id,)))
+                    + len(tx.all("olympika.teams_for_captain", (principal.person_id,))))
+            olympika_state = {"open_events": open_events, "signed_up": mine > 0}
+
     body = principal.to_public_dict()
     body["demo_mode"] = demo
     # So the navigation can mark their own Registration tab from the first
     # frame, rather than only after /auth/me is next called.
     body["registration_complete"] = _own_registration_complete(own)
+    body["registration_state"] = _own_registration_state(own)
+    body["olympika"] = olympika_state
+    body["attending"] = bool(own["attending"]) if own is not None else True
     return {"token": token, "person": body}
 
 
@@ -463,6 +508,8 @@ def me(principal: auth.Principal = Depends(any_session)):
     body["sessions"] = sessions
     body["demo_mode"] = demo
     body["registration_complete"] = _own_registration_complete(own)
+    body["registration_state"] = _own_registration_state(own)
+    body["attending"] = bool(own["attending"]) if own is not None else True
     # Their own chapter first: it is where their number comes from, and it is
     # the one the roster opens on.
     body["schools"] = ([body["school"]] + other_schools) if other_schools else []
@@ -472,11 +519,26 @@ def me(principal: auth.Principal = Depends(any_session)):
 def _own_registration_complete(row) -> bool:
     if row is None:
         return False
+    if not row["attending"]:
+        return True
     if not row["form_done"]:
         return False
     if row["person_type"] == "delegate":
         return bool(row["waiver_received"] and row["medical_received"])
     return bool(row["adult_medical_received"])
+
+
+def _own_registration_state(row) -> str:
+    """The dot on the Registration tab: `not_started` / `in_progress` (red),
+    `forms_missing` (sheet done, a scan not yet received: grey), `done` (no
+    dot), `not_attending` (no tab at all)."""
+    if row is None:
+        return "not_started"
+    if not row["attending"]:
+        return "not_attending"
+    if not row["form_done"]:
+        return "in_progress" if row["form_status"] else "not_started"
+    return "done" if _own_registration_complete(row) else "forms_missing"
 
 
 @app.post("/auth/logout")
@@ -493,11 +555,28 @@ def revoke_session(session_id: int, principal: auth.Principal = Depends(any_sess
     return {"ok": True}
 
 
+def _person_from_number(tx, given) -> int:
+    """A person's internal id, from either the PRINTED person number on their
+    sheet (five digits: chapter 01 + person 005 = "01005") or the internal id."""
+    text = "".join(ch for ch in str(given or "") if ch.isdigit())
+    if not text:
+        return 0
+    if len(text) >= 5:
+        row = tx.one("people.by_printed_number", (int(text[-3:]), int(text[:-3])))
+        if row:
+            return row["id"]
+    return int(text)
+
+
 @app.post("/auth/impersonate")
 def impersonate(request: Request, payload: dict = Body(...),
                 principal: auth.Principal = guard("auth.impersonate", "*",
+                                                  "registration",
                                                   school_rule="any")):
-    """Open a read-only view of exactly what another person sees.
+    """See (and with `edit`, change) exactly what another person sees.
+
+    The roster's Edit button sends `edit: true`; Settings → Operations opens a
+    read-only view.
 
     Requires a STEP-UP re-entry of the admin's own code, expires in 30 minutes,
     is read-only unless explicitly toggled, and never reveals the target's code.
@@ -506,10 +585,11 @@ def impersonate(request: Request, payload: dict = Body(...),
     with database().tx(request_id=request_id(request)) as tx:
         token, target = auth.start_impersonation(
             tx, principal,
-            int(payload.get("target_person_id") or 0),
+            _person_from_number(tx, payload.get("target_person_id")),
             (payload.get("admin_code") or "").strip(),
             ip=client_ip(request),
             user_agent=request.headers.get("User-Agent"),
+            can_write=bool(payload.get("edit")),
         )
     with database().read() as tx:
         demo = settings.get_bool(tx, "ops.demo_mode")
@@ -614,7 +694,10 @@ def get_roster(school_id: int | None = Query(default=None),
 
 
 def _school_public(school: dict, principal: auth.Principal) -> dict:
-    return dict(school)
+    body = dict(school)
+    # The chapter's Drive folder for scanned forms, as a link.
+    body["forms_folder_url"] = formsfolder.url(body.pop("forms_folder_id", None))
+    return body
 
 
 @app.post("/sponsor/roster/parse")
@@ -676,8 +759,14 @@ def add_person(request: Request, payload: dict = Body(...),
         return created
 
 
+def _refresh_forms_folder(background: BackgroundTasks, school_id: int) -> None:
+    """After the response: share the chapter's forms folder with whoever its
+    sponsors now are, and stop sharing with whoever they no longer are."""
+    background.add_task(formsfolder.sync_quietly, database(), school_id)
+
+
 @app.patch("/sponsor/people/{person_id}")
-def edit_person(person_id: int, request: Request, payload: dict = Body(...),
+def edit_person(person_id: int, request: Request, background: BackgroundTasks, payload: dict = Body(...),
                 principal: auth.Principal = guard("sponsor.people.edit", "sponsor",
                                                   "registration", writes=True)):
     with database().tx(request_id=request_id(request)) as tx:
@@ -730,39 +819,43 @@ def edit_person(person_id: int, request: Request, payload: dict = Body(...),
                  entity_id=person_id,
                  changed_fields=sorted(payload.keys()))
         stats.recompute(tx, person["school_id"], settings=settings.fee_settings(tx))
+    _refresh_forms_folder(background, person["school_id"])
     return {"ok": True}
 
 
 @app.post("/sponsor/people/{person_id}/cancel")
-def cancel_person(person_id: int, request: Request,
+def cancel_person(person_id: int, request: Request, background: BackgroundTasks,
                   principal: auth.Principal = guard("sponsor.people.cancel",
                                                     "sponsor", "registration",
                                                     writes=True)):
     with database().tx(request_id=request_id(request)) as tx:
         person, school = _person_and_school(tx, principal, person_id)
         status = roster.cancel(tx, school, principal, person)
+    _refresh_forms_folder(background, school["id"])
     return {"ok": True, "status": status}
 
 
 @app.post("/sponsor/people/{person_id}/restore")
-def restore_person(person_id: int, request: Request,
+def restore_person(person_id: int, request: Request, background: BackgroundTasks,
                    principal: auth.Principal = guard("sponsor.people.restore",
                                                      "sponsor", "registration",
                                                      writes=True)):
     with database().tx(request_id=request_id(request)) as tx:
         person, school = _person_and_school(tx, principal, person_id)
         roster.restore(tx, school, principal, person)
+    _refresh_forms_folder(background, school["id"])
     return {"ok": True}
 
 
 @app.post("/sponsor/people/{person_id}/redact")
-def redact_person(person_id: int, request: Request,
+def redact_person(person_id: int, request: Request, background: BackgroundTasks,
                   principal: auth.Principal = guard("sponsor.people.redact",
                                                     "sponsor", "registration",
                                                     writes=True)):
     with database().tx(request_id=request_id(request)) as tx:
         person, school = _person_and_school(tx, principal, person_id)
         roster.redact(tx, school, principal, person)
+    _refresh_forms_folder(background, school["id"])
     return {"ok": True}
 
 
@@ -1017,15 +1110,54 @@ def put_chapter_note(request: Request, payload: dict = Body(...),
 
 @app.post("/sponsor/paper-forms")
 def mark_paper(request: Request, payload: dict = Body(...),
-               principal: auth.Principal = guard("sponsor.paper_forms", "sponsor",
+               principal: auth.Principal = guard("sponsor.paper_forms",
                                                  "registration", writes=True)):
+    """A Registration Chair ticks one form: `kind` "scan" (in the chapter's
+    Drive folder; counts for completion) or "paper" (the original arrived).
+    Sponsors see these ticks and cannot change them."""
     with database().tx(request_id=request_id(request)) as tx:
         person_id = int(payload.get("person_id") or 0)
         person, school = _person_and_school(tx, principal, person_id)
         roster.mark_paper_form(tx, school, principal, person,
                                payload.get("form_type") or "",
-                               bool(payload.get("received")))
+                               bool(payload.get("received")),
+                               payload.get("kind") or "scan")
     return {"ok": True}
+
+
+@app.post("/admin/paper-forms")
+def mark_paper_bulk(request: Request, payload: dict = Body(...),
+                    principal: auth.Principal = guard("admin.paper_forms",
+                                                      "registration", writes=True)):
+    """The same tick for several people of one chapter at once: `person_ids`,
+    `form_type` ("student_waiver", or "medical" for each person's own medical
+    form), `kind` ("scan" | "paper"), `received`."""
+    ids = [int(i) for i in (payload.get("person_ids") or []) if str(i).isdigit()]
+    if not ids:
+        raise catalog.ValidationError(["Choose at least one person."])
+    if len(ids) > 300:
+        raise catalog.ValidationError(["That is more people than one chapter has."])
+    form_type = payload.get("form_type") or ""
+    with database().tx(request_id=request_id(request)) as tx:
+        school = None
+        skipped = 0
+        for person_id in ids:
+            person, school_of = _person_and_school(tx, principal, person_id)
+            if school is None:
+                school = school_of
+            elif school_of["id"] != school["id"]:
+                raise catalog.ValidationError(["Choose people from one chapter at a time."])
+            if form_type == "student_waiver" and person["person_type"] != "delegate":
+                skipped += 1        # adults have no waiver
+                continue
+            roster.mark_paper_form(tx, school, principal, person, form_type,
+                                   bool(payload.get("received")),
+                                   payload.get("kind") or "scan", recompute=False)
+        if skipped == len(ids):
+            raise catalog.ValidationError(
+                ["Adults have no waiver. Choose Medical form, or tick delegates."])
+        stats.recompute(tx, school["id"], settings=settings.fee_settings(tx))
+    return {"ok": True, "marked": len(ids) - skipped, "skipped": skipped}
 
 
 @app.get("/sponsor/chapter-entries")
@@ -1104,7 +1236,11 @@ def get_activity_sheet(principal: auth.Principal = guard("me.activity_sheet",
                                                          school_rule="self")):
     with database().read() as tx:
         person = _self(tx, principal)
-        return forms.activity_sheet(tx, person)
+        sheet = forms.activity_sheet(tx, person)
+    # A chair editing as them (roster → Edit) may change grade and Latin level.
+    sheet["can_change_basics"] = bool(principal.is_impersonating
+                                      and principal.impersonation_can_write)
+    return sheet
 
 
 @app.put("/me/activity-sheet")
@@ -1177,14 +1313,18 @@ def get_adult_sheet(principal: auth.Principal = Depends(any_session)):
 
 
 @app.put("/me/adult-sheet")
-def put_adult_sheet(request: Request, payload: dict = Body(...),
+def put_adult_sheet(request: Request, background: BackgroundTasks,
+                    payload: dict = Body(...),
                     principal: auth.Principal = Depends(any_session)):
     auth.require_writable(principal)
     with database().tx(request_id=request_id(request)) as tx:
         person = _self(tx, principal)
         if person["person_type"] != "adult":
             raise auth.ForbiddenError("that form is for adults")
-        return forms.save_adult_sheet(tx, principal, person, payload)
+        result = forms.save_adult_sheet(tx, principal, person, payload)
+    if person.get("adult_type") == "sponsor":
+        _refresh_forms_folder(background, person["school_id"])
+    return result
 
 
 def _self(tx, principal: auth.Principal) -> dict:
@@ -1463,7 +1603,7 @@ def _file_response(row, filename: str) -> Response:
 
 @app.exception_handler(drive.DriveUnavailable)
 async def _drive_unavailable(request: Request, exc: drive.DriveUnavailable):
-    return JSONResponse({"error": str(exc), "kind": "drive"}, status_code=503)
+    return JSONResponse({"error": sentence(exc), "kind": "drive"}, status_code=503)
 
 
 # -- a delegate's own entries ----------------------------------------------
@@ -3616,10 +3756,16 @@ def create_school(request: Request, payload: dict = Body(...),
         school = dict(tx.one("schools.get", (school_id,)))
         created = [_create_sponsor(tx, school, row, principal) for row in cleaned]
         stats.recompute(tx, school_id, settings=settings.fee_settings(tx))
-        email = drafts.sponsor_welcome(tx, school, created, principal.display_name)
+    # The chapter's Drive folder for scanned forms, shared with its sponsors.
+    # After the transaction: Drive is slow, and a failure here must not undo
+    # the chapter. What failed is shown to the chair and named in the email.
+    folder = formsfolder.sync(database(), school_id)
+    with database().read() as tx:
+        email = drafts.sponsor_welcome(tx, school, created, principal.display_name,
+                                       folder=folder)
     return {"id": school_id, "name": name, "level": level, "city": city,
             "join_code": school["join_code"], "join_open": True,
-            "sponsors": created, "email": email}
+            "sponsors": created, "email": email, "forms_folder": folder}
 
 
 MAX_SPONSORS = 4
@@ -3738,9 +3884,13 @@ def create_sponsor(school_id: int, request: Request, payload: dict = Body(...),
         school = dict(tx.one("schools.get", (school_id,)))
         created = _create_sponsor(tx, school, row, principal)
         stats.recompute(tx, school_id, settings=settings.fee_settings(tx))
-        email = drafts.sponsor_welcome(tx, school, [created], principal.display_name)
+    folder = formsfolder.sync(database(), school_id)
+    with database().read() as tx:
+        email = drafts.sponsor_welcome(tx, school, [created], principal.display_name,
+                                       folder=folder)
     return {**created, "join_code": school["join_code"],
-            "join_open": bool(school.get("join_open")), "email": email}
+            "join_open": bool(school.get("join_open")), "email": email,
+            "forms_folder": folder}
 
 
 @app.get("/admin/schools/{school_id}/sponsors")
@@ -4020,7 +4170,7 @@ def unlock_forms(person_id: int, request: Request, payload: dict = Body(default=
 
 
 @app.post("/admin/people/{person_id}/login-email")
-def set_login_email(person_id: int, request: Request, payload: dict = Body(...),
+def set_login_email(person_id: int, request: Request, background: BackgroundTasks, payload: dict = Body(...),
                     principal: auth.Principal = guard("admin.people.login_email",
                                                       "registration",
                                                       school_rule="any", writes=True)):
@@ -4041,7 +4191,71 @@ def set_login_email(person_id: int, request: Request, payload: dict = Body(...),
                  impersonator_person_id=principal.impersonator_person_id,
                  school_id=person["school_id"], entity_type="person",
                  entity_id=person_id, changed_fields=["login_email"])
+    _refresh_forms_folder(background, person["school_id"])
     return {"ok": True}
+
+
+@app.post("/admin/people/{person_id}/attending")
+def set_attending(person_id: int, request: Request, payload: dict = Body(...),
+                  principal: auth.Principal = guard("admin.people.attending", "*",
+                                                    school_rule="any", writes=True)):
+    """A board member who is not coming to the convention (migration 006).
+
+    They keep their sign-in and every power their roles give, but leave every
+    count, meal, invoice and event list, and have no Registration tab.
+    """
+    attending = 1 if payload.get("attending") else 0
+    with database().tx(request_id=request_id(request)) as tx:
+        person = dict(tx.one("people.get", (person_id,)) or {})
+        if not person:
+            raise auth.ForbiddenError("No such person.")
+        tx.run("people.set_attending", (attending, clock.now_iso(), person_id))
+        name = f"{person['first_name']} {person['last_name']}".strip()
+        tx.audit("person.attending",
+                 f"{principal.display_name} marked {name} as "
+                 + ("attending." if attending else "not attending."),
+                 actor_person_id=principal.person_id,
+                 impersonator_person_id=principal.impersonator_person_id,
+                 school_id=person["school_id"], entity_type="person",
+                 entity_id=person_id, changed_fields=["attending"])
+        stats.recompute(tx, person["school_id"], settings=settings.fee_settings(tx))
+        stats.recompute_public(tx)
+    return {"ok": True, "attending": bool(attending)}
+
+
+@app.get("/board/signups")
+def board_signups(principal: auth.Principal = guard("board.signups", "board", "*",
+                                                    "registration", "academics",
+                                                    school_rule="any")):
+    """How many chose each thing on the Student Activity Sheet. Counts only:
+    no names and no chapters, so every board member may see it."""
+    with database().read() as tx:
+        rows = [dict(r) for r in tx.all("academics.item_counts")]
+        deadline = forms.due_date(tx)
+    items = [{"category": r["category"], "category_key": r["category_key"],
+              "name": r["name"], "chosen": r["chosen"],
+              "chosen_ms": r["chosen_ms"], "chosen_hs": r["chosen"] - r["chosen_ms"],
+              "chapter_entries": r["chapter_entries"],
+              "registration_scope": r["registration_scope"]} for r in rows]
+    return {"items": items, "deadline": deadline}
+
+
+@app.get("/admin/forms-folders")
+def forms_folders(principal: auth.Principal = guard("admin.forms_folders", "registration",
+                                                    school_rule="any")):
+    """Every chapter's scanned-forms folder: how many files are in it, who it
+    is shared with, and which shares failed and why."""
+    return formsfolder.report(database())
+
+
+@app.post("/admin/schools/{school_id}/forms-folder")
+def sync_forms_folder(school_id: int, request: Request,
+                      principal: auth.Principal = guard("admin.schools.forms_folder",
+                                                        "registration",
+                                                        school_rule="any", writes=True)):
+    """Make (if needed) and share one chapter's folder. One chapter per request:
+    the page walks the list, so no request comes near the 60 s limit."""
+    return formsfolder.sync(database(), school_id)
 
 
 @app.get("/admin/checkin")
@@ -4738,7 +4952,7 @@ def _csv(value) -> str | None:
 
 @app.get("/admin/announcements")
 def list_announcements(principal: auth.Principal = guard("admin.announcements.list",
-                                                         "*", school_rule="any")):
+                                                         "*", "board", school_rule="any")):
     with database().read() as tx:
         return {"announcements": [dict(r) for r in tx.all("announcements.all")]}
 
@@ -4746,7 +4960,7 @@ def list_announcements(principal: auth.Principal = guard("admin.announcements.li
 @app.post("/admin/announcements")
 def create_announcement(request: Request, payload: dict = Body(...),
                         principal: auth.Principal = guard("admin.announcements.create",
-                                                          "*", school_rule="any",
+                                                          "*", "board", school_rule="any",
                                                           writes=True)):
     """A banner on every page, without touching code.
 
@@ -4784,7 +4998,7 @@ def create_announcement(request: Request, payload: dict = Body(...),
 def set_announcement_active(announcement_id: int, request: Request,
                             payload: dict = Body(...),
                             principal: auth.Principal = guard(
-                                "admin.announcements.set_active", "*",
+                                "admin.announcements.set_active", "*", "board",
                                 school_rule="any", writes=True)):
     """Take a banner down, or put one back up.
 
@@ -5256,12 +5470,28 @@ def reset_demo(request: Request,
     import scripts.seed as seed_script
 
     db = database()
+    # The Drive side first, while the database still knows where it is: every
+    # chapter's forms folder and every backup go to the Drive trash.
+    cleared = {"forms_folders": 0, "backups": 0}
+    try:
+        cleared["forms_folders"] = formsfolder.trash_all(db)
+    except Exception as error:                     # noqa: BLE001
+        print(f"[demo reset] forms folders: {error!r}", file=sys.stderr)
+    try:
+        from .lib import backup
+        with db.read() as tx:
+            root = settings.get(tx, "drive.contests_root")
+        client = drive.client("Backups")
+        cleared["backups"] = backup.prune(client, backup.folder_id(client, root), 0,
+                                          everything_before="9999")
+    except Exception as error:                     # noqa: BLE001
+        print(f"[demo reset] backups: {error!r}", file=sys.stderr)
     seed_script.wipe(db)
     seed_script.migrate(db)
     settings.invalidate()
     catalog.invalidate()
     codes_issued = seed_script.Seeder(db).run()
-    return {"ok": True, "codes": codes_issued}
+    return {"ok": True, "codes": codes_issued, "cleared": cleared}
 
 
 # ===========================================================================
@@ -5475,7 +5705,7 @@ def health():
 
 
 # ===========================================================================
-# Certamen practice arena (#/certamen)
+# Certamen practice arena (certamen/, the React app in certamen-bot/)
 # ===========================================================================
 #
 # A page of the site, behind the site's own sign-in. Open to APPROVED delegates
@@ -5523,20 +5753,21 @@ def arena_home(principal: auth.Principal = guard("me.certamen", "delegate")):
     for rank, row in enumerate(board, 1):
         row["rank"] = rank
     return {"can_play": reason is None, "reason": reason,
+            "person_id": principal.person_id,
+            "first_name": person.get("first_name"),
+            "chapter": names.get(person.get("school_id")),
             "me": certamen_db.my_score(principal.person_id),
             "my_school_id": person.get("school_id"),
-            "categories": list(certamen_db.CATEGORIES),
-            "difficulties": list(certamen_db.DIFFICULTIES),
             "leaderboard": board}
 
 
 @app.get("/me/certamen/question")
-def arena_question(category: str = Query(default=""), difficulty: str = Query(default=""),
-                   principal: auth.Principal = guard("me.certamen.question", "delegate")):
+def arena_question(principal: auth.Principal = guard("me.certamen.question", "delegate")):
+    """A random tossup from the whole bank: every subject and level, mixed."""
     from backend.lib import certamen_db
     with database().read() as tx:
         _arena_player(tx, principal)
-    found = certamen_db.next_question(category or None, difficulty or None)
+    found = certamen_db.next_question()
     if found is None:
         raise catalog.ValidationError(["There are no questions like that yet."])
     return found

@@ -7,12 +7,16 @@
 
 import * as api from "../api.js";
 import { add, el, clear, tabula, table, button, emptyState, loadingRows,
-         fullName, personNumber, ask, check, tell,
+         fullName, personNumber, ask, check, tell, nextSort,
          field, input, select, localDate } from "../ui.js";
 import { state, route, hasScope, adopt } from "../main.js";
 import { joinCodePanel } from "./joincode.js";
 import { whenText } from "../when.js";
 import { emailDraft } from "../draft.js";
+
+/* The chair's own login token, once typed for Edit, kept for this sitting
+ * only: memory, never storage, gone on reload. */
+const stepUp = { code: null };
 
 export async function rosterPage(host, params = []) {
   // Set when a chapter is named in the URL. A sponsor reaching their own
@@ -29,12 +33,13 @@ export async function rosterPage(host, params = []) {
   const path = asChair ? `/sponsor/roster?school_id=${schoolId}` : "/sponsor/roster";
 
   let data = null;
-  let sort = { key: "last_name", direction: "asc" };
+  const UNSORTED = { key: "last_name", direction: "asc" };
+  let sort = { ...UNSORTED };
   let showCancelled = false;
-  // Who is ticked for a code reissue. Empty until the sponsor turns the mode
-  // on, so the roster is not covered in checkboxes for a job most days do not
-  // involve.
-  let selecting = false;
+  // Who is ticked, for a code reissue ("reissue") or for marking forms
+  // ("forms", chairs only). Null until one is turned on, so the roster is not
+  // covered in checkboxes for a job most days do not involve.
+  let selecting = null;
   const picked = new Set();
 
   add(host, loadingRows(8, "Loading the roster"));
@@ -138,12 +143,14 @@ export async function rosterPage(host, params = []) {
           chapterSwitch(school),
           el("p", { class: "lede" },
             asChair
-              ? "Everyone this chapter is bringing. To change a form or paste a "
-                + "roster, sign in as the sponsor."
+              ? "Everyone this chapter is bringing. Edit opens the site as that "
+                + "person, with editing on. To mark forms received, choose "
+                + "Mark forms and tick the people."
               : "Students join with your chapter's join code and appear here "
-                + "once you approve them. You can also add people yourself, "
-                + "correct details, and tick each paper form as it comes "
-                + "back to you.")),
+                + "once you approve them. You can also add people yourself and "
+                + "correct details. Forms show as received once the "
+                + "Registration Chairs have checked them."),
+          formsFolderLink(school)),
         el("div", { class: "span-4" },
           el("dl", { class: "detail" },
             el("dt", {}, "Delegates"), el("dd", { class: "mono" }, stats.delegates_active || 0),
@@ -180,8 +187,8 @@ export async function rosterPage(host, params = []) {
         // president to sign in as them.
         el("a", { class: "btn",
                   href: asChair ? `#/roster/${schoolId}/import` : "#/roster/import" },
-          "Paste a roster"),
-        button("Add one person", { onclick: () => addPerson(school) }),
+          "Paste roster"),
+        button("Add person", { onclick: () => addPerson(school) }),
         asChair ? null
           : el("a", { class: "btn",
                       href: schoolId ? `#/invoice/${schoolId}` : "#/invoice" },
@@ -189,12 +196,6 @@ export async function rosterPage(host, params = []) {
         el("a", { class: "btn",
                   href: asChair ? `#/teams/${schoolId}` : "#/teams" },
           "Chapter teams"),
-        asChair && hasScope("*") && sponsorOf(data.people)
-          ? button("Sign in as the sponsor", {
-              variant: "btn--primary",
-              onclick: () => impersonateSponsor(),
-            })
-          : null,
         button("Preview packet", {
           // The warning used to be a paragraph under the button row, where
           // nothing connected it to this button. Asked at the moment of
@@ -216,14 +217,26 @@ export async function rosterPage(host, params = []) {
               : "/sponsor/packet");
           },
         }),
-        button(selecting ? "Cancel reissue" : "Issue new codes", {
-          variant: selecting ? "btn--quiet" : "",
-          onclick: () => {
-            selecting = !selecting;
-            picked.clear();
-            render();
-          },
-        }),
+        hasScope("registration") && selecting !== "reissue"
+          ? button(selecting === "forms" ? "Done marking" : "Mark forms", {
+              variant: selecting === "forms" ? "btn--quiet" : "",
+              onclick: () => {
+                selecting = selecting === "forms" ? null : "forms";
+                picked.clear();
+                render();
+              },
+            })
+          : null,
+        selecting !== "forms"
+          ? button(selecting === "reissue" ? "Cancel reissue" : "Issue new codes", {
+              variant: selecting === "reissue" ? "btn--quiet" : "",
+              onclick: () => {
+                selecting = selecting === "reissue" ? null : "reissue";
+                picked.clear();
+                render();
+              },
+            })
+          : null,
         cancelledCount
           ? button(showCancelled
               ? "Hide cancelled"
@@ -234,7 +247,8 @@ export async function rosterPage(host, params = []) {
           : null),
 
       chapterNote(school),
-      selecting ? reissueBar(people) : null,
+      selecting === "reissue" ? reissueBar(people) : null,
+      selecting === "forms" ? formsBar(people) : null,
 
       people.length
         ? table(columns(), people, {
@@ -256,7 +270,7 @@ export async function rosterPage(host, params = []) {
               + "approve them here. Or paste a roster — any format works, "
               + "a spreadsheet column, a numbered list, or one name per line.",
               el("a", { class: "btn", href: "#/roster/import" },
-                "Paste your roster")),
+                "Paste roster")),
     );
   }
 
@@ -445,7 +459,11 @@ export async function rosterPage(host, params = []) {
     const ok = await check({
       title: `Edit ${fullName(row)}`,
       body: [
-        el("p", {}, "Their login token does not change."),
+        el("p", {}, "Their login token does not change.",
+          delegate
+            ? el("span", {}, " To fill in their activity sheet for them, ",
+                el("a", { href: `#/activity-sheet/${row.id}` }, "open it here"), ".")
+            : null),
         field({ id: "edit-first", label: "First name", control: first, wide: true }),
         field({ id: "edit-middle", label: "Middle name", control: middle, wide: true }),
         field({ id: "edit-last", label: "Last name", control: last, wide: true }),
@@ -983,7 +1001,7 @@ export async function rosterPage(host, params = []) {
         }),
         button("Done", {
           onclick: async () => {
-            selecting = false;
+            selecting = null;
             picked.clear();
             await reload();
           },
@@ -992,13 +1010,15 @@ export async function rosterPage(host, params = []) {
 
   function tickColumn() {
     return {
-      key: "pick", label: "Reissue",
+      key: "pick", label: selecting === "forms" ? "Select" : "Reissue",
       render: (row) => row.status !== "active"
         ? el("span", { class: "muted" }, "—")
         : el("input", {
             type: "checkbox",
             checked: picked.has(row.id),
-            "aria-label": `Issue a new code for ${fullName(row)}`,
+            "aria-label": selecting === "forms"
+              ? `Select ${fullName(row)}`
+              : `Issue a new code for ${fullName(row)}`,
             onchange: (event) => {
               if (event.target.checked) picked.add(row.id);
               else picked.delete(row.id);
@@ -1031,8 +1051,8 @@ export async function rosterPage(host, params = []) {
      * about it, which stopped being true the moment those buttons existed --
      * and a button whose effect you cannot see is worse than no button.
      *
-     * The paper ticks stay out. Those really are the sponsor's, and they are
-     * the one thing on this page a chair should not quietly do for them.
+     * Forms are read-only here as everywhere: chairs tick them with Mark
+     * forms, several people at a time.
      *
      * "Type" becomes "Position", because for an adult we can say what they
      * actually are rather than repeating the word "Adult" down the column. */
@@ -1052,7 +1072,7 @@ export async function rosterPage(host, params = []) {
               ? el("span", { class: "pill pill--done", style: "margin-left:.5rem" },
                   "Chapter leader")
               : null,
-            substitutePill(row)) },
+            substitutePill(row), notAttendingPill(row)) },
         { key: "id", label: "ID", sortable: true,
           render: (row) => el("span", { class: "mono" },
             personNumber(data.school, row)) },
@@ -1060,7 +1080,8 @@ export async function rosterPage(host, params = []) {
           render: (row) => position(row) },
         { key: "joined_at", label: "Joined", sortable: true,
           render: (row) => el("span", { style: "white-space:nowrap" }, joinedText(row.joined_at)) },
-        { key: "form_status", label: "Activities", render: formState },
+        { key: "form_status", label: "Activities", sortable: true, render: formState },
+        { key: "paper", label: "Forms", render: (row) => paperState(row) },
         { key: "actions", label: "Actions", render: (row) => actions(row) },
       ];
     }
@@ -1078,7 +1099,7 @@ export async function rosterPage(host, params = []) {
             ? el("span", { class: "pill pill--done", style: "margin-left:.5rem" },
                 "Chapter leader")
             : null,
-          substitutePill(row)) },
+          substitutePill(row), notAttendingPill(row)) },
       // The same number printed on their sheet and shown on their account, so
       // a sponsor reading one out over the phone is reading the same thing.
       { key: "id", label: "ID", sortable: true,
@@ -1095,9 +1116,8 @@ export async function rosterPage(host, params = []) {
       // "Form" and "Paper forms" sat next to each other and neither said which
       // was which. One is the thing they fill in on this site; the other is the
       // paper that has to reach the sponsor's hands.
-      { key: "form_status", label: "Activities", render: formState },
-      { key: "paper", label: "Forms",
-        render: (row) => paperControls(row) },
+      { key: "form_status", label: "Activities", sortable: true, render: formState },
+      { key: "paper", label: "Forms", render: (row) => paperState(row) },
       { key: "actions", label: "Actions", render: (row) => actions(row) },
     ];
   }
@@ -1149,92 +1169,148 @@ export async function rosterPage(host, params = []) {
              && p.status === "active") || null;
   }
 
-  const impersonateSponsor = () => {
-    const sponsor = sponsorOf(data.people);
-    if (sponsor) impersonate(sponsor);
-  };
-
-  /* Sign in as anybody on this roster, not only the sponsor.
+  /* Edit = sign in as them, with editing on.
    *
-   * A chair debugging "my activity sheet will not save" needs to see the
-   * delegate's screen, not their sponsor's. The server has always allowed
-   * this; only the button was missing. */
+   * One screen with everything they can change, exactly as they see it, for
+   * the delegate whose sheet will not save or the sponsor who is stuck. The
+   * chair's own login token is asked for once per sitting (kept in memory
+   * only, gone on reload) and checked by the server every time. */
   async function impersonate(person) {
-    const code = await ask({
-      title: `Sign in as ${fullName(person)}`,
-      body: "You will see exactly what they see, read-only, for thirty "
-          + "minutes. Both names appear in a banner on every page, and this is "
-          + "recorded in the log.",
-      label: "Your own login token",
-      confirmLabel: "Sign in as them",
-      secret: true,
-    });
-    if (!code) return;
+    let code = stepUp.code;
+    if (!code) {
+      code = await ask({
+        title: `Edit as ${fullName(person)}`,
+        body: "You will see the site exactly as they do, and can make changes, "
+            + "for thirty minutes. Both names appear in a banner on every page, "
+            + "and this is recorded in the log. You only need to do this once "
+            + "until you reload the page.",
+        label: "Your own login token",
+        confirmLabel: "Continue",
+        secret: true,
+      });
+      if (!code) return;
+      code = code.trim();
+    }
 
     try {
       const result = await api.post("/auth/impersonate", {
-        target_person_id: person.id, admin_code: code.trim() });
-      // Keep the admin's own token so the banner's Stop button can restore it.
+        target_person_id: person.id, admin_code: code, edit: true });
+      stepUp.code = code;
+      // Keep the chair's own token so Stop can restore it, and the page they
+      // came from so Stop brings them back to this chapter.
       api.adminToken.set(api.token.get());
       api.token.set(result.token);
+      try { sessionStorage.setItem("impersonation.return", location.hash); }
+      catch (ignored) { /* private mode: Stop goes to the dashboard */ }
       adopt(result.person);
       // Where they land has to be a page THEY can open. A delegate has no
       // roster, and sending them to one bounces straight to "no access".
       location.hash = person.person_type === "delegate"
         ? "#/activity-sheet"
-        : "#/roster";
+        : (person.adult_type === "sponsor" ? "#/roster" : "#/adult-sheet");
       await route();
     } catch (error) {
+      stepUp.code = null;   // ask again next time, in case it was the token
       await tell({ body: error.message });
     }
   }
 
-  function paperControls(row) {
+  /* Read-only for everyone: the Registration Chairs tick these (Mark forms).
+   * The scan counts toward completion; the signed paper arrives by mail. */
+  function paperState(row) {
     const forms = row.person_type === "delegate"
-      ? [["student_waiver", "Waiver", row.waiver_received],
-         ["student_medical", "Medical", row.medical_received]]
-      : [["adult_medical", "Medical", row.medical_received]];
+      ? [["Waiver", row.waiver_received, row.waiver_paper],
+         ["Medical", row.medical_received, row.medical_paper]]
+      : [["Medical", row.medical_received, row.medical_paper]];
+    const mark = (ok, word) => el("span", {
+      class: ok ? "pill pill--done" : "pill pill--missing",
+      title: `${word} ${ok ? "received" : "not received"}`,
+    }, ok ? `${word} ✓` : `No ${word.toLowerCase()}`);
+    return el("span", { class: "paper-state" },
+      ...forms.map(([label, scan, paper]) => el("span", { class: "paper-state__row" },
+        el("span", { class: "small" }, label),
+        mark(scan, "Scan"), mark(paper, "Paper"))));
+  }
 
-    return el("span", { style: "display:flex; gap:.75rem; flex-wrap:wrap" },
-      ...forms.map(([formType, label, received]) => {
-        const box = el("input", {
-          type: "checkbox", checked: !!received,
-          // A cancelled person is not attending, so whether their waiver
-          // arrived is not a question anyone needs to answer. Leaving it
-          // clickable invited a sponsor to tidy up a row that no longer counts.
-          disabled: row.status !== "active",
-          id: `paper-${row.id}-${formType}`,
-          onchange: async (event) => {
-            event.target.disabled = true;
-            try {
-              await api.post("/sponsor/paper-forms", {
-                person_id: row.id, form_type: formType,
-                received: event.target.checked,
-              });
-              await reload();
-            } catch (error) {
-              event.target.checked = !event.target.checked;
-              event.target.disabled = false;
-              await tell({ body: error.message });
-            }
-          },
-        });
-        return el("span", { style: "display:inline-flex; gap:.35rem; align-items:center" },
-          box, el("label", { for: `paper-${row.id}-${formType}`, class: "small" }, label));
-      }));
+  /* Chairs: tick people, then mark one form for all of them at once. */
+  function formsBar(people) {
+    const active = people.filter((p) => p.status === "active");
+    const count = picked.size;
+    const form = select([["student_waiver", "Waiver (delegates)"],
+                         ["medical", "Medical form"]], { id: "bulk-form" });
+    const kind = select([["scan", "Scan received"],
+                         ["paper", "Signed paper received"]], { id: "bulk-kind" });
+    const status = el("p", { class: "small muted", role: "status" });
+
+    async function mark(received) {
+      if (!count) return;
+      try {
+        const result = await api.post("/admin/paper-forms", {
+          person_ids: [...picked], form_type: form.value, kind: kind.value,
+          received });
+        picked.clear();
+        await reload();
+        if (result.skipped) {
+          await tell({ body: `${result.skipped} skipped: adults have no waiver.` });
+        }
+      } catch (error) {
+        clear(status);
+        add(status, error.message);
+      }
+    }
+
+    return el("div", { class: "panel", style: "margin-bottom:1.5rem" },
+      el("h2", {}, "Mark forms"),
+      el("p", { class: "muted" },
+        "Tick the people, choose the form, then mark it. A scan counts toward "
+        + "their registration being complete; the signed paper comes later "
+        + "by mail."),
+      el("div", { class: "grid" },
+        el("div", { class: "span-6" },
+          field({ id: "bulk-form", label: "Form", control: form })),
+        el("div", { class: "span-6" },
+          field({ id: "bulk-kind", label: "What arrived", control: kind }))),
+      el("div", { class: "btn-row" },
+        button(`Select all ${active.length}`, {
+          variant: "btn--small btn--quiet",
+          onclick: () => { active.forEach((p) => picked.add(p.id)); render(); },
+        }),
+        button("Clear", {
+          variant: "btn--small btn--quiet",
+          onclick: () => { picked.clear(); render(); },
+        }),
+        button(count === 1 ? "Mark 1 received" : `Mark ${count} received`, {
+          variant: "btn--primary", disabled: count === 0,
+          onclick: () => mark(true),
+        }),
+        button("Mark not received", {
+          disabled: count === 0, onclick: () => mark(false),
+        })),
+      status);
+  }
+
+  function notAttendingPill(row) {
+    return row.attending === 0
+      ? el("span", { class: "pill", style: "margin-left:.5rem",
+                     title: "Keeps their sign-in and roles; not counted or billed" },
+          "Not attending")
+      : null;
+  }
+
+  /* Where the sponsor uploads scans of the signed forms. */
+  function formsFolderLink(school) {
+    if (!school.forms_folder_url) return null;
+    return el("p", {},
+      el("a", { class: "btn btn--small", href: school.forms_folder_url,
+                target: "_blank", rel: "noreferrer" },
+        "Scanned forms folder ↗"),
+      el("span", { class: "small muted", style: "margin-left:.5rem" },
+        asChair ? "Shared with this chapter's sponsors."
+                : "Upload a scan of every signed waiver and medical form here."));
   }
 
   function actions(row) {
     const wrap = el("span", { style: "display:flex; gap:.5rem; flex-wrap:wrap" });
-
-    // Only scope '*' may impersonate, and only somebody who can actually sign
-    // in. It is the fastest way to answer "what does this person see?".
-    if (hasScope("*") && row.status === "active") {
-      add(wrap, button("View as", {
-        variant: "btn--small btn--quiet",
-        onclick: () => impersonate(row),
-      }));
-    }
 
     if (row.status === "active") {
       add(wrap, button("New code", {
@@ -1281,9 +1357,13 @@ export async function rosterPage(host, params = []) {
           },
         }));
       }
+      // A chair edits AS them (everything on one screen). A sponsor, or a
+      // chair facing a board member, gets the details dialog.
+      const asThem = hasScope("*")
+        || (hasScope("registration") && !row.holds_global);
       add(wrap, button("Edit", {
-        variant: "btn--small btn--quiet",
-        onclick: () => editPerson(row),
+        variant: "btn--small",
+        onclick: () => asThem ? impersonate(row) : editPerson(row),
       }));
       // Where a sponsor's or chair's sign-in codes go. Chairs set it; the
       // person themselves cannot once they have signed in.
@@ -1292,15 +1372,6 @@ export async function rosterPage(host, params = []) {
           variant: "btn--small btn--quiet",
           onclick: () => setLoginEmail(row),
         }));
-      }
-      // Their registration form, filled in on their behalf. For the delegate
-      // who lost their sheet, or is eleven and has given up, and whose row
-      // would otherwise read "Not yet" with nobody able to move it.
-      if (row.person_type === "delegate") {
-        add(wrap, el("a", {
-          class: "btn btn--small btn--quiet",
-          href: `#/activity-sheet/${row.id}`,
-        }, "Their form"));
       }
       add(wrap, button("Cancel", {
         variant: "btn--small btn--danger",
@@ -1368,17 +1439,12 @@ export async function rosterPage(host, params = []) {
     add(host, dialog);
   }
 
-  /* A second click reverses. "Joined" starts NEWEST first, because the
-   * question it answers is "who just joined?" -- a stranger who got hold of
-   * the join code shows up at the top. */
+  /* First click sorts, second reverses, third goes back to the usual order.
+   * "Joined" starts NEWEST first, because the question it answers is "who
+   * just joined?" -- a stranger who got hold of the join code shows up at the
+   * top. */
   function changeSort(key) {
-    const first = key === "joined_at" ? "desc" : "asc";
-    sort = {
-      key,
-      direction: sort.key === key
-        ? (sort.direction === "asc" ? "desc" : "asc")
-        : first,
-    };
+    sort = nextSort(sort, key, UNSORTED, key === "joined_at" ? "desc" : "asc");
     render();
   }
 
@@ -1389,6 +1455,11 @@ export async function rosterPage(host, params = []) {
       // "Position" is computed, not stored -- row.position does not exist, so
       // sorting on it compared "" against "" and left the order untouched.
       if (sort.key === "position") return position(row).toLowerCase();
+      // Done first when ascending: submitted, waived, then not yet.
+      if (sort.key === "form_status") {
+        return row.form_status === "submitted" ? "0"
+          : row.activity_sheet_waived ? "1" : "2";
+      }
       const value = row[sort.key];
       return value === null || value === undefined ? "" : String(value).toLowerCase();
     };

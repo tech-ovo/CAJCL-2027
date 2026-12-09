@@ -177,8 +177,11 @@ def assemble(out: pathlib.Path, state: dict) -> None:
             encoding="utf-8")
     else:
         shutil.copytree(PUBLIC, out / "_admin")
-        index = out / "_admin" / "index.html"
-        index.write_text(_noindex(index.read_text(encoding="utf-8")), encoding="utf-8")
+        for index in (out / "_admin" / "index.html",
+                      out / "_admin" / "certamen" / "index.html"):
+            if index.exists():
+                index.write_text(_noindex(index.read_text(encoding="utf-8")),
+                                 encoding="utf-8")
         for rel in LANDING_ASSETS:
             source = PUBLIC / rel
             if not source.exists():

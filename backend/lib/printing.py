@@ -564,9 +564,9 @@ def _paper_forms_page(tx: Tx, people: list[dict]) -> str:
   <p>{count} <strong>not</strong> completed online. Print them, sign them by
   hand, and return them to your sponsor.</p>
   <ul>{''.join(lines)}</ul>
-  <p>Your sponsor collects {'them' if len(lines) > 1 else 'it'}, marks
-  {'them' if len(lines) > 1 else 'it'} received in the roster, and mails the
-  paper with the chapter&rsquo;s check. Nothing is scanned or uploaded.</p>
+  <p>Your sponsor scans {'them' if len(lines) > 1 else 'it'} into your
+  chapter&rsquo;s private Google Drive folder and mails the signed paper with
+  the chapter&rsquo;s check. The scans are deleted after the convention.</p>
   <p>Legibility and signatures are checked at Friday check-in, so write clearly
   and do not leave a field blank.</p>
 </section>"""

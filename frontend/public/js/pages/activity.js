@@ -1,7 +1,7 @@
 /* The Student Activity Sheet.
  *
- * Submitted once rather than saved on every keystroke, and editable until the
- * deadline.
+ * Saved when the delegate presses Save (never on every keystroke), and
+ * editable until the deadline.
  *
  * INELIGIBLE TESTS ARE DISABLED WITH AN EXPLANATION, NEVER HIDDEN. A delegate
  * who cannot find Grammar 2 assumes the site is broken. The server sends every
@@ -13,9 +13,10 @@
 
 import * as api from "../api.js";
 import { add, el, clear, tabula, field, select, button, errorSummary,
-         renderMarkdown, localDate, personNumber, guardUnsaved,
+         localDate, personNumber, guardUnsaved, richName,
          draft, check, tell } from "../ui.js";
 import { potluckSection, potluckKey } from "../potluck.js";
+import { refreshOwnStatus } from "../main.js";
 
 /* "No meal" is LAST and is never the default.
  *
@@ -57,8 +58,8 @@ export async function activitySheetPage(host, params = []) {
   let meal = sheet.person.meal || "";
   // Convention Book, Step 3: once set, a student's grade and Latin level are
   // changed only by their sponsor (who opens this same page on their behalf).
-  const gradeLocked = !onBehalf && !!sheet.person.grade;
-  const levelLocked = !onBehalf && !!sheet.person.latin_level;
+  const gradeLocked = !onBehalf && !sheet.can_change_basics && !!sheet.person.grade;
+  const levelLocked = !onBehalf && !sheet.can_change_basics && !!sheet.person.latin_level;
   let errors = [];
   let warnings = [];
   let saved = false;
@@ -144,14 +145,11 @@ export async function activitySheetPage(host, params = []) {
     }
 
     add(host,
+      statusBox(),
       el("h1", {}, "Activities"),
-      renderMarkdown(
-        "Choose the events you would like to enter. **None of these choices " +
-        "are binding** — they exist so the Academics, Activities, and Athletics " +
-        "chairs know how many students to prepare for.\n\n" +
-        "**Save whenever you like.** This is not a one-time submission: save " +
-        "what you have decided so far and come back as often as you want " +
-        "before the deadline."),
+      el("p", { class: "lede" },
+        "Nothing is binding. You can save whenever you like, and you can edit "
+        + "as often as you want before the deadline."),
       onBehalf
         ? el("div", { class: "banner banner--info", style: "margin-bottom:1.5rem" },
             el("span", { class: "banner__label" }, "On their behalf"),
@@ -160,7 +158,6 @@ export async function activitySheetPage(host, params = []) {
                          + "Anything you save here is recorded in the log as "
                          + "your doing, which is what it is."))
         : null,
-      deadlineNote(),
       paperNote(),
       restored
         ? el("div", { class: "banner banner--info", style: "margin-bottom:1.5rem" },
@@ -183,9 +180,9 @@ export async function activitySheetPage(host, params = []) {
         el("div", { class: "grid" },
           el("div", { class: "span-4" }, field({
             id: "grade", label: "Grade", required: true,
-            help: gradeLocked ? "Only your sponsor can change this." : null,
             control: select([["", "Choose one"], ...grades.map((g) => [g, g, g == grade])],
               { disabled: gradeLocked || null,
+                title: gradeLocked ? "Only your sponsor can change this." : null,
                 onchange: (e) => { grade = e.target.value; touch(); } }),
           })),
           el("div", { class: "span-4" }, field({
@@ -194,10 +191,10 @@ export async function activitySheetPage(host, params = []) {
             // problem -- and a third field with a line under it threw the row
             // of three out of alignment.
             id: "latin", label: "Latin level", required: true,
-            help: levelLocked ? "Only your sponsor can change this." : null,
             control: select([["", "Choose one"],
                              ...levels.map((l) => [l, l, l === level])],
               { disabled: levelLocked || null,
+                title: levelLocked ? "Only your sponsor can change this." : null,
                 onchange: (e) => { level = e.target.value; touch(); regate(); } }),
           })),
           el("div", { class: "span-4" }, field({
@@ -302,43 +299,51 @@ export async function activitySheetPage(host, params = []) {
     });
   }
 
-  /* The paper half, on the delegate's own screen.
-   *
-   * Two of the three things that make a delegate "complete" are pieces of
-   * paper their parent signs, and nothing on this page said whether either had
-   * arrived. A delegate who had filled in every box here believed they were
-   * done — and their sponsor was looking at a roster that said otherwise.
-   *
-   * READ ONLY. The sponsor ticks these, because the sponsor is holding the
-   * paper. This says where it got to, and who to give it to.
-   */
-  function paperNote() {
-    const paper = sheet.paper || {};
-    const forms = [["student_waiver", "CAJCL Waiver"],
-                   ["student_medical", "Medical Form"]];
-    const outstanding = forms.filter(([key]) => !paper[key]);
-
-    return el("div", { class: "panel", style: "margin-bottom:1.5rem" },
-      el("p", { class: "label label--ink" }, "Your paper forms"),
-      el("dl", { class: "detail" },
-        ...forms.flatMap(([key, label]) => [
-          el("dt", {}, label),
-          el("dd", {}, paper[key]
-            ? el("span", { class: "pill pill--done" }, "✓ Received")
-            : el("span", { class: "pill" }, "Not yet")),
-        ])),
-      el("p", { class: "small muted", style: "margin:var(--space-3) 0 0" },
-        outstanding.length
-          ? "Your sponsor will check these off when you turn them in."
-          : "Both are in."));
+  /* Where the sheet stands, in one sentence, at the top. Red while there is
+   * something for them to do. */
+  function statusBox() {
+    const when = sheet.deadline ? localDate(sheet.deadline) : null;
+    const by = when ? ` by ${when}` : "";
+    if (sheet.status === "submitted") {
+      return el("div", { class: "status-box status-box--done", role: "status" },
+        el("p", {}, onBehalf
+          ? `This activity sheet is finished, and can be edited${when ? ` until ${when}` : ""}.`
+          : `You've finished your activity sheet, but you can edit it${when ? ` until ${when}` : ""}.`));
+    }
+    const verb = restored || dirty ? "finish" : "complete";
+    return el("div", { class: "status-box status-box--todo", role: "status" },
+      el("p", {}, `Please ${verb} ${onBehalf ? "this" : "your"} activity sheet${by}.`));
   }
 
-  function deadlineNote() {
-    if (!sheet.deadline) return null;
-    const when = localDate(sheet.deadline);
-    if (!when) return null;
-    return el("p", { class: "deadline" },
-      `Due ${when}. You can change your answers freely until then.`);
+  /* The forms, on the delegate's own screen: is the SCAN in the chapter's
+   * folder (what counts), and has the signed paper arrived? READ ONLY: a
+   * Registration Chair ticks these. */
+  function paperNote() {
+    const scans = sheet.paper || {};
+    const originals = sheet.originals || {};
+    const forms = [["student_waiver", "CAJCL Waiver"],
+                   ["student_medical", "Medical Form"]];
+    const missing = forms.filter(([key]) => !scans[key] || !originals[key]);
+    const state = (yes) => yes
+      ? el("span", { class: "pill pill--done" }, "✓ Received")
+      : el("span", { class: "pill pill--missing" }, "Not received");
+
+    return el("div", { class: "panel paper-forms" },
+      el("p", { class: "label label--ink" }, onBehalf ? "Their forms" : "Your forms"),
+      el("table", { class: "paper-forms__table" },
+        el("thead", {}, el("tr", {},
+          el("th", { scope: "col" }, el("span", { class: "visually-hidden" }, "Form")),
+          el("th", { scope: "col" }, "Scan"),
+          el("th", { scope: "col" }, "Signed paper"))),
+        el("tbody", {}, ...forms.map(([key, label]) => el("tr", {},
+          el("th", { scope: "row" }, label),
+          el("td", {}, state(scans[key])),
+          el("td", {}, state(originals[key])))))),
+      el("p", { class: "small muted" },
+        missing.length
+          ? "Give the signed forms to your sponsor. They upload a scan of each "
+            + "and mail the originals; the Registration Chairs tick them off here."
+          : "All in."));
   }
 
   function categorySection(category) {
@@ -397,7 +402,7 @@ export async function activitySheetPage(host, params = []) {
     },
       box,
       el("span", {},
-        el("span", { class: "choice__name" }, item.name),
+        el("span", { class: "choice__name" }, ...richName(item.name)),
         // The requirement is stated, not implied by absence.
         blocked ? el("span", { class: "choice__why" }, item.reason) : null,
         item.description ? el("span", { class: "choice__why" }, item.description) : null));
@@ -596,6 +601,7 @@ export async function activitySheetPage(host, params = []) {
       held.clear();
       render();
       window.scrollTo({ top: 0 });
+      if (!onBehalf) refreshOwnStatus();
 
       // And say so when it IS finished. "Saved" in small grey type under a
       // button is not an answer to "am I registered?", which is the only
@@ -611,10 +617,10 @@ export async function activitySheetPage(host, params = []) {
           body: [
             el("p", {}, "Everything this form needs is filled in and saved."),
             waiting.length
-              ? el("p", {}, "Still outstanding on paper: "
+              ? el("p", {}, "Still waiting for the scan of "
                           + waiting.join(" and ")
-                          + ". Give them to your sponsor — you are not fully "
-                          + "registered until both are in.")
+                          + ". Give the signed forms to your sponsor. You are "
+                          + "fully registered once both scans are in.")
               : el("p", {}, "Your waiver and medical form are both in, so "
                           + "there is nothing else to do."),
             el("p", {}, "You can change any of these answers until the "

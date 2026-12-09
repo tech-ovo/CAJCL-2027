@@ -823,6 +823,12 @@ class Seeder:
                     title, description, place, stamp(day, start),
                     stamp(day, end) if end else None, 1, now, now))
 
+            # Migration 006 made the real events, closed. The demo replaces
+            # the ones it shows in other states.
+            for row in tx.all("olympika.events"):
+                if row["name"] in ("Chess", "Basketball"):
+                    tx.run("olympika.event_delete", (row["id"],))
+
             def new_event(name, kind, place, opened, description, limit=None, order=0):
                 return {"id": tx.insert("olympika.event_create", (
                     name, description, kind, place, 1 if opened else 0, limit,
@@ -867,7 +873,7 @@ class Seeder:
                 "minutes_long": 150}), now)
             sign_up(chess, 12)
 
-            new_event("Kickball", "team", "Back field", True,
+            new_event("Basketball", "team", "Gym", True,
                       "A team from one chapter. One delegate signs up for it.",
                       limit=2, order=60)
 

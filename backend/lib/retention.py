@@ -86,6 +86,13 @@ def run(db, actor_person_id: int | None, *, source_path: str | None = None) -> d
         except Exception:                          # noqa: BLE001
             report["file_errors"] += 1
 
+    # 2b. Every chapter's folder of scanned forms (lib/formsfolder.py).
+    try:
+        from . import formsfolder
+        report["forms_folders_trashed"] = formsfolder.trash_all(db)
+    except Exception as error:                     # noqa: BLE001
+        report["forms_folder_error"] = str(error)
+
     # 3. The database, in one transaction.
     now = clock.now_iso()
     with db.tx() as tx:
@@ -145,9 +152,15 @@ def run(db, actor_person_id: int | None, *, source_path: str | None = None) -> d
     return report
 
 
+REMINDER_TO = ("state@uhsjcl.org", site.PRESIDENT_EMAIL)
+
+
 def reminder_due(tx) -> bool:
-    """From a week before the deletion date until it is done."""
+    """Once: the first morning within a week of the deletion date, unless it
+    is already done or the reminder already went."""
     if settings.get(tx, "retention.purged_at"):
+        return False
+    if settings.get(tx, "retention.reminder_sent_at"):
         return False
     purge_on = settings.get(tx, "retention.purge_on")
     if not purge_on:
@@ -165,8 +178,17 @@ def reminder_text(tx) -> tuple[str, str]:
             f"Sign in at https://state.uhsjcl.org/#/president and open "
             f"Settings -> Retention. It shows exactly what will be deleted, and "
             f"needs the word {CONFIRM} typed to run.\n\n"
-            "This email repeats daily until it is done.\n")
+            "This is the only reminder.\n")
     return subject, text
 
 
 PRESIDENT_EMAIL = site.PRESIDENT_EMAIL
+
+
+def mark_reminder_sent(db) -> None:
+    now = clock.now_iso()
+    with db.tx() as tx:
+        tx.run("settings.update", (now, now, None, "retention.reminder_sent_at"))
+        tx.audit("retention.reminder",
+                 "Emailed the reminder to delete the convention's personal data.")
+    settings.invalidate()

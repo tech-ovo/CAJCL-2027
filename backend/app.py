@@ -285,6 +285,19 @@ def inspect_secret() -> str:
         res = certamen_db.ping()
         if res.get("success"):
             lines.append(f"certamen connection OK - {res.get('count', 0)} question(s) ({'remote Turso' if res.get('is_remote') else 'local'})")
+            # The arena's own reads, the way a delegate's page makes them.
+            import time as _time
+            started = _time.monotonic()
+            question = certamen_db.next_question()
+            totals = certamen_db.chapter_totals()
+            # The write path too, as person 0 (nobody), removed straight after.
+            if question:
+                certamen_db.record(0, 0, question["id"], True, "2000-01-01T00:00:00Z")
+                certamen_db.my_score(0)
+                certamen_db.forget_person(0)
+            lines.append(f"certamen arena OK - a question ({question['id'] if question else 'none'}), "
+                         f"{len(totals)} chapter(s) scored, "
+                         f"{_time.monotonic() - started:.1f}s")
         else:
             lines.append(f"certamen connection FAILED - {res.get('error')}")
     except Exception as error:
@@ -506,7 +519,14 @@ def warm_reconciler():
     wanted = 1 if (warm_until and not clock.is_past(warm_until)) else 0
 
     function = modal.Function.from_name("cajcl-2027", "web")
-    function.update_autoscaler(min_containers=wanted)
+    # Newer Modal: Function.autoscaler.update(); update_autoscaler() is
+    # deprecated there and logged a warning every 10 minutes. Older Modal (the
+    # one on a developer's machine) only has update_autoscaler().
+    scaler = getattr(function, "autoscaler", None)
+    if scaler is not None and hasattr(scaler, "update"):
+        scaler.update(min_containers=wanted)
+    else:
+        function.update_autoscaler(min_containers=wanted)
     print(f"warm_until={warm_until or '(unset)'} -> min_containers={wanted}")
 
 
@@ -573,14 +593,18 @@ def nightly_backup():
     db = connect()
     try:
         print(backup.run(db))
+        # Every chapter's scanned-forms folder: made if missing, shared with
+        # whoever its sponsors are now (lib/formsfolder.py).
+        from backend.lib import formsfolder
+        print(formsfolder.sync_all(db))
     finally:
         db.close()
 
 
 @app.function(image=slim_image, secrets=secrets, schedule=modal.Cron("41 16 * * *"))
 def retention_reminder():
-    """From a week before `retention.purge_on` until the deletion is done,
-    email the Convention Presidents a reminder every morning."""
+    """ONE email, the first morning within a week of `retention.purge_on`, to
+    state@uhsjcl.org and the Convention Presidents (retention.REMINDER_TO)."""
     import sys
     sys.path.insert(0, "/root/cajcl")
     from backend.lib import mail, retention
@@ -593,9 +617,11 @@ def retention_reminder():
                 print("no reminder due")
                 return
             subject, text = retention.reminder_text(tx)
+        for address in retention.REMINDER_TO:
+            mail.client().send(address, subject, text, None)
+        retention.mark_reminder_sent(db)
     finally:
         db.close()
-    mail.client().send(retention.PRESIDENT_EMAIL, subject, text, None)
     print("reminder sent")
 
 

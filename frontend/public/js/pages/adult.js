@@ -14,8 +14,9 @@
 
 import * as api from "../api.js";
 import { add, el, clear, tabula, field, input, select, button, errorSummary,
-         renderMarkdown, personNumber, guardUnsaved, draft } from "../ui.js";
+         localDate, personNumber, guardUnsaved, draft, richName } from "../ui.js";
 import { potluckSection, potluckKey } from "../potluck.js";
+import { refreshOwnStatus } from "../main.js";
 
 // Last and never the default; see the note in activity.js.
 const MEALS = [["", "Choose one"], ["regular", "Regular"],
@@ -82,6 +83,10 @@ export async function adultSheetPage(host) {
   let unsavedNote = null;
 
   restoreDraft();
+  // The server gated the roles on the Latin answer it has stored, which for a
+  // sponsor who has never saved is nothing -- while the menu starts them at
+  // Advanced. Gate on what the menu shows, so the two agree from the start.
+  applyGates();
   render();
   guardUnsaved(() => dirty, "unsaved changes to your registration form");
 
@@ -174,13 +179,14 @@ export async function adultSheetPage(host) {
               "You can change it any time before the deadline.")])));
     }
 
-    add(host, 
+    add(host,
+      statusBox(),
       el("h1", {}, "Adult Registration Sheet"),
-      renderMarkdown(
-        "Tell us which events you are willing to help run. There are no time " +
-        "blocks to choose — chairs build the schedule around who is available, " +
-        "and the notes field at the bottom is where to explain anything they " +
-        "should know."),
+      el("p", { class: "lede" },
+        "Tell us which events you would help run. Nothing is binding. You can "
+        + "save whenever you like, and you can edit as often as you want before "
+        + "the deadline."),
+      medicalNote(),
       errors.length ? errorSummary(errors) : null);
 
     const form = el("form", {
@@ -196,17 +202,17 @@ export async function adultSheetPage(host) {
             id: "email", label: "Email", required: true,
             // A sponsor's or chair's email is where their sign-in codes go.
             help: person.email_locked
-              ? "Your sign-in codes go here. To change it: state@uhsjcl.org."
-              : "Chairs use this to reach you about your shifts.",
+              ? "To change it, email state@uhsjcl.org."
+              : null,
             control: input({
               type: "email", value: person.email || "",
               readonly: person.email_locked ? true : null,
+              title: person.email_locked ? "Your sign-in codes go here." : null,
               oninput: (e) => { person.email = e.target.value; touch(); },
             }),
           })),
           el("div", { class: "span-6" }, field({
             id: "phone", label: "Cell phone",
-            help: "Used only during convention weekend.",
             control: input({
               type: "tel", value: person.cell_phone || "",
               oninput: (e) => { person.cell_phone = e.target.value; touch(); },
@@ -224,8 +230,7 @@ export async function adultSheetPage(host) {
           })),
           el("div", { class: "span-12" }, field({
             id: "latin", label: "How much Latin do you know?", required: true,
-            help: "Some roles need advanced Latin. Answering honestly here is " +
-                  "what opens or closes them below.",
+            help: "Some roles below need advanced Latin.",
             wide: true,
             control: select(LATIN.map(([v, t]) => [v, t, v === knowledge]),
               { onchange: (e) => { knowledge = e.target.value; touch(); regate(); } }),
@@ -248,17 +253,17 @@ export async function adultSheetPage(host) {
     });
     if (potluckNode) add(form, potluckNode);
 
-    add(form, 
+    add(form,
       el("fieldset", {},
-        el("legend", {}, el("h2", {}, "Anything else")),
-        field({
-          id: "note", label: "Notes for the chairs", wide: true,
-          help: "When you can and cannot be there, what you would rather not do, " +
-                "anyone you need to be near — anything at all.",
-          control: el("textarea", {
+        el("legend", { id: "note-legend" }, el("h2", {}, "Notes")),
+        el("div", { class: "field field--wide" },
+          el("textarea", {
+            id: "note", "aria-labelledby": "note-legend", "aria-describedby": "note-help",
             oninput: (e) => { person.availability_note = e.target.value; touch(); },
           }, person.availability_note || ""),
-        })),
+          el("p", { class: "field__help", id: "note-help" },
+            "When you can and cannot be there, what you would rather not do, "
+            + "anyone you need to be near."))),
       el("div", { class: "btn-row" }, buttonRow()));
 
     add(host, form);
@@ -365,12 +370,17 @@ export async function adultSheetPage(host) {
         },
       }),
       el("span", {},
-        el("span", { class: "choice__name" }, item.name),
+        el("span", { class: "choice__name" }, ...richName(item.name)),
         blocked ? el("span", { class: "choice__why" }, item.reason) : null));
   }
 
   /* Latin knowledge changed: re-gate locally with the rules already in hand. */
   function regate() {
+    applyGates();
+    render();
+  }
+
+  function applyGates() {
     const rank = { none: 0, novice: 1, intermediate: 2, advanced: 3 };
     for (const category of sheet.catalog) {
       for (const item of category.items) {
@@ -381,7 +391,39 @@ export async function adultSheetPage(host) {
         if (!item.eligible_now) selected.delete(item.id);
       }
     }
-    render();
+  }
+
+  /* Where the sheet stands, at the top. Red while it is not saved. */
+  function statusBox() {
+    const when = sheet.deadline ? localDate(sheet.deadline) : null;
+    if (sheet.status === "submitted") {
+      return el("div", { class: "status-box status-box--done", role: "status" },
+        el("p", {}, "You've finished your registration sheet, but you can edit it"
+                    + (when ? ` until ${when}.` : ".")));
+    }
+    return el("div", { class: "status-box status-box--todo", role: "status" },
+      el("p", {}, `Please ${restored ? "finish" : "complete"} your registration sheet`
+                  + (when ? ` by ${when}.` : ".")));
+  }
+
+  /* The adult medical form: its scan in the chapter's folder (what counts)
+   * and the signed original. SCL members bring none. */
+  function medicalNote() {
+    if (person.adult_type === "scl") return null;
+    const scan = !!(sheet.paper || {}).adult_medical;
+    const paper = !!(sheet.originals || {}).adult_medical;
+    const state = (yes) => yes
+      ? el("span", { class: "pill pill--done" }, "✓ Received")
+      : el("span", { class: "pill pill--missing" }, "Not received");
+    return el("div", { class: "panel paper-forms" },
+      el("p", { class: "label label--ink" }, "Your medical form"),
+      el("table", { class: "paper-forms__table" },
+        el("thead", {}, el("tr", {},
+          el("th", { scope: "col" }, "Scan"), el("th", { scope: "col" }, "Signed paper"))),
+        el("tbody", {}, el("tr", {}, el("td", {}, state(scan)), el("td", {}, state(paper))))),
+      el("p", { class: "small muted" }, scan && paper ? "All in."
+        : "Your chapter's sponsor uploads a scan to the chapter's folder and "
+          + "mails the original; the Registration Chairs tick it off here."));
   }
 
   async function save() {
@@ -413,8 +455,10 @@ export async function adultSheetPage(host) {
       dirty = false;
       restored = false;
       held.clear();
+      applyGates();
       render();
       window.scrollTo({ top: 0 });
+      refreshOwnStatus();
     } catch (error) {
       errors = error.errors && error.errors.length ? error.errors : [error.message];
       saved = false;
