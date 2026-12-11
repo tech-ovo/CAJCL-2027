@@ -116,6 +116,11 @@ button.tabs__tab { background: none; border-top: 0; border-left: 0; border-right
 /* How far through the question the reader is. A rule, not a progress widget. */
 .progress { height: 2px; background: var(--rule); margin: 0 0 var(--space-5); }
 .progress__fill { height: 100%; background: var(--link); transition: width 100ms linear; }
+/* After the question is read: the seconds left to buzz before it is dead. */
+.buzz-window { display: grid; gap: var(--space-1); margin: 0 0 var(--space-4); }
+.buzz-window .small { font-family: var(--font-sans); color: var(--text-muted); }
+.progress--time { height: 4px; margin: 0; }
+.progress--time .progress__fill { background: var(--gold, var(--link)); transition: width 1s linear; }
 
 /* THE BUZZER. The one control on the page that has to be found without
  * looking, so it is the largest target and the only filled button while a

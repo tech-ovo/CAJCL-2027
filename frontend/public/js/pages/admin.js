@@ -41,9 +41,7 @@ export async function adminPage(host) {
     clear(host);
     add(host, 
       el("h1", {}, "Convention settings"),
-      el("p", { class: "lede" },
-        "Everything here changes without a deploy. Colours, fonts and page " +
-        "layout are the only things that still live in the repository."),
+
 
       el("nav", { class: "nav", "aria-label": "Settings sections" },
         ...[["site", "Site"], ["settings", "Values"], ["documents", "Printed wording"],
@@ -123,16 +121,11 @@ export async function adminPage(host) {
     }
 
     add(host,
-      el("h2", {}, "Tests, events and activities"),
+      el("h2", {}, "Tests, events, and activities"),
       el("p", { class: "muted" },
-        "Everything a delegate can enter. Changes take effect at once — a "
-        + "delegate with the form already open sees them the next time they "
-        + "load it."),
-      el("p", { class: "small muted" },
-        "Categories and their rules — how many you must pick, and whether "
-        + "that is a block or a warning — are set in a migration, because a "
-        + "wrong rule stops delegates submitting for a reason nobody can "
-        + "find. Everything inside a category is editable here."),
+        "Everything a delegate can enter. Changes take effect at once. Each "
+        + "category's rule (how many to pick) is fixed; everything inside a "
+        + "category can be edited here."),
 
       ...data.categories.map((category) => categoryBlock(category, optionsByItem)));
   }
@@ -255,8 +248,7 @@ export async function adminPage(host) {
         el("p", { class: "label label--ink form-section" },
           "Open to which Latin levels"),
         el("p", { class: "small muted" },
-          "All of them means anybody may enter. Unticking some hides it from "
-          + "everybody else, which is how Grammar 1 and Grammar 3 stay apart."),
+          "Untick the levels that may not enter it."),
         latin,
         el("div", { class: "form-section" },
           field({ id: "cat-subs", label: "Sub-choices allowed", control: subs,
@@ -512,7 +504,7 @@ export async function adminPage(host) {
       // A dollar sign in front of the box says "dollars" without a sentence
       // underneath saying it. The help line below a field is for something a
       // person could not work out by looking.
-      help: isDeadline ? "The end of this day, California time." : null,
+      help: isDeadline ? "Closes at the end of this day." : null,
       control: isMoney
         ? el("span", { class: "input-prefix" }, el("span", {}, "$"), control)
         : control,
@@ -616,10 +608,8 @@ export async function adminPage(host) {
       el("h2", {}, "Who holds what"),
       el("p", { class: "muted" },
         "Everyone with a role beyond delegate or chapter leader. Changes take "
-        + "effect the next time that person loads a page — there is no "
-        + "second code and nothing to reissue. To retire somebody from the "
-        + "board, remove their roles: they keep the account and the code they "
-        + "still need as a sponsor or a delegate."),
+        + "effect the next time they load a page. To retire someone from the "
+        + "board, remove their roles; they keep their account."),
       board.people.length
         ? table([
             { key: "name", label: "Name",
@@ -692,8 +682,7 @@ export async function adminPage(host) {
       el("section", { class: "panel", style: "margin-bottom:1.5rem" },
         el("h2", {}, "Give somebody their first role"),
         el("p", { class: "muted" },
-          "Anybody on any roster. They keep their own code and their own "
-          + "registration; the role is granted on top."),
+          "Anyone on any roster. They keep their login token and registration."),
         grantForm(roles.roles)),
 
       el("section", { class: "panel", style: "margin-bottom:1.5rem" },
@@ -716,8 +705,7 @@ export async function adminPage(host) {
     add(host, 
       el("h2", {}, "Roles"),
       el("p", { class: "muted" },
-        "A scope reaches a person only through a role. Create a role with the " +
-        "combination a new chair needs, then grant it to their account."),
+        "Create a role with what a new chair needs, then give it to them."),
       table([
         { key: "name", label: "Role" },
         { key: "key", label: "Key" },
@@ -884,13 +872,8 @@ export async function adminPage(host) {
         "Each change is saved as you make it, and each one is logged."),
       el("div", { class: "choices choices--two" }, ...boxes),
       el("p", { class: "small muted", style: "margin-top:1.25rem" },
-        "Sponsor, delegate and chapter leader are not here. Those say what "
-        + "somebody IS and follow from the roster — a chapter leader is set on "
-        + "the chapter's own roster, where you can see who they are."),
-      el("p", { class: "small muted" },
-        "Somebody who has left the board keeps their account and their code "
-        + "— they are a real person who may still be a sponsor or a "
-        + "delegate. Take away the roles and you have taken away the powers."),
+        "Sponsor, delegate, and chapter leader are set on each chapter's "
+        + "roster, not here."),
       el("div", { class: "btn-row" },
         button("Remove every role", {
           variant: "btn--quiet btn--danger",
@@ -1026,7 +1009,7 @@ export async function adminPage(host) {
       chapter: "Chapter team entries and the Publicity portfolio for their own school.",
       judge: "Scores pre-convention contest entries, without seeing whose they are.",
       activities: "Runs the photo contest: its categories, and every photo with whose it is.",
-      athletics: "Runs Olympika: its events, every sign-up with a name, heats, brackets and results.",
+      athletics: "Runs Olympika: its events, every sign-up with a name, heats, brackets, and results.",
       logistics: "Keeps the master convention schedule. Sees no people.",
       board: "Signup counts (no names) and the announcement banner.",
     }[scope] || "";
@@ -1097,7 +1080,7 @@ export async function adminPage(host) {
       landingEditor("coming_soon", "Coming soon page"),
       landingEditor("next_year", "See you next year page"),
       el("div", { class: "btn-row" },
-        button("Save and rebuild the site", {
+        button("Save and rebuild site", {
           variant: "btn--primary",
           onclick: async () => {
             clear(result);
@@ -1213,14 +1196,14 @@ export async function adminPage(host) {
     const c = state.counts || {};
     const word = input({ id: "retention-word", autocomplete: "off" });
     const out = el("div", { "aria-live": "polite" });
-    const when = state.purge_on ? localDate(state.purge_on) : "30 days after the convention";
+    const when = state.purge_on ? localDate(state.purge_on) : "60 days after the convention";
 
     add(host,
       el("h2", {}, "Deleting personal information after the convention"),
-      el("p", {}, `The privacy policy promises this on ${when}. Names, emails, `
-        + "phone numbers, logins, uploaded contest files and photos, and every "
+      el("p", {}, `Scheduled for ${when}. Names, emails, `
+        + "phone numbers, logins, uploaded contest files, photos, and every "
         + "free-text note are deleted. What stays: each person's number, chapter, "
-        + "grade, Latin level and placings, and each chapter's payments. An "
+        + "grade, Latin level, and placings, and each chapter's payments. An "
         + "anonymous copy is kept in Drive (Archive), every older backup is "
         + "trashed, and the public site switches to “See you next year”."),
       state.purged_at
@@ -1261,9 +1244,9 @@ export async function adminPage(host) {
                     })),
                   out)
               : el("p", { class: "muted" },
-                  "The button appears the day after the convention ends. A reminder "
-                  + "is emailed to the Convention Presidents every day from a week "
-                  + "before the date until it is done.")));
+                  "The button appears the day after the convention ends. One "
+                  + "reminder is emailed to the Convention Presidents a week "
+                  + "before the date.")));
   }
 
   /* Backups (backend/lib/backup.py): nightly, to Drive, kept ten days. */
@@ -1386,9 +1369,8 @@ export async function adminPage(host) {
           el("div", {},
             el("h2", {}, "Export everything"),
             el("p", { class: "muted" },
-              "Downloads immediately. The full files contain names and contact "
-              + "details; the anonymised ones do not, and are the ones you can "
-              + "share or hand to someone helping out."),
+              "The full files contain names and contact details. Share only "
+              + "the anonymised ones."),
             el("div", { class: "btn-row" },
               button("Full SQL", { onclick: () => download("sql", false) }),
               button("Full Excel", { onclick: () => download("xlsx", false) }),
@@ -1403,17 +1385,10 @@ export async function adminPage(host) {
             el("p", { class: "muted" },
               "Going over the read quota does not slow the site down: it stops "
               + "answering. This is the early warning."),
-            quotaBlock(),
-            el("p", { class: "small muted", style: "margin-top:var(--space-4)" },
-              "Reads are the one to watch. A row read is a row scanned, not a "
-              + "row returned, which is why every list on this site is one "
-              + "indexed query.")),
+            quotaBlock()),
 
           el("div", {},
             el("h2", {}, "Connections"),
-            el("p", { class: "muted" },
-              "Database connections are kept open and reused, so a page does "
-              + "not wait for a new handshake."),
             connectionBlock(warm.connections)),
 
           // Only while the database is flagged as demonstration data.
@@ -1432,7 +1407,7 @@ export async function adminPage(host) {
                         title: "Erase everything and rebuild the "
                                + "demonstration data?",
                         body: "This drops every table, trashes the scanned-forms "
-                              + "folders and deletes every backup. Board members "
+                              + "folders, and deletes every backup. Board members "
                               + "are added back from board.json with new login "
                               + "tokens.",
                         confirmLabel: "Erase and rebuild", danger: true,

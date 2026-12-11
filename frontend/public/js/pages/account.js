@@ -91,8 +91,8 @@ export async function accountPage(host) {
             el("dd", {}, (me.roles || []).map(titleCase).join(", ") || "—")),
           el("hr", { class: "hair" }),
           el("p", { class: "small muted" },
-            "Your name and chapter are set by your sponsor. If either is wrong, " +
-            "ask them to correct it — you cannot change them here."))));
+            "To change your name, use your sheet until your sponsor approves "
+            + "it; after that, ask your sponsor."))));
   }
 
   await render();

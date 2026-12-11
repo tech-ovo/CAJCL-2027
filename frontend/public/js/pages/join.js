@@ -70,14 +70,14 @@ export async function joinPage(host, params = []) {
     el("div", { class: "rail__item" },
       el("p", { class: "label label--ink" }, "What happens next"),
       el("p", { class: "small muted" },
-        "You get a login token of your own and can fill in your forms "
-        + "straight away. Your sponsor then approves you.")),
+        "You get your own login token and fill in your sheet. Your sponsor "
+        + "approves it once it is finished.")),
     el("div", { class: "rail__item" },
       el("p", { class: "label label--ink" }, "Your information"),
       el("p", { class: "small muted" },
-        "A student gives only their name, grade and Latin level. We "
-        + "delete them after the convention. ",
-        el("a", { href: "#/privacy" }, "Read the privacy notice"), ".")),
+        "A student gives only their name, grade, and Latin level, all "
+        + "deleted after the convention. ",
+        el("a", { href: "#/privacy" }, "Privacy policy"), ".")),
     el("div", { class: "rail__item" },
       el("p", { class: "label label--ink" }, "Already registered?"),
       el("p", { class: "small muted" },
@@ -164,8 +164,9 @@ export async function joinPage(host, params = []) {
             el("span", { class: "choice__name" },
               "I have given my sponsor my signed forms."),
             el("span", { class: "choice__why" },
-              "Students: the CAJCL Waiver and the Medical Form. Adults: the "
-              + "Medical Form."))),
+              "Students: the CAJCL Waiver (",
+              el("a", { href: "#/waiver", target: "_blank" }, "print it here"),
+              ") and the Medical Form. Adults: the Medical Form."))),
         el("label", { class: "choice" }, canCome,
           el("span", {},
             el("span", { class: "choice__name" },
@@ -251,8 +252,7 @@ export async function joinPage(host, params = []) {
         el("div", { class: "span-12" },
           field({ id: "join-say", label: "How to say your name (optional)",
                   control: say, wide: true,
-                  help: "Spell it the way it sounds, so whoever reads names "
-                      + "aloud at awards gets it right." })),
+                  help: "Spell it the way it sounds." })),
         kind === "student" ? el("div", { class: "span-6" },
           field({ id: "join-grade", label: "Grade", required: true,
                   control: grade })) : null,
@@ -295,14 +295,13 @@ export async function joinPage(host, params = []) {
       el("p", { class: "tabula__code mono", style: "font-size:1.75rem" },
         result.code),
       el("p", {},
-        "This is the only time this code is shown, and it is how you sign in "
-        + "again. Write it down or take a screenshot now. If you lose it, "
-        + "your sponsor can issue you a new one."),
+        "Write it down or take a screenshot now. It is shown only once, and "
+        + "you need it to sign in again. If you lose it, ask your sponsor for "
+        + "a new one."),
       el("div", { class: "banner banner--info", style: "margin:1.5rem 0" },
-        el("span", { class: "banner__label" }, "Preliminary"),
+        el("span", { class: "banner__label" }, "Next"),
         el("span", {},
-          "Your sponsor still has to approve you. Until then you can fill in "
-          + "your forms, but you are not yet counted in your chapter's total.")),
+          "Fill in your sheet. Your sponsor approves it once it is finished.")),
       el("label", { class: "choice" }, saved,
         el("span", {},
           el("span", { class: "choice__name" },

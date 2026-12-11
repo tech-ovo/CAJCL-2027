@@ -138,7 +138,7 @@ def test_the_whole_demo(fx, client, capsys, outbox):
                              json={"codes": minted})
     assert with_codes.status_code == 200
     assert with_codes.text.count("<svg") == len(minted)
-    assert "This sheet is your key" in html         # it says it is a credential
+    assert "Do not give this sheet to anyone else" in html   # it says it is a credential
     assert "aequam mement" in html                  # the theme, macrons intact
     assert "Required paper forms" in html
     assert ".sheet + .sheet { break-before: page; }" in html

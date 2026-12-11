@@ -16,31 +16,31 @@
 
 @font-face {
   font-family: "Literata"; font-style: normal; font-weight: 400;
-  src: url("fonts/literata-400.woff2") format("woff2"); font-display: swap;
+  src: url("fonts/literata-400.woff2") format("woff2"); font-display: optional;
 }
 @font-face {
   font-family: "Literata"; font-style: normal; font-weight: 600;
-  src: url("fonts/literata-600.woff2") format("woff2"); font-display: swap;
+  src: url("fonts/literata-600.woff2") format("woff2"); font-display: optional;
 }
 @font-face {
   font-family: "Literata"; font-style: italic; font-weight: 400;
-  src: url("fonts/literata-italic-400.woff2") format("woff2"); font-display: swap;
+  src: url("fonts/literata-italic-400.woff2") format("woff2"); font-display: optional;
 }
 @font-face {
   font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400;
-  src: url("fonts/plex-sans-400.woff2") format("woff2"); font-display: swap;
+  src: url("fonts/plex-sans-400.woff2") format("woff2"); font-display: optional;
 }
 @font-face {
   font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600;
-  src: url("fonts/plex-sans-600.woff2") format("woff2"); font-display: swap;
+  src: url("fonts/plex-sans-600.woff2") format("woff2"); font-display: optional;
 }
 @font-face {
   font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400;
-  src: url("fonts/plex-mono-400.woff2") format("woff2"); font-display: swap;
+  src: url("fonts/plex-mono-400.woff2") format("woff2"); font-display: optional;
 }
 @font-face {
   font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500;
-  src: url("fonts/plex-mono-500.woff2") format("woff2"); font-display: swap;
+  src: url("fonts/plex-mono-500.woff2") format("woff2"); font-display: optional;
 }
 
 /* ===========================================================================
@@ -224,6 +224,13 @@ hr.accent { border: 0; border-top: 2px solid var(--accent); width: var(--space-7
  * paid twice — once under the last section and once under a single line of
  * small capitals. */
 main.page { padding-bottom: var(--space-5); }
+/* LAYOUT SHIFT. Every page is drawn by JavaScript after its data arrives; a
+ * main area at least a screen tall keeps the footer below the fold meanwhile,
+ * so it does not jump down as the page fills in. */
+main#main { min-height: 100vh; }
+/* The welcome snapshot in index.html, hidden on any other page before the
+ * first paint (the inline script sets .route-app). */
+.route-app #app > .with-rail { display: none; }
 footer.page { padding-bottom: var(--space-5); }
 footer.page > .hair { margin-top: 0; }
 
@@ -375,6 +382,9 @@ footer.page > .hair { margin-top: 0; }
    * air below it read as a gap the page had failed to fill, and on a phone it
    * was one more screenful between the masthead and the first real line. */
   margin-bottom: var(--space-3);
+  /* One row of links, reserved before the menu is drawn, so the page does not
+   * shift down when it appears. */
+  min-height: 3.35rem;
 }
 .nav a {
   color: var(--text); text-decoration: none;
@@ -448,6 +458,21 @@ footer.page > .hair { margin-top: 0; }
  * Buttons — compact rectangles. One primary action per screen.
  * ======================================================================== */
 
+/* A file picker's own button, drawn as one of ours. */
+input[type="file"] {
+  font-family: var(--font-sans); font-size: var(--size-sm); color: var(--text-muted);
+  max-width: 100%;
+}
+input[type="file"]::file-selector-button {
+  min-height: var(--control-h); margin-right: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-sans); font-size: var(--size-sm); font-weight: var(--weight-semi);
+  border: 1px solid var(--rule-strong); border-radius: var(--radius);
+  background: var(--panel-bg); color: var(--text); cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+input[type="file"]::file-selector-button:hover { background: var(--tint); }
+
 .btn {
   display: inline-flex; align-items: center; justify-content: center;
   gap: var(--space-2);
@@ -519,6 +544,10 @@ footer.page > .hair { margin-top: 0; }
  * container's padding under it. Its own bottom margin on top of that is
  * a visible gap with nothing in it. */
 .btn-row:last-child { margin-bottom: 0; }
+/* Inside a table cell a button row has no margins: its top margin made every
+ * row with buttons taller than the rows without, so each rule looked as if
+ * it belonged to the row above (the schedule editor). */
+.table td .btn-row { margin: 0; gap: var(--space-2); flex-wrap: nowrap; }
 
 @media (pointer: coarse) {
   /* 44px minimum where a finger is doing the pointing. Applied on coarse
@@ -724,7 +753,13 @@ input.code-box:focus {
   transition: background var(--transition);
 }
 .choice:hover { background: var(--panel-bg); }
-.choice input { width: 1.05rem; height: 1.05rem; min-height: 0; margin-top: 0.2rem; accent-color: var(--link); }
+.choice input { width: 1.05rem; height: 1.05rem; min-height: 0; margin-top: 0.2rem; accent-color: var(--link); flex: none; }
+/* Sub-options under a ticked item (Drawing/Painting media, volunteer days). */
+.choice__options { grid-column: 2; display: block; margin-top: var(--space-2); }
+.choice__suboptions { display: flex; gap: var(--space-2) var(--space-4); flex-wrap: wrap; margin-top: var(--space-1); }
+.choice__suboption { display: inline-flex; gap: var(--space-2); align-items: flex-start; font-family: var(--font-sans); font-size: var(--size-sm); }
+.choice__suboption input { margin-top: 0.1rem; }
+.choice__when { font-family: var(--font-sans); font-size: var(--size-sm); color: var(--text-muted); font-weight: 400; }
 .choice__name { font-weight: var(--weight-medium); }
 .choice__why { display: block; color: var(--text-muted); font-size: var(--size-xs); margin-top: 2px; }
 
@@ -758,6 +793,37 @@ legend { padding: 0; }
 .paper-state { display: grid; gap: var(--space-1); }
 .paper-state__row { display: flex; gap: var(--space-2); align-items: center; white-space: nowrap; }
 .paper-state__row > .small { min-width: 3.5rem; }
+.paper-state__marks { display: inline-flex; gap: var(--space-2); }
+
+/* Schedule editor: Fri / Sat / Other, the date box only for Other. */
+.day-picker { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center;
+              margin: var(--space-1) 0 var(--space-4); }
+.day-picker input[type="date"] { width: auto; }
+.table td.center, .table th.center { text-align: center; }
+
+/* Buttons in a table cell or an Edit line. */
+.row-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+/* In a table row, the three buttons stay on one line. */
+.table td .row-actions { flex-wrap: nowrap; }
+.table td .btn { white-space: nowrap; }
+
+/* Roster Edit: one line per item — what it is, where it stands, its buttons. */
+.edit-line {
+  display: grid; grid-template-columns: 9rem 1fr; gap: var(--space-2) var(--space-3);
+  align-items: center; padding: var(--space-2) 0; border-top: 1px solid var(--rule);
+}
+.edit-line__label { font-family: var(--font-sans); font-size: var(--size-sm); font-weight: 600; }
+.edit-line > .row-actions { grid-column: 2; }
+.edit-line > .row-actions:empty { display: none; }
+.dialog h3.label { margin: var(--space-5) 0 var(--space-2); }
+
+/* Roster "Mark forms": a grid of buttons, form by what arrived. */
+.mark-forms { margin-bottom: var(--space-5); padding-bottom: var(--space-4); }
+.mark-forms > .muted { margin-bottom: var(--space-3); }
+.table.mark-forms__grid { margin: var(--space-3) 0 0; width: auto; }
+.mark-forms__grid th, .mark-forms__grid td { padding: var(--space-2) var(--space-3) var(--space-2) 0; }
+.mark-forms__grid thead th { text-align: left; }
+.mark-forms [role="status"]:empty { display: none; }
 /* Sideways on a phone, with the name and the actions held still. */
 @media (max-width: 48rem) {
   .table--scroll th, .table--scroll td { white-space: nowrap; }
@@ -1167,9 +1233,25 @@ details > summary {
   /* The real printed deliverables are server-rendered documents with their own
    * stylesheet -- see backend/lib/printing.py. This is only so that printing an
    * ordinary screen does not produce navigation and buttons. */
-  .nav, .banner, .btn, .btn-row, .skip-link, .waking { display: none !important; }
+  .nav, .banner, .btn, .btn-row, .skip-link, .waking, .no-print { display: none !important; }
   body { background: var(--white); }
+  /* A page that IS the document (the waiver): nothing else, on one sheet. */
+  body:has(.print-only-doc) .masthead, body:has(.print-only-doc) footer,
+  body:has(.print-only-doc) #banners { display: none !important; }
+  .print-only-doc { font-size: 9.5pt; line-height: 1.35; max-width: none; }
+  .print-only-doc h1 { font-size: 12pt; margin: 0 0 6pt; }
+  .print-only-doc p { margin: 0 0 5pt; }
+  @page { margin: 0.5in; }
 }
+
+/* The student waiver (js/pages/waiver.js). */
+.waiver h1 { font-size: var(--size-lg); }
+.waiver__blank u { text-decoration-thickness: 1px; }
+.waiver__lines { display: grid; gap: var(--space-5); margin: var(--space-4) 0 var(--space-5); }
+.waiver__lines span { border-bottom: 1px solid var(--rule-strong); height: 1.2em; }
+.waiver__sign p { display: flex; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
+.waiver__rule { flex: 1; border-bottom: 1px solid var(--rule-strong); min-width: 6rem; }
+.waiver__rule--short { flex: 0 0 9rem; }
 
 /* ===========================================================================
  * Dialogs

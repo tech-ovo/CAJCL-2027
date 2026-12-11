@@ -275,3 +275,22 @@ WHERE s.number = ?;
 -- name: people.set_pronunciation
 -- The optional pronunciation guide typed when joining (migration 007).
 UPDATE people SET pronunciation = ?, updated_at = ? WHERE id = ?;
+
+-- name: people.approve_registration
+-- A sponsor (or chair) approves a finished registration (migration 008). A
+-- person who joined with the join code becomes approved at the same moment;
+-- `approved_at` is what stops them changing it themselves afterwards.
+UPDATE people
+SET approval = 'approved', approved_at = ?, approved_by_person_id = ?, updated_at = ?
+WHERE id = ?;
+
+-- name: people.unlock_registration
+-- Lets the person change their own registration again. They stay on the
+-- roster and the invoice.
+UPDATE people SET approved_at = NULL, approved_by_person_id = NULL, updated_at = ?
+WHERE id = ?;
+
+-- name: people.update_self_names
+-- A person correcting their own name and its pronunciation, before approval.
+UPDATE people SET first_name = ?, last_name = ?, pronunciation = ?, updated_at = ?
+WHERE id = ?;

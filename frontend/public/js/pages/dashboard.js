@@ -15,7 +15,10 @@ import { joinCodePanel, formatJoinCode } from "./joincode.js";
 import { emailDraft } from "../draft.js";
 import { phoneLookup } from "../phones.js";
 
-export async function dashboardPage(host) {
+/* Rendered inside the Overview page (`embedded`), under its figures: the
+ * chapters table with everything a chair does to one chapter. */
+export async function dashboardPage(host, params = [], options = {}) {
+  const embedded = !!options.embedded;
   let data = null;
   const UNSORTED = { key: "name", direction: "asc" };
   let sort = { ...UNSORTED };
@@ -35,8 +38,8 @@ export async function dashboardPage(host) {
     const totals = data.totals;
     const rows = [...data.schools].sort(compare);
 
-    add(host, 
-      el("section", { class: "grid" },
+    add(host,
+      embedded ? el("h2", {}, "Chapters") : el("section", { class: "grid" },
         el("div", { class: "span-8" },
           el("h1", {}, "Chapters"),
           el("p", { class: "lede" },
@@ -66,12 +69,12 @@ export async function dashboardPage(host) {
               el("span", { class: "mono" }, money(totals.outstanding_cents)))))),
 
       el("div", { class: "btn-row" },
-        button("Add a chapter", {
+        button("Add chapter", {
           variant: "btn--primary",
           onclick: () => { panel = { kind: "school" }; render(); },
         })),
 
-      phoneLookup(),
+      embedded ? null : phoneLookup(),
 
       // Room under the popup before the table starts. Every popup here ends in
       // a button row, and a button row's own bottom margin is dropped when it is
@@ -131,7 +134,7 @@ export async function dashboardPage(host) {
           ? el("span", { class: "muted" }, "—")
           : money((row.amount_owed_cents || 0) - (row.amount_paid_cents || 0)) },
       { key: "actions", label: "Actions",
-        render: (row) => el("span", { style: "display:flex;gap:.5rem;flex-wrap:wrap" },
+        render: (row) => el("span", { class: "row-actions" },
           button("Payment", {
             variant: "btn--small",
             onclick: () => { panel = { kind: "payment", school: row }; render(); },
@@ -190,8 +193,7 @@ export async function dashboardPage(host) {
     if (panel.kind === "paid") {
       return el("div", { class: "panel" },
         el("h2", {}, `Payment recorded for ${panel.school.name}`),
-        el("p", {}, "The Convention Book promises sponsors an email when their "
-          + "check arrives. Here it is, ready to send."),
+        el("p", {}, "Send the sponsors this email."),
         emailDraft(panel.email, { heading: "Payment received email" }),
         el("div", { class: "btn-row" },
           button("Done", { variant: "btn--primary",
@@ -229,12 +231,12 @@ export async function dashboardPage(host) {
         el("span", { class: "mono" }, shown)),
       folderNote(created.forms_folder),
       el("div", { class: "btn-row" },
-        button("Download the join sheet (PDF)", {
+        button("Download join sheet (PDF)", {
           onclick: () => api.postFile("/sponsor/join-sheet.pdf",
                                       { school_id: created.id },
                                       "join-sheet.pdf"),
         }),
-        button("Print the join sheet", {
+        button("Print join sheet", {
           variant: "btn--quiet",
           onclick: () => openPrintView(`/sponsor/join-sheet?school_id=${created.id}`),
         })),
@@ -287,8 +289,8 @@ export async function dashboardPage(host) {
       add(wrap, 
         el("h2", {}, `Record a payment from ${school.name}`),
         el("p", { class: "muted" },
-          "Enter the exact amount received. Payments are never edited — a " +
-          "correction is a new entry, and a refund is a negative one."),
+          "Payments cannot be edited. Enter a correction as a new payment "
+          + "(negative for a refund)."),
         errors.length ? errorSummary(errors) : null,
         el("div", { class: "grid" },
           el("div", { class: "span-3" },
@@ -308,8 +310,7 @@ export async function dashboardPage(host) {
               errors = [];
               const dollars = Number(String(amount.value).replace(/[$,\s]/g, ""));
               if (!Number.isFinite(dollars) || dollars === 0) {
-                errors = ["Enter the amount received, in dollars. " +
-                          "A refund is entered as a negative number."];
+                errors = ["Enter the amount received, in dollars."];
                 draw();
                 return;
               }
@@ -400,8 +401,7 @@ export async function dashboardPage(host) {
                     : null) },
             ], rows, { caption: `Payments from ${school.name}` })
           : el("p", { class: "muted" },
-               "Nothing recorded yet. A payment entered here would appear in "
-               + "this list, and the balance above would move with it."),
+               "Nothing recorded yet."),
 
         /* WHY THE BALANCE MOVED, not just what arrived.
          *
@@ -416,7 +416,7 @@ export async function dashboardPage(host) {
         historyBlock(school),
 
         el("div", { class: "btn-row" },
-          button("Record a payment", {
+          button("Record payment", {
             variant: "btn--primary",
             onclick: () => { panel = { kind: "payment", school }; render(); },
           }),
@@ -444,8 +444,7 @@ export async function dashboardPage(host) {
       clear(host_);
       if (!history.length) {
         add(host_, el("p", { class: "muted" },
-          "Nothing recorded yet. Adding people, cancelling them, and changing "
-          + "a discount all appear here."));
+          "Nothing recorded yet."));
         return;
       }
       add(host_, el("ul", { class: "history" },
@@ -553,7 +552,7 @@ export async function dashboardPage(host) {
           + "the email you type here. The phone is for emergencies only."),
         editing ? null : sponsorFields(),
         editing || sponsors.length >= 4 ? null : el("div", { class: "btn-row" },
-          button("Add a sponsor", { variant: "btn--small",
+          button("Add sponsor", { variant: "btn--small",
                                     onclick: () => { sponsorRow(); draw(); } })),
         editing ? el("div", { class: "grid" },
           el("div", { class: "span-3" },
@@ -574,8 +573,8 @@ export async function dashboardPage(host) {
           el("span", {},
             el("span", { class: "choice__name" }, "This chapter is not billed"),
             el("span", { class: "choice__why" },
-              "Rare: a chapter that attends but pays nothing at all. SCL members "
-              + "inside a chapter are never billed anyway."))) : null,
+              "For a chapter that pays nothing at all. SCL members are never "
+              + "billed in any case."))) : null,
         el("div", { class: "btn-row" },
           button(editing ? "Save changes" : "Add the chapter", {
             variant: "btn--primary",

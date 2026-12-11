@@ -192,14 +192,16 @@ def test_an_approved_person_cannot_withdraw_themselves(fx, client):
     assert "sponsor" in refused.text
 
 
-# --- the grade and Latin level lock -------------------------------------------
+# --- grade and Latin level: the student's until approval --------------------
 
-def test_a_student_cannot_change_their_own_grade_or_level(fx, client):
+def test_a_student_may_change_their_own_grade_and_level_before_approval(fx, client):
     headers = as_(fx, "delegate")
+    sheet = client.get("/me/activity-sheet", headers=headers).json()
+    tests = next(c for c in sheet["catalog"] if c["key"] == "academic_testing")
+    first = [i["id"] for i in tests["items"] if i["eligible_now"]][:1]
     changed = client.put("/me/activity-sheet", headers=headers, json={
-        "grade": 12, "latin_level": "HS-3", "meal": "regular", "selected": []})
-    assert changed.status_code == 422
-    assert "Ask your sponsor" in changed.text
+        "grade": 12, "latin_level": "HS-3", "meal": "regular", "selected": first})
+    assert changed.status_code == 200, changed.text
 
 
 def test_the_sponsor_can_change_grade_and_level(fx, client):
@@ -337,6 +339,10 @@ def test_approving_a_late_joiner_needs_a_free_place(fx, client):
     past_due(fx)
     joined = join_adult(client, fx, first="Latecomer")
     assert joined.status_code == 200
+    mine = {"Authorization": f"Bearer {joined.json()['token']}"}
+    sheet = client.put("/me/adult-sheet", headers=mine, json={
+        "meal": "regular", "latin_knowledge": "none", "selected": []})
+    assert sheet.status_code == 200, sheet.text
     person = roster_row(client, fx, "Latecomer")
     refused = client.post(f"/sponsor/people/{person['id']}/approve", json={},
                           headers=as_(fx, "uni_sponsor"))

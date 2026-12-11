@@ -96,7 +96,10 @@ SELECT id, school_id, item_id, team_label FROM chapter_entries WHERE id = ?;
 -- own sheet, because "am I registered?" is not answered by the online half
 -- alone and a delegate has no other way to find out.
 -- Indexed by the primary key on (person_id, form_type).
-SELECT form_type, received, paper_received FROM paper_forms WHERE person_id = ?;
+-- A WAIVED form (migration 008) counts as both received and in the mail.
+SELECT form_type, MAX(received, waived) AS received,
+       MAX(paper_received, waived) AS paper_received, waived
+FROM paper_forms WHERE person_id = ?;
 
 -- name: forms.own_completeness
 -- Is THIS person's registration finished? One row, by primary key.
@@ -108,12 +111,12 @@ SELECT
   CASE WHEN p.person_type = 'delegate'
        THEN (fs.status = 'submitted' OR p.activity_sheet_waived = 1)
        ELSE (fs.status = 'submitted' OR p.adult_type = 'scl') END AS form_done,
-  COALESCE(pf_w.received, 0) AS waiver_received,
-  COALESCE(pf_m.received, 0) AS medical_received,
-  COALESCE(pf_a.received, 0) AS adult_medical_received,
-  COALESCE(pf_w.paper_received, 0) AS waiver_paper,
-  COALESCE(pf_m.paper_received, 0) AS medical_paper,
-  COALESCE(pf_a.paper_received, 0) AS adult_medical_paper,
+  MAX(COALESCE(pf_w.received, 0), COALESCE(pf_w.waived, 0)) AS waiver_received,
+  MAX(COALESCE(pf_m.received, 0), COALESCE(pf_m.waived, 0)) AS medical_received,
+  MAX(COALESCE(pf_a.received, 0), COALESCE(pf_a.waived, 0)) AS adult_medical_received,
+  MAX(COALESCE(pf_w.paper_received, 0), COALESCE(pf_w.waived, 0)) AS waiver_paper,
+  MAX(COALESCE(pf_m.paper_received, 0), COALESCE(pf_m.waived, 0)) AS medical_paper,
+  MAX(COALESCE(pf_a.paper_received, 0), COALESCE(pf_a.waived, 0)) AS adult_medical_paper,
   fs.status AS form_status,
   p.person_type, p.attending
 FROM people p
@@ -125,3 +128,23 @@ LEFT JOIN paper_forms pf_w ON pf_w.person_id = p.id AND pf_w.form_type = 'studen
 LEFT JOIN paper_forms pf_m ON pf_m.person_id = p.id AND pf_m.form_type = 'student_medical'
 LEFT JOIN paper_forms pf_a ON pf_a.person_id = p.id AND pf_a.form_type = 'adult_medical'
 WHERE p.id = ?;
+
+-- name: forms.adult_role_options_for_person
+-- The choices under each of an adult's volunteer roles (migration 008).
+SELECT item_id, option_id FROM adult_role_options WHERE person_id = ?;
+
+-- name: forms.clear_adult_role_options
+DELETE FROM adult_role_options WHERE person_id = ?;
+
+-- name: forms.add_adult_role_option
+INSERT INTO adult_role_options (person_id, item_id, option_id) VALUES (?, ?, ?);
+
+-- name: forms.mark_paper_waived
+-- A Registration Chair waives a paper form (migration 008): it then counts as
+-- received everywhere completion is decided.
+INSERT INTO paper_forms (person_id, form_type, waived, marked_by_person_id, marked_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (person_id, form_type) DO UPDATE SET
+  waived = excluded.waived,
+  marked_by_person_id = excluded.marked_by_person_id,
+  marked_at = excluded.marked_at;

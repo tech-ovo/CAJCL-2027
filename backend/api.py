@@ -31,6 +31,7 @@ from dataclasses import dataclass
 
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, Header, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from .lib import (auth, catalog, clock, codes, contests, drafts, drive, forms, formsfolder, joining, mail,
@@ -158,7 +159,16 @@ app.add_middleware(
     allow_credentials=False,   # the token travels in a header, never a cookie
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Request-Id"],
+    # Every signed-in request carries Authorization, so the browser asks
+    # permission first (a preflight) unless it remembers the answer. Two hours
+    # is the most Chrome will remember; the default ten minutes meant an extra
+    # round trip, often on a cold container, every ten minutes of use.
+    max_age=7200,
 )
+
+# Compress any response over 1 KB: the roster, the sheets and the catalog are
+# JSON that shrinks to a fifth. Outermost, so it wraps every other layer.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 _db = None
 
@@ -685,16 +695,11 @@ def get_roster(school_id: int | None = Query(default=None),
         # "Reopen form" button on every row is a control that does nothing.
         forms_closed = clock.is_past(
             settings.get_datetime(tx, "deadline.forms_lock"))
-        # Delegates' offers to help at the potluck that wait on this chapter's
-        # sponsor.
-        potluck_requests = [_potluck_request_view(r) for r in tx.all(
-            "potluck.requests_for_school", (school["id"],))]
         substitutions = roster.substitution_status(tx, school)
     return {
         "substitutions": substitutions,
         "school": _school_public(school, principal),
         "people": people,
-        "potluck_requests": potluck_requests,
         "stats": dict(counters) if counters else {},
         "chapter_entries": entries,
         "forms_closed": forms_closed,
@@ -816,6 +821,10 @@ def edit_person(person_id: int, request: Request, background: BackgroundTasks, p
                 payload.get("latin_knowledge", person["latin_knowledge"]),
                 payload.get("availability_note", person["availability_note"]),
                 now, person_id))
+
+        if "pronunciation" in payload:
+            say = " ".join(str(payload.get("pronunciation") or "").split())[:100]
+            tx.run("people.set_pronunciation", (say or None, now, person_id))
 
         name = f"{payload.get('first_name', person['first_name'])} " \
                f"{payload.get('last_name', person['last_name'])}".strip()
@@ -976,7 +985,8 @@ def approve_person(person_id: int, request: Request,
                    principal: auth.Principal = guard("sponsor.people.approve",
                                                      "sponsor", "registration",
                                                      writes=True)):
-    """Accept a student who joined with the chapter's join code."""
+    """Approve a finished registration: counted from now on (if they joined
+    with the join code), and no longer editable by the person themselves."""
     with database().tx(request_id=request_id(request)) as tx:
         person, school = _person_and_school(tx, principal, person_id)
         roster.approve(tx, school, principal, person)
@@ -1000,14 +1010,32 @@ def approve_all(request: Request, payload: dict = Body(default={}),
                 principal: auth.Principal = guard("sponsor.approve_all",
                                                   "sponsor", "registration",
                                                   writes=True)):
-    """Approve everyone currently waiting in the chapter, in one transaction."""
+    """Approve everyone in the chapter whose registration is finished and not
+    yet approved, in one transaction. Unfinished ones are left alone."""
     with database().tx(request_id=request_id(request)) as tx:
         school = _school_of(tx, principal, payload.get("school_id"))
-        waiting = [dict(r) for r in tx.all("roster.list", (school["id"],))
-                   if r["approval"] == "pending" and r["status"] == "active"]
-        for person in waiting:
-            roster.approve(tx, school, principal, person)
-    return {"ok": True, "approved": len(waiting)}
+        ready = [dict(r) for r in tx.all("roster.list", (school["id"],))
+                 if r["status"] == "active" and not r["approved_at"]
+                 and r["adult_type"] != "sponsor"]
+        approved = 0
+        for row in ready:
+            person = _person_of(tx, principal, row["id"])
+            if roster.registration_finished(tx, person):
+                roster.approve(tx, school, principal, person)
+                approved += 1
+    return {"ok": True, "approved": approved}
+
+
+@app.post("/sponsor/people/{person_id}/unlock")
+def unlock_person(person_id: int, request: Request,
+                  principal: auth.Principal = guard("sponsor.people.unlock",
+                                                    "sponsor", "registration",
+                                                    writes=True)):
+    """Let an approved person change their own registration again."""
+    with database().tx(request_id=request_id(request)) as tx:
+        person, school = _person_and_school(tx, principal, person_id)
+        roster.unlock(tx, school, principal, person)
+    return {"ok": True}
 
 
 @app.post("/sponsor/join/code")
@@ -1244,11 +1272,7 @@ def get_activity_sheet(principal: auth.Principal = guard("me.activity_sheet",
                                                          school_rule="self")):
     with database().read() as tx:
         person = _self(tx, principal)
-        sheet = forms.activity_sheet(tx, person)
-    # A chair editing as them (roster → Edit) may change grade and Latin level.
-    sheet["can_change_basics"] = bool(principal.is_impersonating
-                                      and principal.impersonation_can_write)
-    return sheet
+        return forms.activity_sheet(tx, person)
 
 
 @app.put("/me/activity-sheet")
@@ -2473,17 +2497,14 @@ def remove_photo_entry(entry_id: int, request: Request,
 # The activities potluck
 # ===========================================================================
 #
-# The Activities chair posts activities that need helpers. Attendees pick the
-# ones they would help run, ON THEIR OWN SHEET (see forms.py: the sheets carry
-# a `potluck` list), so there is no endpoint to pick one. What lives here:
+# The Activities chair posts activities that need help. A sponsor or chapter
+# leader signs their CHAPTER up (migration 008; the Convention Book lists
+# potluck sign-ups among the sponsor's chapter details):
 #
-#   /sponsor/people/{id}/potluck/{activity}/approve|decline
-#   /sponsor/potluck/approve-all     a sponsor deciding a delegate's picks. The
-#                                    waiting ones also come with the roster.
+#   GET/PUT /sponsor/potluck         the chapter's sign-ups
 #   /admin/potluck[...]              the Activities chair: the activities, and
-#                                    who is helping with each (approved only).
+#                                    which chapters signed up for each.
 #
-# An adult's pick is approved at once; a delegate's waits for their sponsor.
 # An activity with a time is written onto the master schedule in the same
 # transaction (potluck.sync_schedule).
 
@@ -2499,64 +2520,31 @@ def _potluck_activity(tx, activity_id: int) -> dict:
     return dict(row)
 
 
-def _potluck_delegate(tx, principal: auth.Principal, person_id: int) -> dict:
-    person = _person_of(tx, principal, person_id)
-    if person["person_type"] != "delegate":
-        raise auth.ForbiddenError("only a delegate's picks wait for a sponsor")
-    return person
+@app.get("/sponsor/potluck")
+def get_chapter_potluck(school_id: int | None = Query(default=None),
+                        principal: auth.Principal = guard("sponsor.potluck",
+                                                          "chapter", "registration")):
+    """The activities, and which ones this chapter signed up to help with."""
+    with database().read() as tx:
+        school = _school_of(tx, principal, school_id)
+        return {"school": {"id": school["id"], "name": school["name"]},
+                **potluck.chapter_view(tx, school["id"])}
 
 
-@app.post("/sponsor/people/{person_id}/potluck/{activity_id}/approve")
-def approve_potluck(person_id: int, activity_id: int, request: Request,
-                    principal: auth.Principal = guard("sponsor.potluck.approve",
-                                                      "sponsor", "registration",
-                                                      writes=True)):
-    """Say yes to a delegate helping with an activity."""
-    with database().tx(request_id=request_id(request)) as tx:
-        person = _potluck_delegate(tx, principal, person_id)
-        potluck.decide(tx, principal, person, activity_id, approve=True,
-                       now=clock.now_iso())
-    return {"ok": True}
-
-
-@app.post("/sponsor/people/{person_id}/potluck/{activity_id}/decline")
-def decline_potluck(person_id: int, activity_id: int, request: Request,
-                    principal: auth.Principal = guard("sponsor.potluck.decline",
-                                                      "sponsor", "registration",
-                                                      writes=True)):
-    """Say no. The delegate sees it on their sheet and may pick again."""
-    with database().tx(request_id=request_id(request)) as tx:
-        person = _potluck_delegate(tx, principal, person_id)
-        potluck.decide(tx, principal, person, activity_id, approve=False,
-                       now=clock.now_iso())
-    return {"ok": True}
-
-
-@app.post("/sponsor/potluck/approve-all")
-def approve_all_potluck(request: Request, payload: dict = Body(default={}),
-                        principal: auth.Principal = guard(
-                            "sponsor.potluck.approve_all", "sponsor",
-                            "registration", writes=True)):
-    """Approve every pick the chapter is waiting on, in one transaction."""
+@app.put("/sponsor/potluck")
+def put_chapter_potluck(request: Request, payload: dict = Body(...),
+                        principal: auth.Principal = guard("sponsor.potluck.save",
+                                                          "chapter", "registration",
+                                                          writes=True)):
+    """Replace the chapter's sign-ups with `activity_ids`."""
+    ids = payload.get("activity_ids")
+    if not isinstance(ids, list):
+        raise _potluck_error("Send the list of activities.")
     with database().tx(request_id=request_id(request)) as tx:
         school = _school_of(tx, principal, payload.get("school_id"))
-        now = clock.now_iso()
-        waiting = [dict(r) for r in tx.all("potluck.requests_for_school",
-                                           (school["id"],))]
-        for r in waiting:
-            person = dict(tx.one("people.get", (r["person_id"],)))
-            potluck.decide(tx, principal, person, r["activity_id"],
-                           approve=True, now=now)
-    return {"ok": True, "approved": len(waiting)}
-
-
-def _potluck_request_view(r) -> dict:
-    return {"person_id": r["person_id"], "activity_id": r["activity_id"],
-            "first_name": r["first_name"], "last_name": r["last_name"],
-            "grade": r["grade"], "school_seq": r["school_seq"],
-            "activity_name": r["activity_name"], "location": r["location"],
-            **schedule.when(r["starts_at"], r["ends_at"]),
-            "requested_at": r["requested_at"]}
+        warnings = potluck.save_chapter(tx, principal, school, ids, clock.now_iso())
+        view = potluck.chapter_view(tx, school["id"])
+    return {"warnings": warnings, **view}
 
 
 # -- the Activities chair --------------------------------------------------------
@@ -2564,21 +2552,15 @@ def _potluck_request_view(r) -> dict:
 @app.get("/admin/potluck")
 def potluck_overview(principal: auth.Principal = guard("admin.potluck", "activities",
                                                        school_rule="any")):
-    """Every activity, with its approved helpers by name and chapter and a count
-    of picks still waiting on a sponsor. Nothing else about anyone."""
+    """Every activity, with the chapters signed up for it and their sponsors."""
     with database().read() as tx:
         activities = []
         for row in tx.all("potluck.activities"):
-            helpers = [{"person_id": r["person_id"],
-                        "name": f"{r['first_name']} {r['last_name']}".strip(),
-                        "adult": r["person_type"] == "adult",
-                        "school_id": r["school_id"], "school_name": r["school_name"]}
-                       for r in tx.all("potluck.volunteers_for_activity", (row["id"],))]
+            chapters = [dict(r) for r in tx.all("potluck.chapters_for_activity",
+                                                (row["id"],))]
             activities.append({
                 **potluck.view(row), "sort_order": row["sort_order"],
-                "approved": row["approved"],
-                "waiting": row["taken"] - row["approved"],
-                "volunteers": helpers})
+                "chapters": chapters})
     return {"activities": activities, "max_name": potluck.MAX_NAME,
             "max_description": potluck.MAX_DESCRIPTION,
             "max_location": potluck.MAX_LOCATION,
@@ -2588,7 +2570,8 @@ def potluck_overview(principal: auth.Principal = guard("admin.potluck", "activit
 def _potluck_view_of(tx, activity_id: int) -> dict:
     row = next(r for r in tx.all("potluck.activities") if r["id"] == activity_id)
     return {**potluck.view(row), "sort_order": row["sort_order"],
-            "approved": row["approved"], "waiting": row["taken"] - row["approved"]}
+            "chapters": [dict(r) for r in tx.all("potluck.chapters_for_activity",
+                                                 (activity_id,))]}
 
 
 def _save_potluck_activity(tx, fields: dict, activity_id=None) -> int:

@@ -92,8 +92,7 @@ def test_a_preview_without_codes_prints_no_qr(fx):
 def test_the_sheet_says_it_is_a_credential(fx):
     """Because the printed sheet IS a bearer credential, it says so."""
     html = packet_for(fx)
-    assert "This sheet is your key" in html
-    assert "Anyone holding it can sign in" in html
+    assert "Do not give this sheet to anyone else" in html
 
 
 def test_the_sheet_shows_the_name_large(fx):
@@ -230,7 +229,7 @@ def test_the_invoice_explains_a_cancelled_but_paid_attendee(fx):
         assert roster.cancel(tx, school, actor, person) == "cancelled_paid"
 
     html = invoice_for(fx)
-    assert "withdrew after payment was received" in html
+    assert "withdrew after the chapter paid" in html
     assert "no refunds" in html
 
 
@@ -386,7 +385,7 @@ def test_a_subset_reprint_keeps_the_order_it_was_given(fx):
 
 def test_the_whole_packet_still_has_its_cover_and_paper_page(fx):
     packet = packet_for(fx)
-    assert "packet contains one sheet" in packet
+    assert "One sheet per attendee" in packet
 
 
 # ---------------------------------------------------------------------------
@@ -495,7 +494,7 @@ def test_the_signin_sheet_says_what_to_do_with_an_unexpected_delegate(fx):
         html = printing.render_signin_sheet(tx, item, people)
 
     assert "registration desk" in html
-    assert "rather than turning" in html
+    assert "not on this" in html
 
 
 def test_an_empty_item_still_prints_a_usable_sheet(fx):
@@ -523,14 +522,12 @@ def test_the_paper_forms_page_lists_only_the_forms_that_apply(fx):
         both = printing._paper_forms_page(
             tx, [{"person_type": "delegate"}, {"person_type": "adult"}])
 
-    assert "CAJCL Waiver" in delegates_only
-    assert "These two forms are" in delegates_only
+    assert "CAJCL Waiver" in delegates_only and "Medical Form" in delegates_only
 
     assert "Medical Form" in adults_only
     assert "CAJCL Waiver" not in adults_only
-    assert "This form is" in adults_only
 
-    assert "These two forms are" in both
+    assert "CAJCL Waiver" in both and "{due}" not in both
 
 
 # ---------------------------------------------------------------------------

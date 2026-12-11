@@ -21,7 +21,7 @@
 import * as api from "../api.js";
 import { add, el, clear, field, input, button, errorSummary, emptyState,
          loadingRows, table, check, tell } from "../ui.js";
-import { hasScope } from "../main.js";
+import { hasScope, state } from "../main.js";
 import { phoneLookup } from "../phones.js";
 import { dayText, rangeText, isHappening } from "../when.js";
 
@@ -97,7 +97,7 @@ export async function schedulePage(host) {
       search,
       button("Refresh", { variant: "btn--quiet", onclick: refresh }),
       hasScope("logistics")
-        ? el("a", { class: "btn", href: "#/schedule/edit" }, "Edit the schedule")
+        ? el("a", { class: "btn", href: "#/schedule/edit" }, "Edit schedule")
         : null);
   }
 
@@ -135,7 +135,8 @@ export async function schedulePage(host) {
               isHappening(item, data.now)
                 ? el("span", { class: "pill pill--done" }, "Now") : null) },
           { key: "title", label: "What", render: titleCell },
-          { key: "location", label: "Where", render: (item) => item.location || "" },
+          { key: "location", label: "Where", center: true,
+            render: (item) => item.location || "" },
         ], day.items, { caption: `Schedule for ${dayText(day.date)}` })));
     }
   }
@@ -162,10 +163,9 @@ export async function scheduleEditorPage(host) {
     add(host,
       el("h1", {}, "Edit the schedule"),
       el("p", { class: "lede" },
-        "Everything here is what delegates read on the Schedule page. Untick "
-        + "“Show on the schedule” to keep an entry back until it is ready. "
-        + "Heats and games the Athletics Director sets appear on their own; "
-        + "change those on the Athletics page."),
+        "This is the Schedule page everyone reads. Heats and games from the "
+        + "Athletics page, and potluck activities, appear by themselves; "
+        + "change those on their own pages."),
       el("div", { class: "btn-row" },
         el("a", { class: "btn btn--quiet", href: "#/schedule" }, "See it as delegates do")),
       phoneLookup(),
@@ -183,11 +183,14 @@ export async function scheduleEditorPage(host) {
         el("h2", {}, dayText(day.date)),
         table([
           { key: "time", label: "Time",
-            render: (item) => el("span", { class: "mono" }, rangeText(item.start, item.end)) },
+            render: (item) => el("span", { class: "mono" }, rangeText(item.start, item.end),
+              item.end_date ? el("span", { class: "small muted", style: "display:block" },
+                                 `ends ${dayText(item.end_date)}`) : null) },
           { key: "title", label: "What",
             render: (item) => el("span", {}, titleCell(item), " ",
               item.published ? null : el("span", { class: "pill" }, "Draft")) },
-          { key: "location", label: "Where", render: (item) => item.location || "" },
+          { key: "location", label: "Where", center: true,
+            render: (item) => item.location || "" },
           { key: "actions", label: "",
             render: (item) => (item.editable
               ? el("div", { class: "btn-row" },
@@ -214,20 +217,83 @@ export async function scheduleEditorPage(host) {
     if (target) target.scrollIntoView({ block: "start" });
   }
 
+  /* The convention's own days, for the one-click day buttons. */
+  function conventionDays() {
+    const facts = state.convention || {};
+    const first = facts["convention.start_date"] || "2027-03-12";
+    const last = facts["convention.end_date"] || "2027-03-13";
+    const days = [];
+    const [y, m, d] = first.split("-").map(Number);
+    for (let i = 0; i < 7; i += 1) {
+      const day = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10);
+      days.push(day);
+      if (day >= last) break;
+    }
+    return days;
+  }
+
+  /* Fri / Sat / Other: one click for a convention day; the date box appears
+   * only for Other. Returns { node, value() }. */
+  function dayPicker(id, value, label) {
+    const days = conventionDays();
+    let chosen = value || "";
+    let other = chosen && !days.includes(chosen);
+    const box = input({ type: "date", value: other ? chosen : "", id });
+    box.addEventListener("input", () => { chosen = box.value; });
+    const group = el("div", { class: "day-picker", role: "group", "aria-label": label });
+    const paint = () => {
+      clear(group);
+      for (const day of days) {
+        const short = new Date(`${day}T12:00:00`).toLocaleDateString("en-US",
+                                                                      { weekday: "short" });
+        add(group, el("button", {
+          type: "button", class: `btn btn--small${!other && chosen === day ? " btn--primary" : ""}`,
+          "aria-pressed": String(!other && chosen === day),
+          onclick: () => { other = false; chosen = day; paint(); },
+        }, short));
+      }
+      add(group, el("button", {
+        type: "button", class: `btn btn--small${other ? " btn--primary" : ""}`,
+        "aria-pressed": String(other),
+        onclick: () => { other = true; chosen = box.value; paint(); box.focus(); },
+      }, "Other"));
+      if (other) add(group, box);
+    };
+    paint();
+    return { node: el("div", { class: "field" },
+                      el("span", { class: "label", id: `${id}-label` }, label), group),
+             value: () => (other ? box.value : chosen) };
+  }
+
   function form() {
     const current = editing;
     // What was typed wins over what was saved: a refused save keeps the form.
     const shown = pending || (current ? {
       title: current.title, date: current.date, start: current.start,
-      end: current.end || "", location: current.location || "",
+      end: current.end || "", end_date: current.end_date || "",
+      location: current.location || "",
       description: current.description || "", published: current.published,
-    } : { title: "", date: lastDate, start: "", end: "", location: "",
+    } : { title: "", date: lastDate, start: "", end: "", end_date: "", location: "",
           description: "", published: true });
     const title = input({ value: shown.title,
                           maxlength: data.max_title, placeholder: "Opening ceremony" });
-    const date = input({ type: "date", value: shown.date });
+    const date = dayPicker("schedule-date", shown.date, "Day");
     const start = input({ type: "time", value: shown.start });
     const end = input({ type: "time", value: shown.end });
+    // Ending on another day (a lock-in past midnight): hidden until asked for.
+    let laterDay = !!shown.end_date;
+    const endDate = dayPicker("schedule-end-date", shown.end_date, "Ends on");
+    const endDateHost = el("div", { style: "margin-bottom:var(--space-5)" });
+    const paintEndDate = () => {
+      clear(endDateHost);
+      add(endDateHost, laterDay
+        ? el("div", {}, endDate.node,
+            button("Ends same day", { variant: "btn--small btn--quiet",
+              onclick: () => { laterDay = false; paintEndDate(); } }))
+        : button("Ends on another day", { variant: "btn--small btn--quiet",
+            onclick: () => { laterDay = true; paintEndDate(); } }));
+    };
+    paintEndDate();
     const place = input({ value: shown.location,
                           maxlength: data.max_location, placeholder: "Auditorium" });
     const description = el("textarea", { rows: 3, maxlength: data.max_description,
@@ -237,20 +303,20 @@ export async function scheduleEditorPage(host) {
       checked: shown.published || null });
 
     return el("section", { class: "form-section", id: "schedule-form" },
-      el("h2", {}, current ? `Edit “${current.title}”` : "Add an entry"),
+      el("h2", {}, current ? `Edit “${current.title}”` : "Add entry"),
       el("div", { class: "panel" },
         errorSummary(errors),
         field({ id: "schedule-title", label: "What", required: true,
                 control: title, wide: true }),
+        date.node,
         el("div", { class: "grid" },
-          el("div", { class: "span-4" },
-            field({ id: "schedule-date", label: "Date", required: true, control: date })),
-          el("div", { class: "span-4" },
+          el("div", { class: "span-6" },
             field({ id: "schedule-start", label: "Starts", required: true, control: start })),
-          el("div", { class: "span-4" },
+          el("div", { class: "span-6" },
             field({ id: "schedule-end", label: "Ends",
                     help: "Leave empty for a moment, like “Lights out”.",
                     control: end }))),
+        endDateHost,
         field({ id: "schedule-location", label: "Where", control: place, wide: true }),
         field({ id: "schedule-description", label: "Details", control: description,
                 wide: true }),
@@ -260,11 +326,12 @@ export async function scheduleEditorPage(host) {
             el("span", { class: "choice__why" },
               "Untick to keep it as a draft only you can see."))),
         el("div", { class: "btn-row" },
-          button(current ? "Save changes" : "Add to the schedule", {
+          button(current ? "Save changes" : "Add to schedule", {
             variant: "btn--primary",
             onclick: () => save({
-              title: title.value, date: date.value, start: start.value,
-              end: end.value, location: place.value,
+              title: title.value, date: date.value(), start: start.value,
+              end: end.value, end_date: laterDay ? endDate.value() : "",
+              location: place.value,
               description: description.value, published: published.checked,
             }),
           }),

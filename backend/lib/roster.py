@@ -471,17 +471,46 @@ def mark_substitute(tx: Tx, person_id: int) -> None:
     tx.run("people.set_substitute", (1, clock.now_iso(), person_id))
 
 
-def approve(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
-    """A sponsor accepting a student who joined with the chapter's join code.
+def registration_finished(tx: Tx, person: dict) -> bool:
+    """Has this person finished their part online? A delegate: the activity
+    sheet submitted or waived. An adult: their sheet submitted (SCL adults
+    have none to fill in)."""
+    if person["person_type"] == "delegate":
+        if person.get("activity_sheet_waived"):
+            return True
+        form_type = "student_activity"
+    else:
+        if person.get("adult_type") == "scl":
+            return True
+        form_type = "adult_registration"
+    row = tx.one("forms.get_submission", (person["id"], form_type))
+    return bool(row and row["status"] == "submitted")
 
-    From this moment they are an ordinary registered delegate: billed, counted
-    on the public figure, fed. Nothing else about them changes, which is the
-    point -- they have been filling in their forms all along.
+
+def approve(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
+    """A sponsor approving a finished registration (Convention Book, Step 3).
+
+    Someone who joined with the join code is counted, billed and fed from this
+    moment. Everyone approved stops being able to change their own
+    registration; their sponsor and the chairs still can, and the sponsor can
+    unlock it again.
     """
-    if person.get("approval") != "pending":
-        raise RosterError("That person is not waiting for approval.")
-    substitute = check_substitution(tx, school, actor, person["person_type"])
-    tx.run("people.set_approval", ("approved", clock.now_iso(), person["id"]))
+    if person.get("status") != "active" or person.get("approval") == "denied":
+        raise RosterError("Only someone on the roster can be approved.")
+    if person["person_type"] == "adult" and person.get("adult_type") == "sponsor":
+        raise RosterError("Sponsors are not approved.")
+    if person.get("approved_at"):
+        raise RosterError(f"{person['first_name']} is already approved.")
+    if not registration_finished(tx, person):
+        raise RosterError(
+            f"{person['first_name']} has not finished their "
+            f"{'activity' if person['person_type'] == 'delegate' else 'registration'} "
+            f"sheet yet.")
+    joining = person.get("approval") == "pending"
+    substitute = (check_substitution(tx, school, actor, person["person_type"])
+                  if joining else False)
+    now = clock.now_iso()
+    tx.run("people.approve_registration", (now, actor.person_id, now, person["id"]))
     if substitute:
         mark_substitute(tx, person["id"])
     name = f"{person['first_name']} {person['last_name']}".strip()
@@ -491,9 +520,27 @@ def approve(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
         actor_person_id=actor.person_id,
         impersonator_person_id=actor.impersonator_person_id,
         school_id=school["id"], entity_type="person", entity_id=person["id"],
-        changed_fields=["approval"],
+        changed_fields=["approval", "approved_at"],
     )
     stats.recompute(tx, school["id"], settings=settings.fee_settings(tx))
+
+
+def unlock(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
+    """Let an approved person change their own registration again. They stay
+    on the roster and the invoice; approve them again when they are done."""
+    if not person.get("approved_at"):
+        raise RosterError(f"{person['first_name']} is not approved, so there is "
+                          f"nothing to unlock.")
+    tx.run("people.unlock_registration", (clock.now_iso(), person["id"]))
+    name = f"{person['first_name']} {person['last_name']}".strip()
+    tx.audit(
+        "person.unlock",
+        f"{actor.display_name} unlocked {name}'s registration so they can edit it.",
+        actor_person_id=actor.person_id,
+        impersonator_person_id=actor.impersonator_person_id,
+        school_id=school["id"], entity_type="person", entity_id=person["id"],
+        changed_fields=["approved_at"],
+    )
 
 
 def deny(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
@@ -551,6 +598,7 @@ def mark_paper_form(tx: Tx, school: dict, actor: auth.Principal, person: dict,
 
     `kind` "scan": the scan is in the chapter's Drive folder (`received`, what
     completion counts). "paper": the signed original arrived in the mail.
+    "waive": the form is not needed from this person (counts as both).
     Records the tick ONLY -- no medical information, no file.
     """
     expected = ("student_waiver", "student_medical") if person["person_type"] == "delegate"         else ("adult_medical",)
@@ -559,20 +607,26 @@ def mark_paper_form(tx: Tx, school: dict, actor: auth.Principal, person: dict,
     if form_type not in expected:
         raise RosterError(f"{form_type.replace('_', ' ').capitalize()} is not a form "
                           f"{person['first_name']} has to return.")
-    if kind not in ("scan", "paper"):
+    if kind not in ("scan", "paper", "waive"):
         raise RosterError("Say whether the scan or the paper arrived.")
 
-    tx.run("forms.mark_paper" if kind == "scan" else "forms.mark_paper_original", (
-        person["id"], form_type, 1 if received else 0,
-        actor.person_id, clock.now_iso(),
-    ))
+    query = {"scan": "forms.mark_paper", "paper": "forms.mark_paper_original",
+             "waive": "forms.mark_paper_waived"}[kind]
+    tx.run(query, (person["id"], form_type, 1 if received else 0,
+                   actor.person_id, clock.now_iso()))
     name = f"{person['first_name']} {person['last_name']}".strip()
-    label = form_type.replace("_", " ")
-    what = "scan" if kind == "scan" else "signed paper"
+    label = {"student_waiver": "waiver", "student_medical": "medical form",
+             "adult_medical": "medical form"}[form_type]
+    if kind == "waive":
+        sentence = (f"{actor.display_name} {'waived' if received else 'stopped waiving'} "
+                    f"{name}'s {label}.")
+    else:
+        what = "scan" if kind == "scan" else "signed paper"
+        sentence = (f"{actor.display_name} marked {name}'s {label} {what} as "
+                    f"{'received' if received else 'not received'}.")
     tx.audit(
         "paper_form.mark",
-        f"{actor.display_name} marked {name}'s {label} {what} as "
-        f"{'received' if received else 'not received'}.",
+        sentence,
         actor_person_id=actor.person_id,
         impersonator_person_id=actor.impersonator_person_id,
         school_id=school["id"], entity_type="person", entity_id=person["id"],
@@ -593,7 +647,7 @@ def redact(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
     - Unranks and redacts contest entries, quietly trashing associated Drive files.
     - Deletes photo contest entries, quietly trashing the photos and thumbnails.
     - Deletes Olympika sign-ups, and teams the person captained.
-    - Deletes their activities-potluck picks.
+    - Takes their name off their chapter's activities-potluck sign-ups.
     - Redacts historical audit log sentences mentioning the person by name.
     - Redacts occurrences in original roster imports.
     - Records an audited 'person.redact' action with no personal details.
@@ -660,7 +714,7 @@ def redact(tx: Tx, school: dict, actor: auth.Principal, person: dict) -> None:
     # signing up. A captain's name is the team's only link to a person.
     olympika.forget_person(tx, person_id, now)
 
-    # 3d. Activities potluck: their offers to help.
+    # 3d. Activities potluck: sign-ups they made stay, nameless.
     potluck.forget_person(tx, person_id)
     twofactor.forget_person(tx, person_id)
 

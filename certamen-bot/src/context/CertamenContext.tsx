@@ -49,6 +49,10 @@ function brandColours(): string[] | undefined {
   return colours.length ? colours : undefined;
 }
 
+/* How long, after the whole question has been read, a player has to buzz
+ * before the question is dead (a moderator calls time after a few seconds). */
+export const BUZZ_SECONDS = 5;
+
 const DEFAULT_SETTINGS: AppSettings = {
   readerMode: 'visual',
   readingSpeed: 45,
@@ -85,6 +89,8 @@ interface CertamenContextType {
   revealedText: string;
   fullQuestionText: string;
   timeLeft: number;
+  /* Seconds left to buzz once the question is fully read; null while reading. */
+  buzzLeft: number | null;
   userAnswerInput: string;
   lastEvaluation: Verdict | null;
   problem: string;
@@ -141,12 +147,16 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [revealedText, setRevealedText] = useState<string>('');
   const [userAnswerInput, setUserAnswerInput] = useState<string>('');
   const [timeLeft, setTimeLeft] = useState<number>(0);
+  const [buzzLeft, setBuzzLeft] = useState<number | null>(null);
   const [lastEvaluation, setLastEvaluation] = useState<Verdict | null>(null);
   const [problem, setProblem] = useState<string>('');
   const [pointsThisSitting, setPointsThisSitting] = useState<number>(0);
 
   const typewriterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const deadTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Set once `finish` exists, so the buzz window can call it.
+  const finishRef = useRef<(answer: string, how: { skipped?: boolean; timedOut?: boolean }) => void>(() => undefined);
   const nextQuestionRef = useRef<Promise<ServerQuestion> | null>(null);
   // The handlers below read these, so a stale closure never sees old state.
   const stateRef = useRef({ gameStage, currentQuestion, revealedText, userAnswerInput });
@@ -216,6 +226,29 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       clearInterval(countdownTimerRef.current);
       countdownTimerRef.current = null;
     }
+    if (deadTimerRef.current) {
+      clearInterval(deadTimerRef.current);
+      deadTimerRef.current = null;
+    }
+    setBuzzLeft(null);
+  }, []);
+
+  /* The question has been read to the end: a few seconds to buzz, then dead. */
+  const startBuzzWindow = useCallback(() => {
+    if (deadTimerRef.current) clearInterval(deadTimerRef.current);
+    let left = BUZZ_SECONDS;
+    setBuzzLeft(left);
+    deadTimerRef.current = setInterval(() => {
+      left -= 1;
+      setBuzzLeft(Math.max(0, left));
+      if (left <= 0) {
+        if (deadTimerRef.current) clearInterval(deadTimerRef.current);
+        deadTimerRef.current = null;
+        if (stateRef.current.gameStage === 'reading_tossup') {
+          finishRef.current('', { skipped: true, timedOut: true });
+        }
+      }
+    }, 1000);
   }, []);
 
   useEffect(() => {
@@ -283,7 +316,10 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           setRevealedText(targetText.substring(0, Math.min(targetText.length, e.charIndex + (e.charLength || 6))));
         }
       };
-      utterance.onend = () => setRevealedText(targetText);
+      utterance.onend = () => {
+        setRevealedText(targetText);
+        if (stateRef.current.gameStage === 'reading_tossup') startBuzzWindow();
+      };
       window.speechSynthesis.speak(utterance);
     } else {
       typewriterTimerRef.current = setInterval(() => {
@@ -291,6 +327,7 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (charIdx >= targetText.length) {
           setRevealedText(targetText);
           stopTypewriter();
+          startBuzzWindow();
         } else {
           setRevealedText(targetText.substring(0, charIdx));
         }
@@ -303,6 +340,7 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     settings.readingSpeed,
     settings.selectedVoiceURI,
     settings.speechRate,
+    startBuzzWindow,
     stopCountdown,
     stopTypewriter,
   ]);
@@ -326,8 +364,11 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       try {
         result = await arena.answer(question.id, how.skipped ? '' : answer);
       } catch (error) {
+        // Back to the start, with the message: N or Space goes on to the next
+        // question. (Staying on the answer box left nothing that worked.)
         setProblem((error as Error).message);
-        setGameStage('buzzed_tossup');
+        setCurrentQuestion(null);
+        setGameStage('idle');
         return;
       }
 
@@ -401,6 +442,7 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     },
     [settings.confettiEnabled, stopCountdown, stopTypewriter]
   );
+  finishRef.current = finish;
 
   const buzz = useCallback(() => {
     if (stateRef.current.gameStage !== 'reading_tossup') return;
@@ -486,6 +528,7 @@ export const CertamenProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         revealedText,
         fullQuestionText,
         timeLeft,
+        buzzLeft,
         userAnswerInput,
         lastEvaluation,
         problem,

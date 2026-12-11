@@ -66,10 +66,16 @@ rules), then `docs/design.md` for the visual rules.
   ADULTS JOIN TOO: `kind: "adult"` + `adult_type` chaperone|scl (never
   sponsor; `joining.ADULT_JOIN_TYPES`); `delegates_pending` counts pending
   adults as well. A pending person may delete themselves (`POST /me/withdraw`,
-  Account page → same tombstone as a denial). Once set, a delegate's grade and
-  Latin level are changed only by the sponsor/chair (`forms._locked_basics` on
-  `/me/activity-sheet`; sponsor Edit dialog sends grade/latin_level, validated
-  by `forms._check_delegate_basics`). Convention Book wins over old decisions.
+  Account page → same tombstone as a denial). APPROVAL LOCKS (migration 008,
+  Convention Book Step 3): until approved, a person edits their own name,
+  pronunciation, grade, Latin level and sheet (both sheets send
+  `first_name/last_name/pronunciation`); `roster.approve` needs a finished
+  sheet (`roster.registration_finished`: submitted, waived, or SCL) and sets
+  `people.approved_at` (+ approval='approved' for a joiner); then
+  `forms.assert_self_may_edit` refuses the person's own saves (403), not a
+  sponsor's, chair's, or a chair editing as them. `POST /sponsor/people/{id}/unlock`
+  clears it (they stay counted). Approve all skips unfinished sheets. Sponsors
+  are never approved. Convention Book wins over old decisions.
   Pasting a roster still works and yields approved people. Printed prose is the
   `join_instructions` document. CI `migrate-from-scratch` checks the approved
   attendees (`public_stats_cache`) and 3 pending delegates seeded at Uni. Per the
@@ -180,30 +186,22 @@ rules), then `docs/design.md` for the visual rules.
   contest" for `activities`); thumbnails lazy-load 4 at a time. Redaction
   deletes a person's photos. Seed adds Marguerite Okonkwo (Activities chair)
   and opens two categories, but writes no photos. Tests: `test_photos.py`.
-- Activities potluck (migration 014): activities that need helpers. `lib/potluck.py`
-  (rules, `save_picks`, `decide`, `sync_schedule`, `forget_person`),
-  `queries/potluck.sql`, tables `potluck_activities` (name, blurb, location,
-  UTC `starts_at/ends_at`, `capacity`, `open`) and `potluck_signups`
-  (`pending|approved|declined`, who decided). NOT catalog items: the catalog
-  is replaced whole on every sheet save and cannot hold a decision. There is no
-  pick endpoint: both sheets carry `potluck` (read) and a `potluck: [ids]` list
-  in the PUT (absent = leave alone), saved by `forms.save_*_sheet` through
-  `potluck.save_picks`, which keeps rows a person keeps. Adult picks, and picks
-  entered by someone else (a sponsor on `/sponsor/people/{id}/activity-sheet`),
-  are approved at once; a delegate's own are `pending`. The cap counts pending
-  + approved; reversing a decline is refused if full; `open=0` stops NEW picks;
-  overlapping picks only warn. A declined pick stays on the sheet until picked
-  again. Sponsors decide via `/sponsor/people/{id}/potluck/{activity}/approve|decline`,
-  `/sponsor/potluck/approve-all`, and a panel in `js/pages/roster.js` fed by
-  `potluck_requests` in `GET /sponsor/roster`. The Activities chair (`activities`
-  scope) keeps activities at `#/potluck` (`js/pages/potluck.js`, `/admin/potluck`)
-  and sees APPROVED helpers by name and chapter only. The sheet section is
-  `js/potluck.js`. An activity with a time is pushed to `schedule_items`
-  (`source = 'potluck'`, `source_key` `potluck:<id>`, `potluck_activity_id`) by
-  `potluck.sync_schedule` in the same transaction; anything that changes an
-  activity's name/blurb/place/time MUST call it. Audit entries use
-  `entity_type = 'person'` so names link. Tests: `test_potluck.py`. Seed adds
-  three activities, an approved adult pick and a pending delegate pick.
+- Activities potluck (migration 014; CHAPTER sign-ups since migration 008):
+  activities that need help. `lib/potluck.py` (rules, `chapter_view`,
+  `save_chapter`, `sync_schedule`, `forget_person`), `queries/potluck.sql`,
+  tables `potluck_activities` (name, blurb, location, UTC `starts_at/ends_at`,
+  `capacity` = chapters wanted, `open`) and `potluck_chapter_signups`
+  (activity, school, who signed up). A sponsor or chapter leader (`chapter`
+  scope) ticks activities on the Chapter page (`#/teams`, `js/pages/teams.js`,
+  `GET/PUT /sponsor/potluck`, whole list each save); nothing to approve; not on
+  anybody's sheet. The cap counts chapters; `open=0` stops NEW sign-ups;
+  overlaps only warn. The Activities chair keeps activities at `#/potluck`
+  (`/admin/potluck`) and sees the chapters with their sponsors' names and
+  emails. An activity with a time is pushed to `schedule_items`
+  (`source = 'potluck'`, `source_key` `potluck:<id>`) by `potluck.sync_schedule`
+  in the same transaction; anything that changes an activity's
+  name/blurb/place/time MUST call it. Redaction blanks who signed up. Tests:
+  `test_potluck.py`. Seed: three activities, University signed up for two.
 - Master schedule and Olympika (migration 013): `lib/schedule.py` (entry rules,
   `parse_span`), `lib/olympika.py` (event rules, `deal_heats`, `draw_bracket`,
   `time_games`, `record_result`, `sync_schedule`), `queries/schedule.sql` and
@@ -302,16 +300,23 @@ rules), then `docs/design.md` for the visual rules.
   received (counts toward completion); `paper_received` = signed paper arrived.
   ONLY Registration Chairs tick them (`POST /admin/paper-forms` bulk, roster
   "Mark forms"; `/sponsor/paper-forms` is registration-only); sponsors and
-  delegates see both states read-only. Folders are trashed by the April 12
+  delegates see both states read-only. Folders are trashed by the May 12
   deletion and the demo reset (which also deletes backups).
-- Roster "Edit" for a chair = impersonation WITH editing (`/auth/impersonate`
-  `edit: true`; scopes `*` and `registration`, a Registration Chair cannot open
-  anyone holding a global scope: `holds_global` on the roster). The chair's own
-  token is asked once per page load (memory only). While editing as a delegate,
-  grade and Latin level are unlocked (`can_change_basics`). Stop returns to the
-  roster (`sessionStorage["impersonation.return"]`). Step-up failures are 403,
-  never 401 (a 401 signs the browser out). Settings → Operations opens a
-  read-only view by printed person number ("01005").
+- Roster rows have three buttons: New code, Edit, Cancel. Edit is one dialog:
+  details (name, pronunciation via `PATCH /sponsor/people/{id}`, grade, Latin
+  level, sign-in email), then lines that act at once: sheet (Open, Waive,
+  Reopen), Approval (Approve/Unlock), Waiver and Medical form (chairs: scan
+  and paper received or not, Waive: `paper_forms.waived`, migration 008,
+  counts as received), chapter leader, and "Open the site as" = impersonation
+  WITH editing (`/auth/impersonate` `edit: true`; scopes `*` and
+  `registration`, never someone holding a global scope: `holds_global`). The
+  chair's own token is asked once per page load (memory only). Stop returns to
+  the roster (`sessionStorage["impersonation.return"]`). Step-up failures are
+  403, never 401 (a 401 signs the browser out). Sheet column: Not started /
+  In progress (signed in, `has_signed_in`) / Finished / Waived. Mark forms is a
+  2 × 4 grid of buttons. Settings → Operations opens a read-only view by
+  printed person number ("01005"). Overview now contains the old Chapters
+  table (`dashboard.js` embedded; `#/dashboard` routes to Overview).
 - Substitutes (migration 004): after `deadline.forms_due` (Feb 13) every person
   a sponsor adds or approves is `people.is_substitute = 1` and needs a free
   place: people of that kind removed after the due date minus active
@@ -359,13 +364,11 @@ rules), then `docs/design.md` for the visual rules.
   waivers/medical forms mailed with the check plus a scan in the chapter's
   private Drive folder (Dec 2026; waiver unchanged), sponsor
   one-time codes on sign-in, PUBLIC code repository (CAJCL confirmed Dec 2026),
-  Modal & Turso vetted, deletion April 12, 2027 keeping only person
+  Modal & Turso vetted, deletion May 12, 2027 keeping only person
   number + chapter + grade + level + placements). Diagram source
   `docs/privacy/data-flow.dot` (re-rendered `.svg`/`.pdf`).
   A change to what is collected, who sees it, where it goes, or how long it
-  is kept must update `PRIVACY.md`. Note: `frontend/public/js/pages/privacy.js`
-  still needs updating once Mr. Muth's official CAJCL Privacy Policy is finalized
-  (see `docs/QUESTIONS.md`).
+  is kept must update `PRIVACY.md`.
 - `docs/` specifications: `DEPLOY.md` (deployment runbook),
   `PRIVACY.md` (regulatory & privacy spec), `PRIVACY_POLICY.md` (platform
   privacy policy draft), `COMPLIANCE.md` (regulatory narrative),
@@ -380,6 +383,24 @@ rules), then `docs/design.md` for the visual rules.
   `docs/carl/` (`launch-plan.md` = the plan and the Later list,
   `registration-guide.md`, Mr. Muth's `privacy-draft.md` and
   `student-waiver-template-draft.md`, and our `suggestions.md` on them).
+- Speed: `scripts/build_assets.py` (deploy only; the source stays plain
+  modules) bundles `js/main.js` with esbuild from `certamen-bot/node_modules`
+  into `js/app.<hash>.js` and inlines tokens.css + app.css minified into
+  index.html; `sw.js` keeps the bundle, fonts and images on the device (not on
+  localhost). Layout shift: `.route-app` (inline head script) hides the
+  welcome snapshot on other routes, `.nav` and `main` reserve height, fonts
+  are `font-display: optional` with preloads, banners are cached in
+  `localStorage["cajcl.banners"]`. API: GZip, CORS preflight cached 2 h,
+  `@modal.concurrent(max_inputs=16)` on `web`. Cloudflare in front of Pages:
+  `docs/carl/cloudflare.md` (not set up).
+- Privacy page (`#/privacy`) = the CAJCL Privacy Policy verbatim
+  (`docs/carl/privacy-draft.md`) + "This website" (60-day deletion, May 12,
+  2027). `#/waiver` (`js/pages/waiver.js`) is the CAJCL Student Waiver filled
+  in for 2027, one printed page. Adult volunteer roles have choices
+  (`adult_role_options`, all ticked when the role is ticked) and judging times
+  in `catalog_items.description`.
+- `docs/TEXT.md` is every PDF and email written out by hand with sample data
+  (no generator any more).
 - `apps-script/`, `scripts/`, `docs/`. `scripts/render_samples.py` renders sample PDFs and the welcome email. `scripts/seed.py` seeds demo data (`--reset` to wipe/re-migrate); seeds entries for Slogans & Publicity and a submitted ballot by Rosalind Achebe for English slogans (`contest_ballots`). Bulk question import: `python scripts/import_certamen_questions.py --file <path.json|path.csv>`.
 
 ## Checks

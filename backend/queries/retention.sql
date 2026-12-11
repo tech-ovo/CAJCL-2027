@@ -69,7 +69,7 @@ UPDATE contest_ballots SET comment = NULL;
 DELETE FROM photo_entries;
 
 -- name: retention.potluck
-DELETE FROM potluck_signups;
+DELETE FROM potluck_chapter_signups;
 
 -- name: retention.payments
 UPDATE payments SET note = NULL;

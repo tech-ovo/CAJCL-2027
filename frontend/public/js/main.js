@@ -19,6 +19,7 @@ import { checkSymbolOk } from "./codes.js";
 
 import { welcomePage } from "./pages/welcome.js";
 import { signInPage, finishSignIn, presidentPage } from "./pages/signin.js";
+import { waiverPage } from "./pages/waiver.js";
 import { trustedTokens } from "./verify.js";
 import { joinPage } from "./pages/join.js";
 import { rosterPage } from "./pages/roster.js";
@@ -29,7 +30,6 @@ import { teamsPage } from "./pages/teams.js";
 import { activitySheetPage } from "./pages/activity.js";
 import { adultSheetPage } from "./pages/adult.js";
 import { invoicePage } from "./pages/invoice.js";
-import { dashboardPage } from "./pages/dashboard.js";
 import { adminPage } from "./pages/admin.js";
 import { auditPage } from "./pages/audit.js";
 import { academicsPage } from "./pages/academics.js";
@@ -67,6 +67,8 @@ const ROUTES = [
   [/^\/resources$/,              resourcesPage,     { public: true }],
   // What is collected, who sees it, when it is deleted. Linked from every footer.
   [/^\/privacy$/,                privacyPage,       { public: true }],
+  // The CAJCL Student Waiver, filled in for this convention, to print.
+  [/^\/waiver$/,                 waiverPage,        { public: true }],
   // Kept so an old link, a bookmark or a printed sheet still lands
   // somewhere. The arena is now reached from Resources.
   [/^\/certamen$/,               certamenPage,      { scope: "delegate" }],
@@ -102,7 +104,8 @@ const ROUTES = [
   [/^\/adult-sheet$/,            adultSheetPage,    {}],
   [/^\/overview$/,               overviewPage,      { scope: "registration" }],
   [/^\/check-in$/,               checkinPage,       { scope: "registration" }],
-  [/^\/dashboard$/,              dashboardPage,     { scope: "registration" }],
+  // The Chapters page is part of Overview now; old links land there.
+  [/^\/dashboard$/,              overviewPage,      { scope: "registration" }],
   // Each chapter's scanned-forms folder in Google Drive.
   [/^\/scanned-forms$/,          scansPage,         { scope: "registration" }],
   // Signup counts and announcements, for every board member.
@@ -185,13 +188,44 @@ async function boot() {
     state.me = null;
   });
 
+  // The banners as they were last time, drawn at once: on a repeat visit the
+  // demo marker or an announcement then does not push the page down when the
+  // server answers a moment later.
+  try {
+    const kept = JSON.parse(localStorage.getItem(BANNERS_KEY) || "null");
+    if (kept) {
+      state.demoMode = !!kept.demo;
+      state.announcements = kept.announcements || [];
+      renderBanners();
+    }
+  } catch (ignored) { /* nothing kept, or storage is off */ }
+
   // The static snapshot in index.html is already on screen. Replace it quietly
   // once the API answers, and leave it alone if the API never does.
   loadPublicFacts();
   loadTextPages();
 
   window.addEventListener("hashchange", route);
+  registerWorker();
   await route();
+}
+
+/* sw.js keeps the bundle, fonts and images on the device (GitHub Pages only
+ * lets a browser keep them ten minutes). Not on a local checkout, where the
+ * files change with every edit. */
+function registerWorker() {
+  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  if (local || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.register("sw.js").catch(() => { /* just slower */ });
+}
+
+const BANNERS_KEY = "cajcl.banners";
+
+function keepBanners() {
+  try {
+    localStorage.setItem(BANNERS_KEY, JSON.stringify({
+      demo: state.demoMode, announcements: state.announcements || [] }));
+  } catch (ignored) { /* storage is off */ }
 }
 
 async function loadPublicFacts() {
@@ -361,9 +395,12 @@ async function ensureSession({ quiet = false } = {}) {
     state.me = await api.get("/auth/me",
                              quiet ? {} : { statusHost: appNode() });
     state.demoMode = !!state.me.demo_mode;
-  } catch (ignored) {
+  } catch (error) {
     state.me = null;
-    api.token.clear();
+    // Only a 401 means the session is over. A slow or unreachable server (a
+    // cold start, a dropped connection) used to sign people out too, which is
+    // why leaving the Certamen page could land on a signed-out site.
+    if (error && error.status === 401) api.token.clear();
   }
 }
 
@@ -624,7 +661,7 @@ function renderNav() {
     // A chapter leader is a delegate whose one extra job is this page, so for
     // them it is the whole reason they were given the role.
     if (hasScope("chapter")) {
-      add(nav, link("#/teams", "Teams"));
+      add(nav, link("#/teams", "Chapter"));
       // A sponsor's chapter-wide contests page. A chapter leader already has
       // "Contests" for their own entries, so theirs is named for what it holds.
       add(nav, link("#/chapter-contests",
@@ -639,7 +676,6 @@ function renderNav() {
       // identical words in one nav bar is a coin toss. Its siblings are nouns
       // for what they show: Overview, Chapters, Check-in.
       administrative.push(["#/overview", "Overview"],
-                          ["#/dashboard", "Chapters"],
                           ["#/scanned-forms", "Scans"],
                           ["#/check-in", "Check-in"],
                           ["#/contest-submissions", "Submissions"]);
@@ -767,7 +803,7 @@ export async function endImpersonation() {
     back = sessionStorage.getItem("impersonation.return");
     sessionStorage.removeItem("impersonation.return");
   } catch (ignored) { /* private mode */ }
-  location.hash = back || "#/dashboard";
+  location.hash = back || "#/overview";
   await route();
 }
 
@@ -799,9 +835,8 @@ function renderBanners() {
     add(host, el("div", { class: "banner banner--info" },
       el("span", { class: "banner__label" }, "Preliminary"),
       el("span", {},
-        "Your sponsor has not approved your registration yet. You can fill in "
-        + "your forms now; you will be counted in your chapter's total once "
-        + "they do.")));
+        "Finish your sheet. Your sponsor then checks it and approves your "
+        + "registration.")));
   }
 
   const impersonation = state.me && state.me.impersonation;
@@ -824,6 +859,18 @@ function renderBanners() {
   }
 }
 
+/* The banners as an administrator just left them, from the list they edit:
+ * a banner taken down disappears from their own page at once, without waiting
+ * for the public list (cached for 30 seconds) to catch up. */
+export function showAnnouncements(rows) {
+  const now = new Date().toISOString();
+  state.announcements = (rows || []).filter((row) => row.active
+    && (!row.starts_at || row.starts_at <= now)
+    && (!row.ends_at || row.ends_at > now));
+  renderBanners();
+  keepBanners();
+}
+
 async function loadAnnouncements() {
   // Two layers. The live value wins; the committed static file is what still
   // works with Modal completely down.
@@ -842,6 +889,7 @@ async function loadAnnouncements() {
   }
   state.announcements = announcements;
   renderBanners();
+  keepBanners();
 }
 
 /* ------------------------------------------------------------------------ */
@@ -850,14 +898,12 @@ function renderNoAccess(scope) {
   clear(appNode());
   add(appNode(),
     el("h1", {}, "You do not have access to that page"),
-    el("p", {}, "You are signed in — this page just needs a permission your "
-              + `account does not carry (${scope}).`),
-    el("p", {}, "If it should: state@uhsjcl.org, with the page you were "
-      + "trying to open."),
+    el("p", {}, "Your account cannot open this page. If it should, email "
+              + "state@uhsjcl.org with the page you were trying to open."),
     el("div", { class: "btn-row" },
       el("a", { class: "btn btn--primary", href: landingFor(state.me) },
-        "Go to your own page"),
-      el("a", { class: "btn", href: "#/" }, "Back to the welcome page")));
+        "Go to your page"),
+      el("a", { class: "btn", href: "#/" }, "Welcome page")));
 }
 
 function renderFailure(error) {
@@ -869,7 +915,7 @@ function renderFailure(error) {
         : "Something went wrong. Nothing you entered has been lost."),
       el("div", { class: "btn-row" },
         button("Try again", { variant: "btn--primary", onclick: () => route() }),
-        el("a", { class: "btn", href: "#/" }, "Back to the welcome page"))));
+        el("a", { class: "btn", href: "#/" }, "Welcome page"))));
 }
 
 export { route };

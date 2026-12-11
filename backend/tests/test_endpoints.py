@@ -80,6 +80,7 @@ ROUTES = [
      "/sponsor/people/{person}/regenerate-code", {}),
     ("sponsor.people.approve", "POST", "/sponsor/people/{person}/approve", {}),
     ("sponsor.people.deny", "POST", "/sponsor/people/{person}/deny", {}),
+    ("sponsor.people.unlock", "POST", "/sponsor/people/{person}/unlock", {}),
     ("sponsor.approve_all", "POST", "/sponsor/approve-all",
      {"school_id": "{school}"}),
     ("sponsor.join.regenerate", "POST", "/sponsor/join/code",
@@ -277,10 +278,9 @@ ROUTES = [
      {"name": "Hawks"}),
     ("admin.athletics.teams.delete", "DELETE", "/admin/athletics/teams/1", None),
 
-    ("sponsor.potluck.approve", "POST", "/sponsor/people/{person}/potluck/1/approve", {}),
-    ("sponsor.potluck.decline", "POST", "/sponsor/people/{person}/potluck/1/decline", {}),
-    ("sponsor.potluck.approve_all", "POST", "/sponsor/potluck/approve-all",
-     {"school_id": "{school}"}),
+    ("sponsor.potluck", "GET", "/sponsor/potluck?school_id={school}", None),
+    ("sponsor.potluck.save", "PUT", "/sponsor/potluck",
+     {"school_id": "{school}", "activity_ids": []}),
     ("admin.potluck", "GET", "/admin/potluck", None),
     ("admin.potluck.create", "POST", "/admin/potluck", {"name": "Face painting"}),
     ("admin.potluck.update", "PATCH", "/admin/potluck/1", {"name": "x"}),
@@ -494,8 +494,7 @@ def test_edit_from_the_roster_signs_in_with_editing_on(fx, client):
     assert response.status_code == 200, response.text
     assert response.json()["person"]["impersonation"]["can_write"] is True
     imp = {"Authorization": f"Bearer {response.json()['token']}"}
-    sheet = client.get("/me/activity-sheet", headers=imp).json()
-    assert sheet["can_change_basics"] is True
+    assert client.get("/me/activity-sheet", headers=imp).status_code == 200
 
     refused = client.post("/auth/impersonate", headers=chair, json={
         "target_person_id": fx.admin_id, "admin_code": fx.codes["chair"]})

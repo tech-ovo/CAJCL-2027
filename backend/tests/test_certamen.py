@@ -150,3 +150,35 @@ def test_a_random_question_never_reads_the_whole_bank(fx):
     source = inspect.getsource(certamen_db.next_question)
     assert "RANDOM()" not in source.upper()
     assert certamen_db.next_question()["tossup"]
+
+
+# --- a bank imported by hand ------------------------------------------------------
+
+def test_a_bank_imported_by_csv_is_repaired_on_first_use(tmp_path, monkeypatch):
+    """The live bank came from Turso's CSV import: the answers column was named
+    `answers_(json)`, power_mark_index was missing, and id had no index. Every
+    answer failed with "no such column: answers" (December 2026)."""
+    import sqlite3
+    path = tmp_path / "imported.db"
+    conn = sqlite3.connect(path)
+    conn.execute('CREATE TABLE "certamen_questions" (`id` text, `category` text, '
+                 '`difficulty` text, `tossup` text, `answers_(json)` json, '
+                 '`explanation` text, `source` integer)')
+    conn.execute("INSERT INTO certamen_questions VALUES "
+                 "('q1', 'Mythology', 'Novice', 'Who was king of the gods?', "
+                 "'[\"Jupiter\", \"Zeus\"]', NULL, NULL)")
+    conn.commit()
+    conn.close()
+    monkeypatch.setenv("TURSO_CERTAMEN_DATABASE_URL", str(path))
+    certamen_db._reset_connection()
+    certamen_db._schema_initialized = False
+    try:
+        question = certamen_db.question("q1")
+        assert question["answers"] == ["Jupiter", "Zeus"]
+        assert certamen_db.check_answer("zeus", question["answers"])
+        plan = " ".join(str(r) for r in certamen_db.query(
+            "EXPLAIN QUERY PLAN SELECT answers FROM certamen_questions WHERE id = 'q1'")[0].values())
+        assert "idx_certamen_questions_id" in plan
+    finally:
+        certamen_db._reset_connection()
+        certamen_db._schema_initialized = False

@@ -25,7 +25,7 @@ import { state } from "../main.js";
 export const DOCUMENTS = [
   { name: "Convention Book",
     href: "https://docs.google.com/document/d/1q5xBGyAozf3JtL6N8blXZFfsGHOnn_J1VQzP8TvCXeY/edit?usp=sharing",
-    what: "Registration, fees, deadlines, activities and the schedule." },
+    what: "Registration, fees, deadlines, activities, and the schedule." },
   { name: "Cover Letter",
     href: "https://docs.google.com/document/d/1IvPRblu-lbXjq4N9SXLsH-VKvJdMO4rjHk1bVBRAwyM/edit?usp=sharing",
     what: "The one-page summary sent to every sponsor." },
@@ -34,9 +34,9 @@ export const DOCUMENTS = [
     what: "Contest rules and judging." },
   { name: "Medical Form",
     href: "https://docs.google.com/document/d/15Jc5uGnH0xQ7MimOBaA_94qZ0w3N6nRTJMJ6z1nw6DI/edit?tab=t.luvfxdo5ghvv#heading=h.y34v4aw5j8i1",
-    what: "Every attendee, on paper. Mailed with the chapter's check." },
-  { name: "CAJCL Waiver", href: null,
-    what: "Every student, on paper, signed by a parent. Coming soon." },
+    what: "Every attendee, on paper, given to your sponsor." },
+  { name: "CAJCL Waiver", href: "#/waiver", internal: true,
+    what: "Every student, on paper, signed by a parent. Print it here." },
   { name: "Hotel information",
     href: "https://docs.google.com/document/d/1KFRwIat7SU7E4bZ84ZAnC0SmDp5Tikq9/edit?usp=sharing&ouid=101748031599437881606&rtpof=true&sd=true",
     what: "Hotels near University High School, with any group rates." },
@@ -69,8 +69,7 @@ const RESOURCES = [
     name: "CAJCL Certamen Scrimmages",
     where: "Discord",
     href: "https://discord.gg/cgkYcWYGYj",
-    what: "Regular scrimmages against other California chapters. The fastest "
-        + "way to find out what a real match feels like before March.",
+    what: "Regular scrimmages against other California chapters.",
   },
 ];
 
@@ -80,17 +79,17 @@ export async function resourcesPage(host) {
   add(host,
     el("h1", {}, "Resources"),
     el("p", { class: "lede" },
-      "The convention's documents, and places to practise. Everything here is "
-      + "open to anybody, no login token needed."),
+      "The convention's documents, and places to practise."),
 
     el("h2", {}, "Documents"),
     el("p", { class: "small muted" },
-      "Links to the current versions. Print the Medical Form and the Waiver; "
-      + "they are signed by hand and mailed with your chapter's check."),
+      "Print the Medical Form and the Waiver. They are signed by hand and "
+      + "given to your sponsor."),
     el("div", { class: "resources" },
       ...DOCUMENTS.map((item) => item.href
-        ? el("a", { class: "resource", href: item.href, target: "_blank",
-                    rel: "noopener noreferrer" },
+        ? el("a", { class: "resource", href: item.href,
+                    target: item.internal ? null : "_blank",
+                    rel: item.internal ? null : "noopener noreferrer" },
             el("span", { class: "resource__head" },
               el("span", { class: "resource__name" }, item.name)),
             el("span", { class: "resource__what" }, item.what))

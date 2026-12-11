@@ -35,7 +35,9 @@ def _names(people: list[dict]) -> str:
     names = [f"{p['first_name']} {p['last_name']}".strip() for p in people]
     if len(names) <= 1:
         return "".join(names)
-    return ", ".join(names[:-1]) + " and " + names[-1]
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return ", ".join(names[:-1]) + ", and " + names[-1]
 
 
 def _greeting(people: list[dict]) -> str:
@@ -51,9 +53,12 @@ def _draft(tx: Tx, key: str, values: dict, to: list[str]) -> dict:
     row = tx.one("documents.get", (key,))
     if row is None:
         return {"to": to, "subject": "", "body": ""}
-    return {"to": to,
-            "subject": fill(row["title"], values),
-            "body": fill(row["body_md"], values).strip() + "\n"}
+    body = fill(row["body_md"], values).strip() + "\n"
+    # One Registration Chair signs as one.
+    chairs = str(values.get("registration_chairs") or "")
+    if chairs and " and " not in chairs:
+        body = body.replace(f"{chairs}, Registration Chairs", f"{chairs}, Registration Chair")
+    return {"to": to, "subject": fill(row["title"], values), "body": body}
 
 
 def registration_chairs(tx: Tx, fallback: str) -> str:

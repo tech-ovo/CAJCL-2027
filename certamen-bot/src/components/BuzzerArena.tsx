@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { useCertamen } from '../context/CertamenContext';
+import { useCertamen, BUZZ_SECONDS } from '../context/CertamenContext';
 import { FormattedText } from './FormattedText';
 import { Category } from '../types/certamen';
 import { Gate } from './Gate';
@@ -14,6 +14,18 @@ export const CATEGORY_NAMES: Record<Category, string> = {
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/* Text with every email address made a mailto link. */
+export const LinkedText: React.FC<{ text: string }> = ({ text }) => {
+  const parts = text.split(/([^\s@]+@[^\s@]+\.[a-z]{2,})/i);
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? <a key={i} href={`mailto:${part.replace(/[.,;:]+$/, '')}`}>{part}</a> : part
+      )}
+    </>
+  );
+};
+
 export const BuzzerArena: React.FC = () => {
   const {
     access,
@@ -24,6 +36,7 @@ export const BuzzerArena: React.FC = () => {
     revealedText,
     fullQuestionText,
     timeLeft,
+    buzzLeft,
     userAnswerInput,
     setUserAnswerInput,
     lastEvaluation,
@@ -108,7 +121,7 @@ export const BuzzerArena: React.FC = () => {
                 <>Start <span className="key">Space</span></>
               )}
             </button>
-            {problem && <p className="small danger" role="alert">{problem}</p>}
+            {problem && <p className="small danger" role="alert"><LinkedText text={problem} /></p>}
             {!problem && (
               <p className="small muted">
                 Every question you get right is a point for {home?.chapter || 'your chapter'}, once per question.
@@ -133,6 +146,15 @@ export const BuzzerArena: React.FC = () => {
               <div className="progress__fill" style={{ width: `${progressPercent}%` }} />
             </div>
           </>
+        )}
+
+        {isReading && buzzLeft !== null && (
+          <div className="buzz-window" role="timer" aria-live="off">
+            <span className="small">{buzzLeft} s to buzz</span>
+            <div className="progress progress--time" aria-hidden="true">
+              <div className="progress__fill" style={{ width: `${(buzzLeft / BUZZ_SECONDS) * 100}%` }} />
+            </div>
+          </div>
         )}
 
         {isReading && (
@@ -173,7 +195,7 @@ export const BuzzerArena: React.FC = () => {
                 {isChecking ? <><span className="btn__spinner" aria-hidden="true" />Checking</> : 'Submit'}
               </button>
             </div>
-            {problem && <p className="small danger" role="alert">{problem}</p>}
+            {problem && <p className="small danger" role="alert"><LinkedText text={problem} /></p>}
             {!isChecking && (
               <div className="btn-row" style={{ marginTop: 'var(--space-3)' }}>
                 <button type="button" className="btn btn--quiet btn--small" onClick={skipQuestion}>
@@ -189,7 +211,7 @@ export const BuzzerArena: React.FC = () => {
             {lastEvaluation.wasSkipped ? (
               <p className="verdict verdict--wrong">
                 <span aria-hidden="true">—</span>
-                <span>Skipped</span>
+                <span>{lastEvaluation.timedOut ? 'Time — nobody buzzed' : 'Skipped'}</span>
                 <span className="verdict__latin">Praetermissum</span>
               </p>
             ) : (

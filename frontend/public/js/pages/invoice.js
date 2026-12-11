@@ -35,10 +35,7 @@ export async function invoicePage(host, params = []) {
     add(host, 
       el("h1", {}, "Invoice"),
       renderMarkdown(
-        "This chapter is **not billed** for the state convention, so there is " +
-        "nothing to pay and no check to send.\n\n" +
-        "Your registration is complete once your attendees have finished their " +
-        "forms and returned their signed paper waivers and medical forms."),
+        "This chapter is **not billed**, so there is nothing to pay."),
       el("div", { class: "btn-row" },
         el("a", { class: "btn", href: "#/roster" }, "Back to roster")));
     return;
@@ -90,8 +87,7 @@ export async function invoicePage(host, params = []) {
           ? el("p", { class: "field__warning", style: "max-width:34rem" },
               `${invoice.counts.delegates_cancelled_paid} attendee` +
               `${invoice.counts.delegates_cancelled_paid === 1 ? "" : "s"} withdrew ` +
-              "after your payment was received. There are no refunds, so they " +
-              "remain on this invoice.")
+              "after your chapter paid. There are no refunds.")
           : null,
 
         el("div", { class: "btn-row" },

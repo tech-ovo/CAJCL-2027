@@ -403,7 +403,7 @@ async function rankingView(host, itemId) {
             "A place taken from another entry moves here. Save or hand in the "
             + "list from the division's page.")),
         el("div", { class: "btn-row" },
-          button("Back to the list", { onclick: () => closeEntry() }),
+          button("Back to list", { onclick: () => closeEntry() }),
           next && next !== entry ? button(`Next: ${entryLabel(next)}`, {
             variant: "btn--quiet", onclick: () => openEntry(next),
           }) : null)));
@@ -423,7 +423,7 @@ async function rankingView(host, itemId) {
       parts.push(el("p", {},
         el("a", { class: "btn btn--primary", href: entry.link_url,
                   target: "_blank", rel: "noopener noreferrer" },
-          "Open the portfolio")),
+          "Open portfolio")),
         el("p", { class: "small muted" },
           "Categories in this portfolio: " + entry.facets.join(", ") + "."));
     }
@@ -504,8 +504,7 @@ function renderChairOverview(host, overview) {
     el("h1", {}, "Results"),
     el("p", { class: "lede" },
       "Standings for the pre-convention contests, with names. Judges rank "
-      + "their top entries in each division without seeing whose they are; "
-      + "judging is done by people holding the Contest Judge role, not by the chairs."),
+      + "entries without seeing whose they are."),
     overview.deadline
       ? el("p", { class: "form-note" },
           overview.closed
@@ -660,13 +659,13 @@ function renderRules(host, itemId, data) {
           help: "Blank: end of the day.", control: dueTime }))),
       field({ id: "contest-rules", label: "Rules",
               help: "Shown to everybody entering. **Bold** and lines starting "
-                + "with a dash work as they do in the rest of the site.",
+                + "with a dash work.",
               control: rules, wide: true }),
       el("p", { class: "small muted" },
         `Divisions: ${contest.division_label}. These are set by the Convention `
         + "Book and are not changed here."),
       el("div", { class: "btn-row" },
-        button("Save the contest", { variant: "btn--primary", onclick: save })));
+        button("Save contest", { variant: "btn--primary", onclick: save })));
   }
 
   async function save() {

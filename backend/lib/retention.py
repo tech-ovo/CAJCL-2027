@@ -1,7 +1,7 @@
 """Deleting personal information after the convention ("Close the convention").
 
 THE PROMISE (docs/PRIVACY.md, docs/PRIVACY_POLICY.md): 30 days after the
-convention -- `retention.purge_on`, April 12, 2027 -- every name, email, phone
+convention -- `retention.purge_on`, May 12, 2027 -- every name, email, phone
 number, login, upload and free-text field is deleted. What stays is an
 anonymous record: each person's number, chapter, grade, Latin level and
 placings, the chapters and their payments.
@@ -173,8 +173,8 @@ def reminder_text(tx) -> tuple[str, str]:
     purge_on = settings.get(tx, "retention.purge_on")
     when = clock.render_local(purge_on, with_time=False) if purge_on else "soon"
     subject = f"Reminder: delete the convention's personal data by {when}"
-    text = (f"The privacy policy promises that names, contact details and uploads "
-            f"from the convention are deleted on {when}.\n\n"
+    text = (f"The convention website's names, contact details, and uploads are "
+            f"due to be deleted on {when}.\n\n"
             f"Sign in at https://state.uhsjcl.org/#/sign-in with the login token "
             f"DEL-PRESI-DENTS (a code goes to this address) and open "
             f"Settings -> Retention. It shows exactly what will be deleted, and "

@@ -1,39 +1,30 @@
-"""The activities potluck: activities that need helpers, and who offered.
+"""The activities potluck: activities that need help, and which chapters
+signed up to give it.
 
 The endpoints in api.py do the authorization; this module holds the rules, so
 the tests can reach them without HTTP:
 
     what an activity may be                 check_activity
     an activity as the pages receive it     view
-    the section on an attendee's sheet      sheet_view
-    saving an attendee's picks              save_picks
-    a sponsor's decision on one pick        decide
+    a chapter's sign-ups                    chapter_view
+    saving a chapter's sign-ups             save_chapter
     writing the activity onto the schedule  sync_schedule
     erasing a person                        forget_person
 
-WHO DECIDES.
-    An ADULT's pick is approved at once: they speak for themselves.
-    A DELEGATE's pick is `pending` until their sponsor approves or declines it.
-    A pick entered FOR a delegate by their sponsor (or a chair), through the
-    same sheet, is approved at once -- the person entering it is the sponsor.
+A CHAPTER SIGN-UP (migration 008). The Convention Book lists "event potluck
+sign-ups" among the chapter details a sponsor enters. A sponsor or chapter
+leader ticks the activities their chapter will help with; there is nothing to
+approve. The Activities Chair sees the chapters and their sponsors.
 
-THE CAP COUNTS PENDING AND APPROVED. A full activity stops taking picks, so a
-sponsor is never asked to approve a place that is not there. A declined pick
-frees its place; reversing a decline is refused if the activity has filled
-since.
-
-THE SHEET IS SAVED WHOLE, THE SIGNUPS ARE NOT REPLACED WHOLE. The sponsor's
-decision lives in the signup row, so `save_picks` keeps the rows a person
-keeps and touches only what changed. A declined pick stays on the sheet, shown
-as declined, until the person picks it again (which makes it pending again).
+THE CAP COUNTS CHAPTERS. A full activity takes no new chapters; one already
+signed up stays. `open = 0` also stops new sign-ups.
 
 OVERLAPS ARE WARNINGS. Two picks that run at the same time come back as
-warnings for the sheet to show; they never block a save.
+warnings; they never block a save.
 
 THE SCHEDULE FOLLOWS. An activity with a time is written onto the master
 schedule by `sync_schedule`, in the same transaction as every change to it, as
-a row marked source = 'potluck'. That is the activity itself, not its helpers:
-no name of a person ever reaches the public schedule.
+a row marked source = 'potluck'. That is the activity itself, not who helps.
 """
 
 from __future__ import annotations
@@ -95,11 +86,11 @@ def check_activity(payload: dict, current: dict | None = None) -> dict:
                     raise ValueError
             except (ValueError, TypeError):
                 capacity = None
-                errors.append("Give the number of helpers as a whole number, "
+                errors.append("Give the number of chapters as a whole number, "
                               "or leave it empty for no limit.")
             else:
                 if not 1 <= capacity <= MAX_CAPACITY:
-                    errors.append(f"Helpers wanted must be between 1 and {MAX_CAPACITY}.")
+                    errors.append(f"Chapters wanted must be between 1 and {MAX_CAPACITY}.")
 
     is_open = (bool(payload.get("open")) if "open" in payload
                else bool(current.get("open", True)))
@@ -126,8 +117,8 @@ def check_activity(payload: dict, current: dict | None = None) -> dict:
 
 
 def view(row, *, status: str | None = None) -> dict:
-    """An activity as the pages receive it. `status` is the viewer's own pick
-    (pending, approved, declined) or None."""
+    """An activity as the pages receive it. `status` is "signed_up" when the
+    viewer's chapter is, else None."""
     capacity = row["capacity"]
     taken = row["taken"] if "taken" in row.keys() else 0
     return {
@@ -141,29 +132,18 @@ def view(row, *, status: str | None = None) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# The section on an attendee's sheet
+# A chapter's sign-ups
 # ---------------------------------------------------------------------------
 
-def sheet_view(tx, person: dict) -> dict:
-    """The list on a sheet: every open activity, plus any closed one the person
-    already picked (so they can see it), each with their own status.
-
-    `selected` is what they are signed up for -- pending or approved. A
-    declined pick is listed with status 'declined' and is not in `selected`.
-    """
-    mine = {r["activity_id"]: r["status"]
-            for r in tx.all("potluck.signups_for_person", (person["id"],))}
-    activities = [view(r, status=mine.get(r["id"]))
+def chapter_view(tx, school_id: int) -> dict:
+    """Every open activity, plus any closed one the chapter already signed up
+    for, each saying whether the chapter is signed up."""
+    mine = {r["activity_id"] for r in tx.all("potluck.signups_for_school", (school_id,))}
+    activities = [view(r, status="signed_up" if r["id"] in mine else None)
                   for r in tx.all("potluck.activities")
                   if r["open"] or r["id"] in mine]
-    return {
-        "activities": activities,
-        "selected": [a["id"] for a in activities
-                     if a["status"] in ("pending", "approved")],
-        # Said on the sheet so nobody wonders why a pick of theirs is still
-        # waiting. True for delegates only.
-        "needs_approval": person["person_type"] == "delegate",
-    }
+    return {"activities": activities,
+            "selected": [a["id"] for a in activities if a["id"] in mine]}
 
 
 # ---------------------------------------------------------------------------
@@ -194,108 +174,57 @@ def overlap_warnings(activities: list) -> list[str]:
     return warnings
 
 
-def save_picks(tx, actor, person: dict, activity_ids, now: str) -> list[str]:
-    """Make this person's potluck picks what they ticked. Returns warnings.
+def save_chapter(tx, actor, school: dict, activity_ids, now: str) -> list[str]:
+    """Make the chapter's sign-ups what was ticked. Returns warnings.
 
-    Raises ValidationError for a pick that cannot be made: an activity that
-    does not exist, has stopped taking picks, or is full.
+    Raises ValidationError for a sign-up that cannot be made: an activity that
+    does not exist, has stopped taking chapters, or is full.
     """
     wanted = {int(i) for i in activity_ids}
     activities = {r["id"]: r for r in tx.all("potluck.activities")}
-    current = {r["activity_id"]: r
-               for r in tx.all("potluck.signups_for_person", (person["id"],))}
+    current = {r["activity_id"]
+               for r in tx.all("potluck.signups_for_school", (school["id"],))}
 
-    errors = []
-    for activity_id in sorted(wanted):
+    for activity_id in wanted:
         if activity_id not in activities:
             raise ValidationError(["One of the activities you chose does not "
                                    "exist any more. Reload the page."])
 
-    # Approved at once when the person is an adult, or somebody else (their
-    # sponsor, a chair) is the one saving.
-    decided_here = (person["person_type"] == "adult"
-                    or actor.person_id != person["id"])
-    status = "approved" if decided_here else "pending"
-    decided_at = now if decided_here else None
-    decided_by = actor.person_id if decided_here else None
-
-    to_add = [a for a in sorted(wanted)
-              if a not in current or current[a]["status"] == "declined"]
+    errors = []
+    to_add = sorted(wanted - current)
     for activity_id in to_add:
         activity = activities[activity_id]
         if not activity["open"]:
-            errors.append(f"“{activity['name']}” is not taking more helpers.")
-        elif activity["capacity"] is not None and \
-                tx.one("potluck.taken", (activity_id, person["id"]))["n"] >= activity["capacity"]:
-            errors.append(f"“{activity['name']}” already has all the helpers "
+            errors.append(f"“{activity['name']}” is not taking more chapters.")
+        elif activity["capacity"] is not None and                 tx.one("potluck.taken", (activity_id, school["id"]))["n"] >= activity["capacity"]:
+            errors.append(f"“{activity['name']}” already has all the chapters "
                           f"it needs.")
     if errors:
         raise ValidationError(errors)
 
+    to_remove = sorted(current - wanted)
     for activity_id in to_add:
-        if activity_id in current:
-            tx.run("potluck.signup_set", (status, now, decided_at, decided_by,
-                                          person["id"], activity_id))
-        else:
-            tx.run("potluck.signup_add", (person["id"], activity_id, status, now,
-                                          decided_at, decided_by))
-    for activity_id, row in current.items():
-        # A declined pick the person leaves alone stays, so they can see it.
-        if activity_id not in wanted and row["status"] != "declined":
-            tx.run("potluck.signup_delete", (person["id"], activity_id))
+        tx.run("potluck.signup_add", (activity_id, school["id"], actor.person_id, now))
+    for activity_id in to_remove:
+        tx.run("potluck.signup_delete", (activity_id, school["id"]))
 
-    changed = bool(to_add) or any(a not in wanted and r["status"] != "declined"
-                                  for a, r in current.items())
-    if changed:
-        name = f"{person['first_name']} {person['last_name']}".strip()
-        count = len(wanted)
+    if to_add or to_remove:
+        names = ", ".join(activities[a]["name"] for a in sorted(wanted)) or "none"
         tx.audit(
             "potluck.update",
-            f"{name}'s activities potluck picks were saved by "
-            f"{actor.display_name} ({count} chosen).",
+            f"{actor.display_name} saved {school['name']}'s activities potluck "
+            f"sign-ups ({names}).",
             actor_person_id=actor.person_id,
             impersonator_person_id=actor.impersonator_person_id,
-            school_id=person["school_id"],
-            entity_type="person", entity_id=person["id"],
+            school_id=school["id"], entity_type="school", entity_id=school["id"],
             changed_fields=["potluck"])
 
     return overlap_warnings([activities[a] for a in sorted(wanted)])
 
 
-def decide(tx, actor, person: dict, activity_id: int, *, approve: bool,
-           now: str) -> None:
-    """A sponsor (or a chair) approves or declines one pick. Quietly does
-    nothing if it is already so."""
-    row = tx.one("potluck.signup_get", (person["id"], activity_id))
-    activity = tx.one("potluck.activity_get", (activity_id,))
-    if row is None or activity is None:
-        raise ValidationError(["That pick is not there any more. It may have "
-                               "just been withdrawn; reload the page."])
-    wanted = "approved" if approve else "declined"
-    if row["status"] == wanted:
-        return
-    if approve and row["status"] == "declined" and activity["capacity"] is not None:
-        taken = tx.one("potluck.taken", (activity_id, person["id"]))["n"]
-        if taken >= activity["capacity"]:
-            raise ValidationError([f"“{activity['name']}” has filled since you "
-                                   f"declined this. Decline someone else first."])
-    tx.run("potluck.signup_set", (wanted, row["requested_at"], now,
-                                  actor.person_id, person["id"], activity_id))
-    name = f"{person['first_name']} {person['last_name']}".strip()
-    tx.audit(
-        "potluck.approve" if approve else "potluck.decline",
-        f"{actor.display_name} {'approved' if approve else 'declined'} "
-        f"{name}'s offer to help with {activity['name']}.",
-        actor_person_id=actor.person_id,
-        impersonator_person_id=actor.impersonator_person_id,
-        school_id=person["school_id"],
-        entity_type="person", entity_id=person["id"],
-        changed_fields=["potluck"])
-
-
 def forget_person(tx, person_id: int) -> None:
-    """Redaction: their picks go."""
-    tx.run("potluck.signups_delete_for_person", (person_id,))
+    """Redaction: their chapter's sign-ups stay, without their name on them."""
+    tx.run("potluck.forget_signer", (person_id,))
 
 
 # ---------------------------------------------------------------------------

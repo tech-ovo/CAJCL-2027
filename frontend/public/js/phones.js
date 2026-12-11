@@ -67,7 +67,7 @@ export function phoneLookup() {
   return el("details", { class: "panel", style: "margin-bottom:var(--space-6)" },
     el("summary", {}, el("span", { class: "label label--ink" }, "Phone lookup")),
     el("p", { class: "small muted" },
-      "Sponsors, chaperones and SCL members. For emergencies; every search is "
+      "Sponsors, chaperones, and SCL members. For emergencies; every search is "
       + "logged."),
     field({ id: "phone-q", label: "Search", control: box }),
     results);

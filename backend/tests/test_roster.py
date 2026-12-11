@@ -461,15 +461,22 @@ def test_an_admin_can_unlock_one_person_without_moving_the_deadline(fx, client, 
                             "selected": eligible[:1]}).status_code == 200
 
 
-def test_a_delegate_cannot_change_their_own_name(fx, client, delegate):
-    """They must ask their sponsor. The endpoint simply offers no way to."""
+def test_a_delegate_may_correct_their_own_name_until_approved(fx, client, delegate):
+    """Convention Book, Step 3: their sponsor approves a finished registration,
+    and only then does it become the sponsor's to change."""
     sheet = client.get("/me/activity-sheet", headers=delegate).json()
     eligible = [i["id"] for i in _tests_for(sheet)["items"] if i["eligible_now"]]
-    client.put("/me/activity-sheet", headers=delegate, json={
-        "grade": 10, "latin_level": "HS-2", "selected": eligible[:1],
-        "first_name": "Renamed", "last_name": "Themselves"})
+    body = {"grade": 10, "latin_level": "HS-2", "selected": eligible[:1],
+            "first_name": "Renamed", "last_name": "Themselves"}
+    assert client.put("/me/activity-sheet", headers=delegate, json=body).status_code == 200
     after = client.get("/me/activity-sheet", headers=delegate).json()
-    assert after["person"]["first_name"] == "Dana"
+    assert after["person"]["first_name"] == "Renamed"
+
+    sponsor = {"Authorization": f"Bearer {fx.sign_in('uni_sponsor')}"}
+    assert client.post(f"/sponsor/people/{fx.delegate_id}/approve",
+                       headers=sponsor).status_code == 200
+    body["first_name"] = "Again"
+    assert client.put("/me/activity-sheet", headers=delegate, json=body).status_code == 403
 
 
 # ---------------------------------------------------------------------------

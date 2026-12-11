@@ -53,7 +53,7 @@ wins**.
 
 4. **Welcome email and PDFs.** Review `docs/TEXT.md` and the samples
    (`python scripts/render_samples.py`).
-5. **What is kept after April 12, 2027** (person number, chapter, grade, level,
+5. **What is kept after May 12, 2027** (person number, chapter, grade, level,
    placements is the current plan). To discuss later.
 
 ### For the Academics Chairs

@@ -12,11 +12,10 @@
  */
 
 import * as api from "../api.js";
-import { add, el, clear, tabula, field, select, button, errorSummary,
-         localDate, personNumber, guardUnsaved, richName,
+import { add, el, clear, field, input, select, button, errorSummary,
+         localDate, guardUnsaved, richName, renderMarkdown,
          draft, check, tell } from "../ui.js";
-import { potluckSection, potluckKey } from "../potluck.js";
-import { refreshOwnStatus } from "../main.js";
+import { refreshOwnStatus, state } from "../main.js";
 
 /* "No meal" is LAST and is never the default.
  *
@@ -51,15 +50,19 @@ export async function activitySheetPage(host, params = []) {
   let sheet = await api.get(base, { statusHost: host });
   let selected = new Set(sheet.selected);
   let options = { ...(sheet.selected_options || {}) };
-  // The activities potluck: the ids of the activities they would help with.
-  let helping = new Set(sheet.potluck ? sheet.potluck.selected : []);
   let level = sheet.person.latin_level || "";
   let grade = sheet.person.grade || "";
   let meal = sheet.person.meal || "";
-  // Convention Book, Step 3: once set, a student's grade and Latin level are
-  // changed only by their sponsor (who opens this same page on their behalf).
-  const gradeLocked = !onBehalf && !sheet.can_change_basics && !!sheet.person.grade;
-  const levelLocked = !onBehalf && !sheet.can_change_basics && !!sheet.person.latin_level;
+  let first = sheet.person.first_name || "";
+  let last = sheet.person.last_name || "";
+  let say = sheet.person.pronunciation || "";
+  // Read-only: past the deadline, or (for the delegate themselves) once their
+  // sponsor has approved their registration (Convention Book, Step 3). Their
+  // sponsor opens this same page on their behalf and can still edit.
+  // A chair editing as them (roster → Edit → Open the site) is not them.
+  const asThem = !!(state.me && state.me.impersonation && state.me.impersonation.active);
+  const ownLock = () => sheet.approved && !onBehalf && !asThem;
+  const readOnly = () => sheet.locked || ownLock();
   let errors = [];
   let warnings = [];
   let saved = false;
@@ -108,7 +111,9 @@ export async function activitySheetPage(host, params = []) {
     meal = value.meal || meal;
     selected = new Set(value.selected || []);
     options = { ...(value.options || {}) };
-    helping = new Set(value.helping || [...helping]);
+    first = value.first !== undefined ? value.first : first;
+    last = value.last !== undefined ? value.last : last;
+    say = value.say !== undefined ? value.say : say;
     restored = true;
     dirty = true;
   }
@@ -119,52 +124,45 @@ export async function activitySheetPage(host, params = []) {
     // page must not jump.
     const scroll = window.scrollY;
     clear(host);
-    const person = sheet.person;
-
-    add(host,
-      tabula({
-        label: "Delegate",
-        name: `${person.first_name} ${person.last_name}`,
-        left: level || "Latin level not set",
-        right: personNumber(sheet.school || {}, person),
-      }));
 
     if (sheet.locked) {
       add(host, el("div", { class: "waking waking--failed" },
         el("p", { class: "label label--ink" }, "Forms are closed"),
         el("p", {}, "The deadline has passed. If something needs to change, ask " +
-                    "your sponsor — they can ask a chair to reopen your form.")));
+                    "your sponsor.")));
+    } else if (ownLock()) {
+      add(host, el("div", { class: "status-box status-box--done", role: "status" },
+        el("p", {}, "Your sponsor has approved your registration. If something "
+                  + "needs to change, ask them.")));
     }
 
-    if (saved) {
+    if (saved && warnings.length) {
       add(host, el("div", { class: "form-errors", role: "status" },
-        el("h2", {}, "Your activity sheet is saved"),
-        el("p", { style: "margin:0" },
-          "You can come back and change it any time before the deadline."),
+        el("h2", {}, "Saved"),
         ...warnings.map((w) => el("p", { style: "margin:.5rem 0 0" }, w))));
     }
 
     add(host,
-      statusBox(),
-      el("h1", {}, "Activities"),
-      el("p", { class: "lede" },
-        "Nothing is binding. You can save whenever you like, and you can edit "
-        + "as often as you want before the deadline."),
       onBehalf
         ? el("div", { class: "banner banner--info", style: "margin-bottom:1.5rem" },
             el("span", { class: "banner__label" }, "On their behalf"),
             el("span", {}, `This is ${sheet.person.first_name} `
-                         + `${sheet.person.last_name}'s form, not yours. `
-                         + "Anything you save here is recorded in the log as "
-                         + "your doing, which is what it is."))
+                         + `${sheet.person.last_name}'s sheet. What you save is `
+                         + "recorded as yours."))
         : null,
+      // The paper forms are not part of the activity sheet, so they come
+      // before its heading.
       paperNote(),
+      ownLock() ? null : statusBox(),
+      el("h1", {}, "Activity sheet"),
+      el("p", { class: "lede" },
+        "Nothing here is binding. Save whenever you like and come back to "
+        + "change it" + (onBehalf ? "." : " until your sponsor approves it.")),
       restored
         ? el("div", { class: "banner banner--info", style: "margin-bottom:1.5rem" },
             el("span", { class: "banner__label" }, "Restored"),
-            el("span", {}, "These are the answers you had open last time on "
-                         + "this device, which were never saved. Check them "
-                         + "over and press Save my answers."))
+            el("span", {}, "These are the unsaved answers you had open last "
+                         + "time on this device. Check them, then press Save."))
         : null,
       errors.length ? errorSummary(errors) : null);
 
@@ -174,33 +172,45 @@ export async function activitySheetPage(host, params = []) {
     });
 
     // -- about you -------------------------------------------------------
-    add(form, 
+    const off = readOnly() || null;
+    add(form,
       el("fieldset", {},
-        el("legend", {}, el("h2", {}, "About you")),
+        el("legend", {}, el("h2", {}, onBehalf ? "About them" : "About you")),
         el("div", { class: "grid" },
+          el("div", { class: "span-4" }, field({
+            id: "first", label: "First name", required: true,
+            control: input({ value: first, maxlength: "60", disabled: off,
+              oninput: (e) => { first = e.target.value; touch(); } }),
+          })),
+          el("div", { class: "span-4" }, field({
+            id: "last", label: "Last name", required: true,
+            control: input({ value: last, maxlength: "60", disabled: off,
+              oninput: (e) => { last = e.target.value; touch(); } }),
+          })),
+          el("div", { class: "span-4" }, field({
+            id: "say", label: "How to say it (optional)",
+            control: input({ value: say, maxlength: "100", disabled: off,
+              placeholder: "e.g. ZAY-vee-er",
+              oninput: (e) => { say = e.target.value; touch(); } }),
+          })),
           el("div", { class: "span-4" }, field({
             id: "grade", label: "Grade", required: true,
             control: select([["", "Choose one"], ...grades.map((g) => [g, g, g == grade])],
-              { disabled: gradeLocked || null,
-                title: gradeLocked ? "Only your sponsor can change this." : null,
+              { disabled: off,
                 onchange: (e) => { grade = e.target.value; touch(); } }),
           })),
           el("div", { class: "span-4" }, field({
-            // No help text. It said "this decides which tests you may take",
-            // which is one of several things it decides and not the delegate's
-            // problem -- and a third field with a line under it threw the row
-            // of three out of alignment.
             id: "latin", label: "Latin level", required: true,
             control: select([["", "Choose one"],
                              ...levels.map((l) => [l, l, l === level])],
-              { disabled: levelLocked || null,
-                title: levelLocked ? "Only your sponsor can change this." : null,
+              { disabled: off,
                 onchange: (e) => { level = e.target.value; touch(); regate(); } }),
           })),
           el("div", { class: "span-4" }, field({
             id: "meal", label: "Meal preference", required: true,
             control: select(MEALS.map(([v, t]) => [v, t, v === meal]),
-              { onchange: (e) => { meal = e.target.value; touch(); } }),
+              { disabled: off,
+                onchange: (e) => { meal = e.target.value; touch(); } }),
           })))));
 
     // -- catalog ---------------------------------------------------------
@@ -208,20 +218,12 @@ export async function activitySheetPage(host, params = []) {
       add(form, categorySection(category));
     }
 
-    // -- activities potluck ----------------------------------------------
-    const potluckNode = potluckSection({
-      potluck: sheet.potluck, selected: helping, locked: sheet.locked,
-      onChange: touch,
-    });
-    if (potluckNode) add(form, potluckNode);
-
     // -- chapter entries, read-only --------------------------------------
     if (sheet.chapter_entries && sheet.chapter_entries.length) {
       add(form, el("fieldset", {},
         el("legend", {}, el("h2", {}, "Your chapter's team entries")),
         el("p", { class: "muted" },
-          "Your sponsor enters these for the whole chapter. You cannot change " +
-          "them here."),
+          "Your sponsor or a chapter leader enters these for the whole chapter."),
         el("ul", {}, ...sheet.chapter_entries.map((entry) =>
           el("li", {}, `${entry.item_name} — team ${entry.team_label}`)))));
     }
@@ -235,7 +237,7 @@ export async function activitySheetPage(host, params = []) {
     // it disables and shows a spinner in place of its label while the request
     // is out. The form's own submit handler is kept for the Enter key and
     // calls the same function.
-    submitButton = button("Save my answers",
+    submitButton = button("Save",
                           { variant: "btn--primary", onclick: () => save() });
     unsavedNote = el("p", { class: "form-note", "aria-live": "polite" });
 
@@ -253,19 +255,21 @@ export async function activitySheetPage(host, params = []) {
    * always clickable teaches people that clicking it means nothing. */
   function refreshSubmit() {
     if (!submitButton) return;
-    submitButton.disabled = sheet.locked || !dirty;
+    submitButton.disabled = readOnly() || !dirty;
 
     clear(unsavedNote);
     unsavedNote.className = "form-note";
     if (sheet.locked) {
       add(unsavedNote, "Forms are closed.");
+    } else if (readOnly()) {
+      add(unsavedNote, "Approved by your sponsor.");
     } else if (dirty) {
       // Red, because it is the one state on this page that costs something to
       // ignore. Everything else here is deliberately quiet.
       unsavedNote.className = "form-note form-note--unsaved";
-      add(unsavedNote, "Unsaved changes — press Save my answers.");
+      add(unsavedNote, "Unsaved changes. Press Save.");
     } else if (sheet.status === "submitted") {
-      add(unsavedNote, "Saved. You can change any of this until the deadline.");
+      add(unsavedNote, "Saved.");
     }
   }
 
@@ -278,8 +282,8 @@ export async function activitySheetPage(host, params = []) {
     // close that gives no warning.
     if (dirty) {
       held.save({
-        snapshot: snapshot(), grade, level, meal,
-        selected: [...selected], options, helping: [...helping],
+        snapshot: snapshot(), grade, level, meal, first, last, say,
+        selected: [...selected], options,
       });
     } else {
       held.clear();
@@ -291,8 +295,8 @@ export async function activitySheetPage(host, params = []) {
       grade: String(grade || ""),
       level: level || "",
       meal: meal || "",
+      first: first.trim(), last: last.trim(), say: say.trim(),
       selected: [...selected].sort(),
-      helping: potluckKey(helping),
       options: Object.fromEntries(Object.entries(options)
         .filter(([, list]) => list && list.length)
         .map(([key, list]) => [key, [...list].sort()])),
@@ -307,8 +311,9 @@ export async function activitySheetPage(host, params = []) {
     if (sheet.status === "submitted") {
       return el("div", { class: "status-box status-box--done", role: "status" },
         el("p", {}, onBehalf
-          ? `This activity sheet is finished, and can be edited${when ? ` until ${when}` : ""}.`
-          : `You've finished your activity sheet, but you can edit it${when ? ` until ${when}` : ""}.`));
+          ? "This activity sheet is finished."
+          : "You've finished your activity sheet. You can still change it "
+            + "until your sponsor approves it."));
     }
     const verb = restored || dirty ? "finish" : "complete";
     return el("div", { class: "status-box status-box--todo", role: "status" },
@@ -339,11 +344,11 @@ export async function activitySheetPage(host, params = []) {
           el("th", { scope: "row" }, label),
           el("td", {}, state(scans[key])),
           el("td", {}, state(originals[key])))))),
-      el("p", { class: "small muted" },
-        missing.length
-          ? "Give the signed forms to your sponsor. They upload a scan of each "
-            + "and mail the originals; the Registration Chairs tick them off here."
-          : "All in."));
+      missing.length
+        ? el("p", { class: "small muted" },
+            "Your sponsor scans each signed form and mails the originals. The "
+            + "Registration Chairs mark them here when they arrive.")
+        : null);
   }
 
   function categorySection(category) {
@@ -353,7 +358,9 @@ export async function activitySheetPage(host, params = []) {
 
     return el("fieldset", { id: `cat-${category.key}` },
       el("legend", {}, el("h2", {}, category.name)),
-      category.description ? el("p", { class: "muted" }, category.description) : null,
+      category.description
+        ? el("div", { class: "muted category-note" }, renderMarkdown(category.description))
+        : null,
       note,
       el("div", { class: "choices choices--two" },
         ...category.items.map((item) => choice(category, item))));
@@ -371,7 +378,7 @@ export async function activitySheetPage(host, params = []) {
     const box = el("input", {
       type: "checkbox",
       checked: isSelected,
-      disabled: blocked || sheet.locked,
+      disabled: blocked || readOnly(),
       id: `item-${item.id}`,
       "data-category": category.key,
       "data-item": String(item.id),
@@ -415,22 +422,17 @@ export async function activitySheetPage(host, params = []) {
 
   function subOptions(item) {
     const picked = new Set(options[item.id] || []);
-    return el("span", {
-      class: "choice__options",
-      style: "grid-column: 2; display:block; margin-top:.5rem",
-    },
-      el("span", { class: "label" },
-        item.max_sub_selections
-          ? `Choose up to ${item.max_sub_selections}`
-          : "Choose any"),
-      el("span", { style: "display:flex; gap:1rem; flex-wrap:wrap; margin-top:.25rem" },
-        ...item.options.map((option) => el("label", {
-          class: "small",
-          style: "display:inline-flex; gap:.35rem; align-items:center",
-        },
+    // A limit is worth saying only when it is less than the number on offer.
+    const limit = item.max_sub_selections;
+    return el("span", { class: "choice__options" },
+      limit && limit < item.options.length
+        ? el("span", { class: "label" }, `Choose up to ${limit}`)
+        : null,
+      el("span", { class: "choice__suboptions" },
+        ...item.options.map((option) => el("label", { class: "choice__suboption" },
           el("input", {
             type: "checkbox", checked: picked.has(option.id),
-            disabled: sheet.locked,
+            disabled: readOnly(),
             onchange: (event) => {
               const next = new Set(options[item.id] || []);
               if (event.target.checked) next.add(option.id); else next.delete(option.id);
@@ -465,7 +467,7 @@ export async function activitySheetPage(host, params = []) {
       if (!box) continue;
       const isChosen = selected.has(item.id);
       const blocked = !item.eligible_now;
-      box.disabled = blocked || sheet.locked || (full && !isChosen);
+      box.disabled = blocked || readOnly() || (full && !isChosen);
       const label = box.closest(".choice");
       if (label) label.classList.toggle("choice--capped",
                                         full && !isChosen && !blocked);
@@ -533,6 +535,7 @@ export async function activitySheetPage(host, params = []) {
    */
   function missing() {
     const gaps = [];
+    if (!first.trim() || !last.trim()) gaps.push("your name");
     if (!grade) gaps.push("your grade");
     if (!level) gaps.push("your Latin level");
     if (!meal) gaps.push("a meal choice");
@@ -559,14 +562,12 @@ export async function activitySheetPage(host, params = []) {
       const ok = await check({
         title: "Your registration is not complete",
         body: [
-          el("p", {}, "You can save this and come back — nothing is lost. But "
-                    + "as it stands you are not fully registered, because "
-                    + "this is still missing:"),
+          el("p", {}, "You can save now and finish later. This is still "
+                    + "missing:"),
           el("ul", {}, ...gaps.map((gap) => el("li", {}, gap))),
-          el("p", {}, "Your sponsor sees the same thing on their roster."),
         ],
         confirmLabel: "Save anyway",
-        cancelLabel: "Go back and finish",
+        cancelLabel: "Go back",
       });
       if (!ok) return;
     }
@@ -575,12 +576,14 @@ export async function activitySheetPage(host, params = []) {
     warnings = [];
     try {
       const result = await api.put(base, {
+        first_name: first.trim(),
+        last_name: last.trim(),
+        pronunciation: say.trim() || null,
         grade: grade ? Number(grade) : null,
         latin_level: level || null,
         meal: meal || null,
         selected: [...selected],
         selected_options: options,
-        potluck: [...helping],
       });          // the button shows the wait; see ui.js button()
 
       warnings = result.warnings || [];
@@ -588,7 +591,9 @@ export async function activitySheetPage(host, params = []) {
       sheet = await api.get(base);
       selected = new Set(sheet.selected);
       options = { ...(sheet.selected_options || {}) };
-      helping = new Set(sheet.potluck ? sheet.potluck.selected : []);
+      first = sheet.person.first_name || "";
+      last = sheet.person.last_name || "";
+      say = sheet.person.pronunciation || "";
       grade = sheet.person.grade || "";
       level = sheet.person.latin_level || "";
       meal = sheet.person.meal || "";
@@ -613,18 +618,16 @@ export async function activitySheetPage(host, params = []) {
           .filter(([key]) => !paper[key]).map(([, label]) => label);
 
         await tell({
-          title: waiting.length ? "This form is done" : "You are registered",
+          title: "Activity sheet finished",
           body: [
-            el("p", {}, "Everything this form needs is filled in and saved."),
             waiting.length
               ? el("p", {}, "Still waiting for the scan of "
-                          + waiting.join(" and ")
-                          + ". Give the signed forms to your sponsor. You are "
-                          + "fully registered once both scans are in.")
-              : el("p", {}, "Your waiver and medical form are both in, so "
-                          + "there is nothing else to do."),
-            el("p", {}, "You can change any of these answers until the "
-                      + "deadline."),
+                          + waiting.join(" and ") + ".")
+              : null,
+            el("p", {}, onBehalf
+              ? "Their sponsor can now approve it."
+              : "Your sponsor will check it and approve it. Until then you "
+                + "can still change it."),
           ],
         });
       }
@@ -638,5 +641,6 @@ export async function activitySheetPage(host, params = []) {
 
 function joinWords(values) {
   if (values.length === 1) return values[0];
-  return `${values.slice(0, -1).join(", ")} and ${values[values.length - 1]}`;
+  if (values.length === 2) return `${values[0]} and ${values[1]}`;
+  return `${values.slice(0, -1).join(", ")}, and ${values[values.length - 1]}`;
 }

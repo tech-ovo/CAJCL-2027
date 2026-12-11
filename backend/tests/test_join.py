@@ -55,6 +55,18 @@ def join(client, fx, first="Jo", last="Joiner", *, grade=10, level="HS-2",
         "grade": grade, "latin_level": level})
 
 
+def finish(client, body):
+    """Submit the joined student's activity sheet, as they would."""
+    h = bearer(body["token"])
+    sheet = client.get("/me/activity-sheet", headers=h).json()
+    tests = next(c for c in sheet["catalog"] if c["key"] == "academic_testing")
+    first = [i["id"] for i in tests["items"] if i["eligible_now"]][:1]
+    response = client.put("/me/activity-sheet", headers=h, json={
+        "grade": 10, "latin_level": "HS-2", "meal": "regular", "selected": first})
+    assert response.status_code == 200, response.text
+    return body
+
+
 # --- the join itself -------------------------------------------------------
 
 def test_a_student_joins_is_signed_in_and_holds_a_working_code(fx, client):
@@ -132,7 +144,7 @@ def test_the_same_name_cannot_join_twice(fx, client):
 
 
 def test_a_cancelled_student_can_join_again(fx, client):
-    first = join(client, fx, "Sam", "Student").json()
+    first = finish(client, join(client, fx, "Sam", "Student").json())
     pid = first["person"]["person_id"]
     h = sponsor(fx)
     assert client.post(f"/sponsor/people/{pid}/approve", headers=h).status_code == 200
@@ -229,7 +241,7 @@ def test_pending_students_are_in_no_money_or_meal_figure(fx, client):
 
 def test_approving_moves_a_student_into_every_figure(fx, client):
     before = figures(fx)
-    joined = join(client, fx, "One", "Pending").json()
+    joined = finish(client, join(client, fx, "One", "Pending").json())
     pid = joined["person"]["person_id"]
 
     response = client.post(f"/sponsor/people/{pid}/approve", headers=sponsor(fx))
@@ -240,7 +252,7 @@ def test_approving_moves_a_student_into_every_figure(fx, client):
     assert after["delegates_active"] == before["delegates_active"] + 1
     assert after["public_delegates"] == before["public_delegates"] + 1
     assert after["amount_owed_cents"] > before["amount_owed_cents"]
-    assert after["meal_unanswered"] == before["meal_unanswered"] + 1
+    assert after["meal_regular"] == before["meal_regular"] + 1
     assert "person.approve" in fx.audit_actions()
 
     # And they are told so.
@@ -248,19 +260,65 @@ def test_approving_moves_a_student_into_every_figure(fx, client):
     assert me["approval"] == "approved"
 
 
-def test_approve_all(fx, client):
+def test_approve_all_approves_only_finished_registrations(fx, client):
     for n in range(3):
-        join(client, fx, f"Student{n}", "Many")
+        finish(client, join(client, fx, f"Student{n}", "Many").json())
+    join(client, fx, "Not", "Finished")
     before = figures(fx)
     response = client.post("/sponsor/approve-all", headers=sponsor(fx), json={})
     assert response.json()["approved"] == 3
     after = figures(fx)
-    assert after["delegates_pending"] == 0
+    assert after["delegates_pending"] == 1
     assert after["delegates_active"] == before["delegates_active"] + 3
 
 
-def test_an_approved_student_cannot_be_approved_again(fx, client):
+def test_an_unfinished_registration_cannot_be_approved(fx, client):
     pid = join(client, fx).json()["person"]["person_id"]
+    response = client.post(f"/sponsor/people/{pid}/approve", headers=sponsor(fx))
+    assert response.status_code == 409
+    assert "not finished" in response.json()["error"]
+
+
+def test_approval_locks_the_students_own_registration_until_unlocked(fx, client):
+    body = finish(client, join(client, fx, "Lock", "Able").json())
+    pid, h = body["person"]["person_id"], bearer(body["token"])
+
+    # Before approval they may change anything, their name included.
+    sheet = client.get("/me/activity-sheet", headers=h).json()
+    assert sheet["approved"] is False
+    renamed = client.put("/me/activity-sheet", headers=h, json={
+        "first_name": "Locke", "last_name": "Able", "pronunciation": "LOCK",
+        "grade": 11, "latin_level": "HS-3", "meal": "regular",
+        "selected": sheet["selected"]})
+    assert renamed.status_code == 200, renamed.text
+
+    assert client.post(f"/sponsor/people/{pid}/approve",
+                       headers=sponsor(fx)).status_code == 200
+    sheet = client.get("/me/activity-sheet", headers=h).json()
+    assert sheet["approved"] is True
+    assert sheet["person"]["first_name"] == "Locke"
+    refused = client.put("/me/activity-sheet", headers=h, json={
+        "grade": 12, "latin_level": "HS-3", "meal": "regular",
+        "selected": sheet["selected"]})
+    assert refused.status_code == 403
+    assert "Ask your sponsor" in refused.json()["error"]
+
+    # The sponsor can still change it, and can unlock it.
+    for_them = client.get(f"/sponsor/people/{pid}/activity-sheet", headers=sponsor(fx)).json()
+    assert client.put(f"/sponsor/people/{pid}/activity-sheet", headers=sponsor(fx), json={
+        "grade": 12, "latin_level": "HS-3", "meal": "regular",
+        "selected": for_them["selected"]}).status_code == 200
+    assert client.post(f"/sponsor/people/{pid}/unlock",
+                       headers=sponsor(fx)).status_code == 200
+    assert client.put("/me/activity-sheet", headers=h, json={
+        "grade": 12, "latin_level": "HS-3", "meal": "vegetarian",
+        "selected": for_them["selected"]}).status_code == 200
+    # Still counted after unlocking.
+    assert figures(fx)["delegates_pending"] == 0
+
+
+def test_an_approved_student_cannot_be_approved_again(fx, client):
+    pid = finish(client, join(client, fx).json())["person"]["person_id"]
     h = sponsor(fx)
     client.post(f"/sponsor/people/{pid}/approve", headers=h)
     assert client.post(f"/sponsor/people/{pid}/approve", headers=h).status_code == 409

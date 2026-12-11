@@ -125,7 +125,9 @@ def item_eligibility(item: dict, *, school_level: str,
 def _join(values: list[str]) -> str:
     if len(values) == 1:
         return values[0]
-    return ", ".join(values[:-1]) + " and " + values[-1]
+    if len(values) == 2:
+        return f"{values[0]} and {values[1]}"
+    return ", ".join(values[:-1]) + ", and " + values[-1]
 
 
 def for_person(tx: Tx, *, person_type: str, school_level: str,

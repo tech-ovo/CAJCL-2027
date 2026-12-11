@@ -7,16 +7,15 @@
  * Roles needing Latin are shown DISABLED with the requirement stated, the same
  * treatment as an ineligible test, for the same reason.
  *
- * There are no time blocks. Adults say which events they are willing to run,
- * and the notes field carries availability and anything else a chair should
- * know.
+ * Some roles have choices under them (which days, indoors or outdoors, which
+ * Certamen rounds), all ticked when the role is ticked; untick what does not
+ * suit. Judging roles show their time from the Convention Book.
  */
 
 import * as api from "../api.js";
-import { add, el, clear, tabula, field, input, select, button, errorSummary,
-         localDate, personNumber, guardUnsaved, draft, richName } from "../ui.js";
-import { potluckSection, potluckKey } from "../potluck.js";
-import { refreshOwnStatus } from "../main.js";
+import { add, el, clear, field, input, select, button, errorSummary,
+         guardUnsaved, draft, richName, localDate } from "../ui.js";
+import { refreshOwnStatus, state } from "../main.js";
 
 // Last and never the default; see the note in activity.js.
 const MEALS = [["", "Choose one"], ["regular", "Regular"],
@@ -33,28 +32,23 @@ const LATIN = [
   ["advanced", "Advanced"],
 ];
 
-/* Two labels each. The long one is for the menu, where somebody is deciding
- * which they are and the extra words are the whole point. The short one is for
- * the tabula, where it sits beside a name in small capitals and "Latin teacher
- * or sponsor" wraps onto two lines to say what "Sponsor" says. */
 const TYPES = [
-  ["sponsor", "Latin teacher or sponsor", "Sponsor"],
-  ["chaperone", "Parent or chaperone", "Chaperone"],
-  ["scl", "SCL", "SCL"],
-  ["other", "Other", "Adult"],
+  ["sponsor", "Latin teacher or sponsor"],
+  ["chaperone", "Parent or chaperone"],
+  ["scl", "SCL"],
+  ["other", "Other"],
 ];
-
-function shortType(value) {
-  const found = TYPES.find(([key]) => key === value);
-  return found ? found[2] : "Adult";
-}
 
 export async function adultSheetPage(host) {
   let sheet = await api.get("/me/adult-sheet", { statusHost: host });
   let selected = new Set(sheet.selected);
-  // The activities potluck: the ids of the activities they would help with.
-  let helping = new Set(sheet.potluck ? sheet.potluck.selected : []);
+  // The choices under each role: item id -> option ids.
+  let opts = copyOptions(sheet.selected_options);
   let person = { ...sheet.person };
+  // Approved by their sponsor: read-only for them, not for a chair editing
+  // as them. Sponsors are never approved, so their own sheet never locks.
+  const asThem = !!(state.me && state.me.impersonation && state.me.impersonation.active);
+  const readOnly = () => sheet.locked || (sheet.approved && !asThem);
   /* A SPONSOR IS A LATIN TEACHER. Defaulting them to "None" made every one of
    * them correct the form, and the ones who did not were quietly excluded from
    * the roles that need Latin — Certamen moderating above all.
@@ -99,29 +93,34 @@ export async function adultSheetPage(host) {
     person = { ...person, ...(value.person || {}) };
     knowledge = value.knowledge || knowledge;
     selected = new Set(value.selected || []);
-    helping = new Set(value.helping || [...helping]);
+    opts = copyOptions(value.opts);
     restored = true;
     dirty = true;
   }
 
   function refreshSubmit() {
     if (!submitButton) return;
-    submitButton.disabled = sheet.locked || !dirty;
+    submitButton.disabled = readOnly() || !dirty;
 
     clear(unsavedNote);
     unsavedNote.className = "form-note";
     if (sheet.locked) {
       add(unsavedNote, "Forms are closed.");
+    } else if (readOnly()) {
+      add(unsavedNote, "Approved by your sponsor.");
     } else if (dirty) {
       unsavedNote.className = "form-note form-note--unsaved";
-      add(unsavedNote, "Unsaved changes — press Save my answers.");
+      add(unsavedNote, "Unsaved changes. Press Save.");
     } else if (sheet.status === "submitted") {
-      add(unsavedNote, "Saved. You can change any of this until the deadline.");
+      add(unsavedNote, "Saved.");
     }
   }
 
   function snapshot() {
     return JSON.stringify({
+      first: (person.first_name || "").trim(),
+      last: (person.last_name || "").trim(),
+      say: (person.pronunciation || "").trim(),
       email: person.email || "",
       cell_phone: person.cell_phone || "",
       adult_type: person.adult_type || "",
@@ -129,7 +128,9 @@ export async function adultSheetPage(host) {
       availability_note: person.availability_note || "",
       knowledge,
       selected: [...selected].sort(),
-      helping: potluckKey(helping),
+      opts: Object.fromEntries(Object.entries(opts)
+        .filter(([key]) => selected.has(Number(key)))
+        .map(([key, list]) => [key, [...list].sort()])),
     });
   }
 
@@ -138,7 +139,7 @@ export async function adultSheetPage(host) {
     refreshSubmit();
     if (dirty) {
       held.save({ snapshot: snapshot(), person, knowledge,
-                  selected: [...selected], helping: [...helping] });
+                  selected: [...selected], opts });
     } else {
       held.clear();
     }
@@ -147,47 +148,42 @@ export async function adultSheetPage(host) {
   function render() {
     clear(host);
 
-    add(host, tabula({
-      label: "Adult",
-      name: `${person.first_name} ${person.last_name}`,
-      left: shortType(person.adult_type),
-      right: personNumber(sheet.school || {}, person),
-    }));
-
     if (restored) {
       add(host, el("div", { class: "banner banner--info",
                             style: "margin-bottom:1.5rem" },
         el("span", { class: "banner__label" }, "Restored"),
-        el("span", {}, "These are the answers you had open last time on this "
-                     + "device, which were never saved. Check them over and "
-                     + "press Save my answers.")));
+        el("span", {}, "These are the unsaved answers you had open last time "
+                     + "on this device. Check them, then press Save.")));
     }
 
     if (sheet.locked) {
       add(host, el("div", { class: "waking waking--failed" },
         el("p", { class: "label label--ink" }, "Forms are closed"),
-        el("p", {}, "The deadline has passed. Ask a registration chair if " +
-                    "something needs to change.")));
+        el("p", {}, "The deadline has passed. If something needs to change, "
+                    + "email state@uhsjcl.org.")));
+    } else if (readOnly()) {
+      add(host, el("div", { class: "status-box status-box--done", role: "status" },
+        el("p", {}, "Your sponsor has approved your registration. If something "
+                  + "needs to change, ask them.")));
     }
 
-    if (saved) {
+    if (saved && warnings.length) {
       add(host, el("div", { class: "form-errors", role: "status" },
-        el("h2", {}, "Your registration is saved"),
-        ...(warnings.length
-          ? warnings.map((w) => el("p", { style: "margin:0" }, w))
-          : [el("p", { style: "margin:0" },
-              "You can change it any time before the deadline.")])));
+        el("h2", {}, "Saved"),
+        ...warnings.map((w) => el("p", { style: "margin:0" }, w))));
     }
 
     add(host,
-      statusBox(),
-      el("h1", {}, "Adult Registration Sheet"),
-      el("p", { class: "lede" },
-        "Tell us which events you would help run. Nothing is binding. You can "
-        + "save whenever you like, and you can edit as often as you want before "
-        + "the deadline."),
+      // The medical form is not part of this sheet, so it comes first.
       medicalNote(),
+      readOnly() ? null : statusBox(),
+      el("h1", {}, "Adult registration sheet"),
+      el("p", { class: "lede" },
+        "Tell us which events you would help run. Nothing here is binding. "
+        + "Save whenever you like and come back to change it"
+        + (person.adult_type === "sponsor" ? "." : " until your sponsor approves it.")),
       errors.length ? errorSummary(errors) : null);
+    const off = readOnly() || null;
 
     const form = el("form", {
       novalidate: true,
@@ -198,6 +194,22 @@ export async function adultSheetPage(host) {
       el("fieldset", {},
         el("legend", {}, el("h2", {}, "About you")),
         el("div", { class: "grid" },
+          el("div", { class: "span-4" }, field({
+            id: "first", label: "First name", required: true,
+            control: input({ value: person.first_name || "", maxlength: "60", disabled: off,
+              oninput: (e) => { person.first_name = e.target.value; touch(); } }),
+          })),
+          el("div", { class: "span-4" }, field({
+            id: "last", label: "Last name", required: true,
+            control: input({ value: person.last_name || "", maxlength: "60", disabled: off,
+              oninput: (e) => { person.last_name = e.target.value; touch(); } }),
+          })),
+          el("div", { class: "span-4" }, field({
+            id: "say", label: "How to say it (optional)",
+            control: input({ value: person.pronunciation || "", maxlength: "100",
+              disabled: off, placeholder: "e.g. ZAY-vee-er",
+              oninput: (e) => { person.pronunciation = e.target.value; touch(); } }),
+          })),
           el("div", { class: "span-6" }, field({
             id: "email", label: "Email", required: true,
             // A sponsor's or chair's email is where their sign-in codes go.
@@ -206,34 +218,36 @@ export async function adultSheetPage(host) {
               : null,
             control: input({
               type: "email", value: person.email || "",
-              readonly: person.email_locked ? true : null,
-              title: person.email_locked ? "Your sign-in codes go here." : null,
+              readonly: person.email_locked ? true : null, disabled: off,
               oninput: (e) => { person.email = e.target.value; touch(); },
             }),
           })),
           el("div", { class: "span-6" }, field({
             id: "phone", label: "Cell phone",
             control: input({
-              type: "tel", value: person.cell_phone || "",
+              type: "tel", value: person.cell_phone || "", disabled: off,
               oninput: (e) => { person.cell_phone = e.target.value; touch(); },
             }),
           })),
           el("div", { class: "span-6" }, field({
             id: "type", label: "You are a", required: true,
             control: select(TYPES.map(([v, t]) => [v, t, v === person.adult_type]),
-              { onchange: (e) => { person.adult_type = e.target.value; touch(); } }),
+              { disabled: off,
+                onchange: (e) => { person.adult_type = e.target.value; touch(); } }),
           })),
           el("div", { class: "span-6" }, field({
             id: "meal", label: "Meal preference",
             control: select(MEALS.map(([v, t]) => [v, t, v === person.meal]),
-              { onchange: (e) => { person.meal = e.target.value; touch(); } }),
+              { disabled: off,
+                onchange: (e) => { person.meal = e.target.value; touch(); } }),
           })),
           el("div", { class: "span-12" }, field({
             id: "latin", label: "How much Latin do you know?", required: true,
             help: "Some roles below need advanced Latin.",
             wide: true,
             control: select(LATIN.map(([v, t]) => [v, t, v === knowledge]),
-              { onchange: (e) => { knowledge = e.target.value; touch(); regate(); } }),
+              { disabled: off,
+                onchange: (e) => { knowledge = e.target.value; touch(); regate(); } }),
           })))));
 
     for (const category of sheet.catalog) {
@@ -247,23 +261,18 @@ export async function adultSheetPage(host) {
           ...category.items.map((item) => choice(category, item)))));
     }
 
-    const potluckNode = potluckSection({
-      potluck: sheet.potluck, selected: helping, locked: sheet.locked,
-      onChange: touch,
-    });
-    if (potluckNode) add(form, potluckNode);
-
     add(form,
       el("fieldset", {},
         el("legend", { id: "note-legend" }, el("h2", {}, "Notes")),
         el("div", { class: "field field--wide" },
           el("textarea", {
             id: "note", "aria-labelledby": "note-legend", "aria-describedby": "note-help",
+            disabled: off,
             oninput: (e) => { person.availability_note = e.target.value; touch(); },
           }, person.availability_note || ""),
           el("p", { class: "field__help", id: "note-help" },
-            "When you can and cannot be there, what you would rather not do, "
-            + "anyone you need to be near."))),
+            "Anything else the chairs should know, such as times you cannot "
+            + "be there."))),
       el("div", { class: "btn-row" }, buttonRow()));
 
     add(host, form);
@@ -296,7 +305,7 @@ export async function adultSheetPage(host) {
       if (!box) continue;
       const isAnywhere = anywhere && item.id === anywhere.id;
       const off = openToAnything && !isAnywhere;
-      box.disabled = !item.eligible_now || sheet.locked || off;
+      box.disabled = !item.eligible_now || readOnly() || off;
       const label = box.closest(".choice");
       if (label) label.classList.toggle("choice--capped", off);
     }
@@ -304,15 +313,13 @@ export async function adultSheetPage(host) {
     const chosen = category.items.filter((i) => selected.has(i.id)).length;
     clear(entry.note);
     if (openToAnything) {
-      add(entry.note, "You have said you will go wherever you are needed, "
-                    + "which is the most useful answer there is. Untick it if "
-                    + "you would rather pick particular roles.");
+      add(entry.note, "You will help wherever you are needed. Untick it to "
+                    + "choose particular roles instead.");
       return;
     }
     add(entry.note, `You have chosen ${chosen}.`
       + (category.min_selections && chosen < category.min_selections
-          ? ` Please choose at least ${category.min_selections} if you can — `
-            + "you can still submit either way."
+          ? " You can save with fewer."
           : ""));
   }
 
@@ -323,7 +330,7 @@ export async function adultSheetPage(host) {
     // Not a submit button: this one runs `save()` itself, so it can disable
     // itself and show the wait in place of its label. The form's onsubmit
     // stays for the Enter key and calls the same function.
-    submitButton = button("Save my answers",
+    submitButton = button("Save",
                           { variant: "btn--primary", onclick: () => save() });
     unsavedNote = el("p", { class: "form-note", "aria-live": "polite" });
     return [submitButton, unsavedNote];
@@ -332,17 +339,24 @@ export async function adultSheetPage(host) {
   function choice(category, item) {
     const blocked = !item.eligible_now;
     const isSelected = selected.has(item.id);
-    return el("label", {
+    const node = el("label", {
       class: "choice" + (blocked ? " choice--blocked" : "") +
              (isSelected ? " choice--selected" : ""),
       for: `role-${item.id}`,
     },
       el("input", {
         type: "checkbox", id: `role-${item.id}`,
-        checked: isSelected, disabled: blocked || sheet.locked,
+        checked: isSelected, disabled: blocked || readOnly(),
         onchange: (event) => {
           const on = event.target.checked;
           if (on) selected.add(item.id); else selected.delete(item.id);
+          // A role with choices starts with all of them ticked.
+          if (on && item.options.length && !(opts[item.id] || []).length) {
+            opts[item.id] = item.options.map((o) => o.id);
+          }
+          const shown = node.querySelector(".choice__options");
+          if (shown) shown.remove();
+          if (on && item.options.length) add(node, roleOptions(item));
 
           // Ticking "wherever needed" clears the specific roles it replaces.
           const anywhere = anywhereItem(category);
@@ -370,8 +384,30 @@ export async function adultSheetPage(host) {
         },
       }),
       el("span", {},
-        el("span", { class: "choice__name" }, ...richName(item.name)),
+        el("span", { class: "choice__name" }, ...richName(item.name),
+          // The judging roles' times, from the Convention Book.
+          item.description
+            ? el("span", { class: "choice__when" }, ` (${item.description})`) : null),
         blocked ? el("span", { class: "choice__why" }, item.reason) : null));
+    if (isSelected && item.options.length) add(node, roleOptions(item));
+    return node;
+  }
+
+  function roleOptions(item) {
+    const picked = new Set(opts[item.id] || []);
+    return el("span", { class: "choice__options" },
+      el("span", { class: "choice__suboptions" },
+        ...item.options.map((option) => el("label", { class: "choice__suboption" },
+          el("input", {
+            type: "checkbox", checked: picked.has(option.id), disabled: readOnly(),
+            onchange: (event) => {
+              const next = new Set(opts[item.id] || []);
+              if (event.target.checked) next.add(option.id); else next.delete(option.id);
+              opts[item.id] = [...next];
+              touch();
+            },
+          }),
+          option.name))));
   }
 
   /* Latin knowledge changed: re-gate locally with the rules already in hand. */
@@ -398,8 +434,8 @@ export async function adultSheetPage(host) {
     const when = sheet.deadline ? localDate(sheet.deadline) : null;
     if (sheet.status === "submitted") {
       return el("div", { class: "status-box status-box--done", role: "status" },
-        el("p", {}, "You've finished your registration sheet, but you can edit it"
-                    + (when ? ` until ${when}.` : ".")));
+        el("p", {}, "You've finished your registration sheet. You can still "
+                    + "change it."));
     }
     return el("div", { class: "status-box status-box--todo", role: "status" },
       el("p", {}, `Please ${restored ? "finish" : "complete"} your registration sheet`
@@ -421,9 +457,10 @@ export async function adultSheetPage(host) {
         el("thead", {}, el("tr", {},
           el("th", { scope: "col" }, "Scan"), el("th", { scope: "col" }, "Signed paper"))),
         el("tbody", {}, el("tr", {}, el("td", {}, state(scan)), el("td", {}, state(paper))))),
-      el("p", { class: "small muted" }, scan && paper ? "All in."
-        : "Your chapter's sponsor uploads a scan to the chapter's folder and "
-          + "mails the original; the Registration Chairs tick it off here."));
+      scan && paper ? null
+        : el("p", { class: "small muted" },
+            "Your sponsor scans the signed form and mails the original. The "
+            + "Registration Chairs mark it here when it arrives."));
   }
 
   async function save() {
@@ -431,6 +468,11 @@ export async function adultSheetPage(host) {
     warnings = [];
     try {
       const result = await api.put("/me/adult-sheet", {
+        first_name: (person.first_name || "").trim(),
+        last_name: (person.last_name || "").trim(),
+        pronunciation: (person.pronunciation || "").trim() || null,
+        selected_options: Object.fromEntries(Object.entries(opts)
+          .filter(([key]) => selected.has(Number(key)))),
         email: person.email || null,
         cell_phone: person.cell_phone || null,
         adult_type: person.adult_type,
@@ -438,7 +480,6 @@ export async function adultSheetPage(host) {
         latin_knowledge: knowledge,
         availability_note: person.availability_note || null,
         selected: [...selected],
-        potluck: [...helping],
       });          // the button shows the wait; see ui.js button()
 
       warnings = result.warnings || [];
@@ -446,7 +487,7 @@ export async function adultSheetPage(host) {
       sheet = await api.get("/me/adult-sheet");
       person = { ...sheet.person };
       selected = new Set(sheet.selected);
-      helping = new Set(sheet.potluck ? sheet.potluck.selected : []);
+      opts = copyOptions(sheet.selected_options);
       knowledge = person.latin_knowledge
         || (person.adult_type === "sponsor" ? "advanced" : "none");
       // What is now on the server becomes the new baseline, and the local
@@ -465,4 +506,10 @@ export async function adultSheetPage(host) {
       render();
     }
   }
+}
+
+function copyOptions(value) {
+  const out = {};
+  for (const [key, list] of Object.entries(value || {})) out[key] = [...(list || [])];
+  return out;
 }

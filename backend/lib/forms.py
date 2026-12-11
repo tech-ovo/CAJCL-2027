@@ -16,7 +16,7 @@ WHOLE-FORM REPLACE
 
 from __future__ import annotations
 
-from . import catalog, clock, potluck, settings, stats
+from . import catalog, clock, settings, stats
 from .auth import ForbiddenError, Principal
 from .db import Tx
 
@@ -39,6 +39,28 @@ def is_locked(tx: Tx, person: dict) -> bool:
     if person.get("forms_unlocked"):
         return False
     return clock.is_past(settings.get_datetime(tx, "deadline.forms_lock"))
+
+
+def approved_lock(person: dict) -> bool:
+    """Approved by their sponsor (migration 008): their own registration is
+    then the sponsor's to change. Convention Book, Step 3."""
+    return bool(person.get("approved_at"))
+
+
+def editing_own(actor: Principal, person: dict) -> bool:
+    """The person themselves, not a sponsor, chair, or chair editing as them."""
+    return actor.person_id == person["id"] and not actor.is_impersonating
+
+
+def assert_self_may_edit(actor: Principal, person: dict) -> None:
+    if editing_own(actor, person) and approved_lock(person):
+        raise FormLocked(
+            "Your sponsor has approved your registration, so it can no longer "
+            "be changed here. Ask your sponsor if something needs to change.")
+
+
+def clean_name(value) -> str:
+    return " ".join(str(value or "").split())[:60]
 
 
 def assert_open(tx: Tx, person: dict) -> None:
@@ -73,6 +95,7 @@ def activity_sheet(tx: Tx, person: dict) -> dict:
             "id": person["id"],
             "first_name": person["first_name"],
             "last_name": person["last_name"],
+            "pronunciation": person.get("pronunciation"),
             "grade": person["grade"],
             "latin_level": person["latin_level"],
             "meal": person["meal"],
@@ -85,6 +108,8 @@ def activity_sheet(tx: Tx, person: dict) -> dict:
         "status": submission["status"] if submission else "draft",
         "submitted_at": submission["submitted_at"] if submission else None,
         "locked": is_locked(tx, person),
+        # Approved by their sponsor: read-only for them (approved_lock).
+        "approved": approved_lock(person),
         # Sent so the form can say when it closes. A delegate who does not know
         # the date has no reason to finish today.
         "deadline": due_date(tx),
@@ -101,9 +126,6 @@ def activity_sheet(tx: Tx, person: dict) -> dict:
         "catalog": catalog.for_person(
             tx, person_type="delegate", school_level=person["school_level"],
             latin_level=person["latin_level"]),
-        # The activities potluck: which activities need helpers, and this
-        # delegate's own picks with their sponsor's decision on each.
-        "potluck": potluck.sheet_view(tx, person),
         # A delegate's chapter's team entries, shown read-only so they know
         # whether their chapter is fielding a kickball team without being able
         # to sign the chapter up for one.
@@ -122,6 +144,7 @@ def adult_sheet(tx: Tx, person: dict) -> dict:
             "id": person["id"],
             "first_name": person["first_name"],
             "last_name": person["last_name"],
+            "pronunciation": person.get("pronunciation"),
             "adult_type": person["adult_type"],
             "email": person["email"],
             # Their sign-in address: shown, not editable (twofactor.py).
@@ -136,15 +159,16 @@ def adult_sheet(tx: Tx, person: dict) -> dict:
         "status": submission["status"] if submission else "draft",
         "submitted_at": submission["submitted_at"] if submission else None,
         "locked": is_locked(tx, person),
+        "approved": approved_lock(person),
         "deadline": due_date(tx),
         "selected": [r["item_id"] for r in roles],
+        "selected_options": _adult_options(tx, person["id"]),
         # The adult medical form: scan in the Drive folder, and the original.
         "paper": _paper_state(tx, person["id"]),
         "originals": _paper_state(tx, person["id"], "paper_received"),
         "catalog": catalog.for_person(
             tx, person_type="adult", school_level=person["school_level"],
             latin_knowledge=person["latin_knowledge"]),
-        "potluck": potluck.sheet_view(tx, person),
     }
 
 
@@ -159,14 +183,13 @@ def save_activity_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -
     list of messages for anything that blocks -- the test count above all.
     """
     assert_open(tx, person)
+    assert_self_may_edit(actor, person)
 
     grade = payload.get("grade")
     latin_level = payload.get("latin_level")
     meal = payload.get("meal")
-    # A chair editing AS the delegate (roster → Edit) may change them too.
-    if actor.person_id == person["id"] and not actor.is_impersonating:
-        grade, latin_level = _locked_basics(person, grade, latin_level)
     _check_delegate_basics(person["school_level"], grade, latin_level, meal)
+    names = _names_from(payload, person)
 
     item_ids = [int(i) for i in payload.get("selected", [])]
     options = {int(k): [int(v) for v in vs]
@@ -183,19 +206,14 @@ def save_activity_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -
 
     now = clock.now_iso()
     tx.run("people.update_self_delegate", (grade, latin_level, meal, now, person["id"]))
+    if names:
+        tx.run("people.update_self_names", (*names, now, person["id"]))
 
     tx.run("forms.clear_selections", (person["id"],))
     for item_id in item_ids:
         selection_id = tx.insert("forms.add_selection", (person["id"], item_id, now))
         for option_id in options.get(item_id, []):
             tx.run("forms.add_selection_option", (selection_id, option_id))
-
-    # The potluck is saved with the sheet but not replaced whole: a sponsor's
-    # decision lives in the signup row. Absent from the payload means "leave
-    # it alone", so an older page cannot wipe anybody's picks.
-    if "potluck" in payload:
-        warnings = [*warnings, *potluck.save_picks(
-            tx, actor, person, payload["potluck"] or [], now)]
 
     existing = tx.one("forms.get_submission", (person["id"], "student_activity"))
     first_time = existing is None or existing["status"] != "submitted"
@@ -213,7 +231,8 @@ def save_activity_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -
         entity_type="form", entity_id=person["id"],
         # Field NAMES only. The log says Bob updated his forms, never what Bob
         # chose -- these are minors and the log is read by many people.
-        changed_fields=["grade", "latin_level", "meal", "selections", "potluck"],
+        changed_fields=["grade", "latin_level", "meal", "selections",
+                        *(["name"] if names else [])],
     )
     stats.recompute(tx, person["school_id"], settings=settings.fee_settings(tx))
     return {"warnings": warnings}
@@ -227,6 +246,7 @@ def save_adult_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -> d
     thing, and refusing the form teaches them the site is broken.
     """
     assert_open(tx, person)
+    assert_self_may_edit(actor, person)
 
     latin_knowledge = payload.get("latin_knowledge") or "none"
     if latin_knowledge not in catalog.LATIN_RANK:
@@ -238,6 +258,12 @@ def save_adult_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -> d
     warnings = catalog.validate_selections(
         tx, item_ids, person_type="adult", school_level=person["school_level"],
         latin_knowledge=latin_knowledge)
+    options = {int(k): [int(v) for v in vs]
+               for k, vs in (payload.get("selected_options") or {}).items()
+               if int(k) in item_ids}
+    for item_id, option_ids in options.items():
+        catalog.validate_options(tx, item_id, option_ids)
+    names = _names_from(payload, person)
 
     # A sponsor's or chair's email is their sign-in address, which only the
     # Registration Chairs change (twofactor.py). It is not editable here.
@@ -250,13 +276,15 @@ def save_adult_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -> d
         latin_knowledge, payload.get("availability_note"),
         adult_type, payload.get("adult_type_other"), now, person["id"]))
 
+    if names:
+        tx.run("people.update_self_names", (*names, now, person["id"]))
+
     tx.run("forms.clear_adult_roles", (person["id"],))
+    tx.run("forms.clear_adult_role_options", (person["id"],))
     for item_id in item_ids:
         tx.run("forms.add_adult_role", (person["id"], item_id, now))
-
-    if "potluck" in payload:
-        warnings = [*warnings, *potluck.save_picks(
-            tx, actor, person, payload["potluck"] or [], now)]
+        for option_id in options.get(item_id, []):
+            tx.run("forms.add_adult_role_option", (person["id"], item_id, option_id))
 
     existing = tx.one("forms.get_submission", (person["id"], "adult_registration"))
     first_time = existing is None or existing["status"] != "submitted"
@@ -274,7 +302,8 @@ def save_adult_sheet(tx: Tx, actor: Principal, person: dict, payload: dict) -> d
         school_id=person["school_id"],
         entity_type="form", entity_id=person["id"],
         changed_fields=["meal", "cell_phone", "email", "latin_knowledge",
-                        "availability_note", "roles", "potluck"],
+                        "availability_note", "roles",
+                        *(["name"] if names else [])],
     )
     stats.recompute(tx, person["school_id"], settings=settings.fee_settings(tx))
     return {"warnings": warnings}
@@ -287,28 +316,28 @@ def _paper_state(tx: Tx, person_id: int, column: str = "received") -> dict:
     return {row["form_type"]: bool(row[column]) for row in rows}
 
 
-def _locked_basics(person: dict, grade, latin_level):
-    """A delegate's own grade and Latin level, once set, are the sponsor's.
+def _adult_options(tx: Tx, person_id: int) -> dict[int, list[int]]:
+    chosen: dict[int, list[int]] = {}
+    for row in tx.all("forms.adult_role_options_for_person", (person_id,)):
+        chosen.setdefault(row["item_id"], []).append(row["option_id"])
+    return chosen
 
-    Convention Book, Step 3: "Once a student sets their name, grade, and Latin
-    level, only the sponsor can change those details." A value not yet set (a
-    student added by a pasted roster without one) may be filled in once.
-    """
-    def same(a, b):
-        return str(a) == str(b) if a is not None and b is not None else a == b
 
-    problems = []
-    if person["grade"] is not None:
-        if grade is not None and not same(grade, person["grade"]):
-            problems.append("Your grade is set. Ask your sponsor to change it.")
-        grade = person["grade"]
-    if person["latin_level"]:
-        if latin_level and latin_level != person["latin_level"]:
-            problems.append("Your Latin level is set. Ask your sponsor to change it.")
-        latin_level = person["latin_level"]
-    if problems:
-        raise catalog.ValidationError(problems)
-    return grade, latin_level
+def _names_from(payload: dict, person: dict) -> tuple | None:
+    """First name, last name and pronunciation, when the sheet sends them.
+
+    Absent means "leave alone" (an older page, or a sponsor's form that does
+    not show them). A name may not be emptied."""
+    if "first_name" not in payload and "last_name" not in payload \
+            and "pronunciation" not in payload:
+        return None
+    first = clean_name(payload.get("first_name", person["first_name"]))
+    last = clean_name(payload.get("last_name", person["last_name"]))
+    if not first or not last:
+        raise catalog.ValidationError(["Enter your first and last name."])
+    say = " ".join(str(payload.get("pronunciation", person.get("pronunciation")) or "")
+                   .split())[:100] or None
+    return first, last, say
 
 
 def _check_delegate_basics(school_level: str, grade, latin_level, meal) -> None:

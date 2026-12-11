@@ -8,7 +8,9 @@
 
 <!-- Fonts are self-hosted subsets in fonts/. No CDN, no third-party request,
      no external point of failure. Preloaded because the masthead is the first
-     thing painted and a late swap on it is very visible. -->
+     thing painted, and `font-display: optional` in app.css draws a font only if
+     it is ready in time: no late swap, so no text jumping (layout shift). -->
+<link rel="preload" href="fonts/literata-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/literata-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/literata-italic-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -40,7 +42,7 @@
      attribute directly. That is a far smaller hole than the script one. -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self';
-  script-src 'self' 'sha256-zJhoCkFJ+lmliFye2xaVAw3k2TCEwQ1TkDcLVTBoATo=';
+  script-src 'self' 'sha256-YNABodXGTJPt1H00K8gRVhbN8zY7Ih5y1H8gGyo52wM=';
   style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob:;
   frame-src blob:;
@@ -64,6 +66,11 @@
       document.documentElement.setAttribute("data-theme", t);
     }
   } catch (e) { /* private mode; the system preference still applies */ }
+  /* Any page but the welcome page: hide the welcome snapshot below before the
+     first paint, so it is not drawn and then replaced (a big layout shift). */
+  if (location.hash.replace(/^#\/?/, "")) {
+    document.documentElement.className += " route-app";
+  }
 </script>
 </head>
 <body>

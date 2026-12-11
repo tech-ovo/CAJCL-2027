@@ -111,6 +111,11 @@ CREATE TABLE people (
   attending             INTEGER NOT NULL DEFAULT 1 CHECK (attending IN (0, 1)),
   -- Migration 007: optional "how to say your name", typed when joining.
   pronunciation         TEXT,
+  -- Migration 008: when their sponsor approved their finished registration,
+  -- and who. Set = the person can no longer change it themselves (the sponsor
+  -- can unlock it). A joiner's approval = 'approved' is set at the same time.
+  approved_at           TEXT,
+  approved_by_person_id INTEGER REFERENCES people(id),
   CHECK (person_type = 'adult'    OR adult_type IS NULL),
   CHECK (person_type = 'delegate' OR (grade IS NULL AND latin_level IS NULL)),
   CHECK (person_type = 'adult'    OR (email IS NULL AND cell_phone IS NULL AND latin_knowledge IS NULL AND availability_note IS NULL))
@@ -242,6 +247,8 @@ CREATE TABLE paper_forms (
   paper_received            INTEGER NOT NULL DEFAULT 0,
   paper_marked_by_person_id INTEGER REFERENCES people(id),
   paper_marked_at           TEXT,
+  -- Migration 008: waived by a Registration Chair; counts as received.
+  waived                    INTEGER NOT NULL DEFAULT 0 CHECK (waived IN (0, 1)),
   PRIMARY KEY (person_id, form_type)
 );
 
@@ -327,6 +334,15 @@ CREATE TABLE adult_role_selections (
   PRIMARY KEY (person_id, item_id)
 );
 CREATE INDEX idx_adult_roles_item ON adult_role_selections (item_id);
+
+-- Migration 008: the choices under an adult's role (days, indoors/outdoors,
+-- Certamen rounds), as activity_selection_options is for a delegate.
+CREATE TABLE adult_role_options (
+  person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  item_id   INTEGER NOT NULL REFERENCES catalog_items(id),
+  option_id INTEGER NOT NULL REFERENCES catalog_item_options(id),
+  PRIMARY KEY (person_id, item_id, option_id)
+);
 ```
 
 ---
@@ -770,19 +786,20 @@ CREATE TABLE potluck_activities (
 );
 CREATE UNIQUE INDEX idx_potluck_activities_name ON potluck_activities (name COLLATE NOCASE);
 
-CREATE TABLE potluck_signups (
-  person_id            INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
-  activity_id          INTEGER NOT NULL REFERENCES potluck_activities(id) ON DELETE CASCADE,
-  status               TEXT NOT NULL CHECK (status IN ('pending','approved','declined')),
-  requested_at         TEXT NOT NULL,
-  decided_at           TEXT,
-  decided_by_person_id INTEGER REFERENCES people(id),
-  PRIMARY KEY (person_id, activity_id)
+-- Migration 008: a CHAPTER signs up (its sponsor or a chapter leader), not a
+-- person. Replaces the per-person potluck_signups table.
+CREATE TABLE potluck_chapter_signups (
+  activity_id            INTEGER NOT NULL REFERENCES potluck_activities(id) ON DELETE CASCADE,
+  school_id              INTEGER NOT NULL REFERENCES schools(id),
+  signed_up_by_person_id INTEGER REFERENCES people(id),
+  signed_up_at           TEXT NOT NULL,
+  PRIMARY KEY (activity_id, school_id)
 );
-CREATE INDEX idx_potluck_signups_activity ON potluck_signups (activity_id, status);
+CREATE INDEX idx_potluck_chapter_signups_school ON potluck_chapter_signups (school_id);
 ```
 
-Redaction deletes the person's signups (`potluck.forget_person`).
+Redaction keeps the chapter's sign-up and blanks who made it
+(`potluck.forget_person`).
 
 ---
 

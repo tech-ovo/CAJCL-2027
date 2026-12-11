@@ -619,11 +619,10 @@ async function eventPage(host, eventId) {
     return el("section", { class: "form-section" },
       el("h2", {}, "Bracket"),
       el("p", {},
-        "Drawing a bracket shuffles the teams into a single-elimination "
-        + "bracket, keeps teams from one chapter apart in the first round "
-        + "where it can, and gives byes to the top seeds when the number of "
-        + "teams is not a power of two. Add a start time to schedule every game "
-        + "at once: each round starts when the last one ends."),
+        "Drawing shuffles the teams into a single-elimination bracket, keeps "
+        + "a chapter's teams apart in the first round where it can, and gives "
+        + "byes to the top seeds. Add a start time to schedule every game; "
+        + "each round starts when the last one ends."),
       errorSummary(errors.bracket),
       el("div", { class: "panel" },
         el("div", { class: "grid" },
@@ -643,11 +642,11 @@ async function eventPage(host, eventId) {
             disabled: data.teams.length < 2 || null,
             onclick: () => draw(plan()),
           }),
-          drawn ? button("Re-time the games", {
+          drawn ? button("Re-time games", {
             onclick: () => run("bracket", () => api.post(
               `/admin/athletics/events/${eventId}/bracket/times`, plan())),
           }) : null,
-          drawn ? button("Clear the bracket", {
+          drawn ? button("Clear bracket", {
             variant: "btn--quiet btn--danger",
             onclick: clearBracket,
           }) : null),
@@ -675,7 +674,7 @@ async function eventPage(host, eventId) {
   async function clearBracket() {
     const sure = await check({
       title: "Clear the bracket?",
-      body: "The bracket, every result in it and its games on the Schedule are removed. "
+      body: "The bracket, every result in it, and its games on the Schedule are removed. "
             + "Teams stay entered.",
       confirmLabel: "Clear bracket", danger: true,
     });

@@ -270,7 +270,7 @@ export async function academicsPage(host) {
           : "open to any Latin level"),
 
       el("div", { class: "btn-row" },
-        button("Print the sign-in sheet", {
+        button("Print sign-in sheet", {
           variant: "btn--primary",
           onclick: () => openPrintView(
             `/admin/academics/item/${item.id}/sheet`),

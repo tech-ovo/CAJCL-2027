@@ -17,7 +17,7 @@ These Terms of Service ("**Terms**") constitute a legally binding contract betwe
 
 ### 1.2 Incorporated Policies and Physical Agreements
 These Terms incorporate by reference:
-1. Our [**Privacy Policy**](PRIVACY_POLICY.md) (and the official CAJCL Privacy Policy linked in Convention registration materials), detailing our parental-consent-gated data practices, security safeguards, reliable backup policy, and mandatory April 12, 2027 data purge; and
+1. Our [**Privacy Policy**](PRIVACY_POLICY.md) (and the official CAJCL Privacy Policy linked in Convention registration materials), detailing our parental-consent-gated data practices, security safeguards, reliable backup policy, and mandatory May 12, 2027 data purge; and
 2. The mandatory physical, ink-signed Convention registration forms required of all attendees:
    - The **2027 CAJCL Student Waiver and Permission Form** (students only, including parental consent for online data use); and
    - The **2027 Medical Form** (all attending convention: students, sponsors, and chaperones).
@@ -113,7 +113,7 @@ The Platform's software architecture, source code, database schema, custom desig
    - Store, re-encode, strip metadata from, and transmit the file to authorized Contest Judges, Activity Chairs, Chapter Sponsors, and Convention Presidents;
    - Project, display, or announce winning entries and slogans at the live 72nd Annual CAJCL State Convention General Assemblies and Awards Ceremony; and
    - Reproduce winning entries or slogans in official non-commercial CAJCL convention programs, recap newsletters, or instructional materials.
-3. **Automatic Termination on Purge Date:** All uploaded digital contest files and Photo Contest entries stored on the Platform's Google Drive infrastructure are permanently deleted on **April 12, 2027** (or immediately if withdrawn earlier by the delegate or redacted by the Chapter Sponsor).
+3. **Automatic Termination on Purge Date:** All uploaded digital contest files and Photo Contest entries stored on the Platform's Google Drive infrastructure are permanently deleted on **May 12, 2027** (or immediately if withdrawn earlier by the delegate or redacted by the Chapter Sponsor).
 
 ### 6.3 Convention Scene Photography, Awards Ceremony Photos, and Photo Contest Rules (`#/photos`)
 1. **Permitted Convention Scene & Awards Photography:** Pursuant to California Civil Code § 3344(d) and the media release executed by parents/guardians on the physical **2027 CAJCL Student Waiver and Permission Form**, convention scene photography, peer photography for the At-Convention Photo Contest, and official photography/videography of the General Assemblies, Olympika events, and Awards Ceremony are expressly permitted.

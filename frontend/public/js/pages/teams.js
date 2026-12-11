@@ -1,4 +1,5 @@
-/* Chapter team entries — Kickball, Fugepilam, Ultimate Frisbee.
+/* Chapter team entries (the Olympika team sports) and the chapter's
+ * activities potluck sign-ups.
  *
  * A CHAPTER ENTERS THESE, NOT A DELEGATE. That distinction is the whole reason
  * this page exists separately from the activity sheet. A delegate ticking
@@ -18,6 +19,7 @@ import * as api from "../api.js";
 import { add, el, clear, button, table, field, input, select, loadingRows,
          emptyState, check, tell } from "../ui.js";
 import { hasScope } from "../main.js";
+import { whenText } from "../when.js";
 
 export async function teamsPage(host, params = []) {
   // A chair opening one chapter's teams. A sponsor leaves it null and the
@@ -26,13 +28,20 @@ export async function teamsPage(host, params = []) {
   const query = schoolId ? `?school_id=${schoolId}` : "";
 
   let data = null;
+  let potluck = null;
 
-  add(host, loadingRows(5, "Loading team entries"));
-  data = await api.get(`/sponsor/chapter-entries${query}`, { statusHost: host });
+  add(host, loadingRows(5, "Loading"));
+  [data, potluck] = await Promise.all([
+    api.get(`/sponsor/chapter-entries${query}`, { statusHost: host }),
+    api.get(`/sponsor/potluck${query}`, { statusHost: host }),
+  ]);
   render();
 
   async function reload() {
-    data = await api.get(`/sponsor/chapter-entries${query}`);
+    [data, potluck] = await Promise.all([
+      api.get(`/sponsor/chapter-entries${query}`),
+      api.get(`/sponsor/potluck${query}`),
+    ]);
     render();
   }
 
@@ -41,27 +50,28 @@ export async function teamsPage(host, params = []) {
     const entries = data.entries || [];
     const available = data.available || [];
 
+    const sports = available.map((item) => item.name);
     add(host,
-      el("h1", {}, "Chapter teams"),
-      el("p", { class: "lede" },
-        "Kickball, Fugepilam and Ultimate Frisbee are entered by the chapter, "
-        + "not by individual delegates. Say how many teams you are bringing "
-        + "and the Athletics chair can build a bracket."),
+      el("h1", {}, "Teams and potluck"),
+      hasScope("sponsor") || schoolId
+        ? el("p", {}, el("a", { href: schoolId ? `#/roster/${schoolId}` : "#/roster" },
+            "← Roster"))
+        : null,
+      el("h2", {}, "Team sports"),
+      el("p", {},
+        sports.length
+          ? `${listOf(sports)} are entered by the chapter, not by each delegate. `
+            + "Enter each team you are bringing so the Athletics Director can "
+            + "schedule it."
+          : "There are no chapter team events open at the moment."),
 
-      el("p", { class: "small muted" },
-        "Everything else — Chess, Track, tests, arts — each delegate enters on "
-        + "their own form."),
-
-      el("div", { class: "btn-row" },
-        available.length
-          ? button("Enter a team", {
+      available.length
+        ? el("div", { class: "btn-row" },
+            button("Enter team", {
               variant: "btn--primary",
               onclick: () => addEntry(available),
-            })
-          : null,
-        schoolId
-          ? el("a", { class: "btn", href: `#/roster/${schoolId}` }, "Back to roster")
-          : el("a", { class: "btn", href: "#/roster" }, "Back to roster")),
+            }))
+        : null,
 
       entries.length
         ? table([
@@ -79,11 +89,69 @@ export async function teamsPage(host, params = []) {
                 onclick: () => removeEntry(row),
               }) },
           ], entries, { caption: "Team entries for this chapter" })
-        : emptyState("No teams entered",
-            available.length
-              ? "If your chapter is bringing a kickball, Fugepilam or Ultimate "
-                + "Frisbee team, enter it here so it can be scheduled."
-              : "There are no chapter team events open at the moment."));
+        : available.length
+          ? el("p", { class: "muted" }, "No teams entered yet.")
+          : null,
+
+      potluckSection());
+  }
+
+  /* The activities potluck: tick the activities the chapter will help run.
+   * Saved as a whole list each time. */
+  function potluckSection() {
+    const activities = potluck.activities || [];
+    const chosen = new Set(potluck.selected || []);
+    const status = el("p", { class: "form-note", role: "status" });
+    const boxes = activities.map((activity) => {
+      const full = activity.spots_left === 0 && !chosen.has(activity.id);
+      const box = el("input", { type: "checkbox", value: String(activity.id),
+                                checked: chosen.has(activity.id),
+                                disabled: full || (!activity.open && !chosen.has(activity.id)) });
+      const details = [whenText(activity), activity.location].filter(Boolean).join(" · ");
+      return { box, node: el("label", { class: "choice" }, box,
+        el("span", {},
+          el("strong", {}, activity.name),
+          activity.description
+            ? el("span", { class: "choice__why" }, activity.description) : null,
+          details ? el("span", { class: "choice__why" }, details) : null,
+          full ? el("span", { class: "choice__why" }, "Full") : null)) };
+    });
+
+    return el("section", { style: "margin-top:var(--space-7)" },
+      el("h2", {}, "Activities potluck"),
+      activities.length
+        ? el("p", {}, "Tick the activities your chapter will help run at "
+                    + "convention. The Activities Chairs will contact your "
+                    + "sponsor with the details.")
+        : el("p", { class: "muted" }, "No activities are asking for help yet."),
+      ...boxes.map((b) => b.node),
+      activities.length
+        ? el("div", { class: "btn-row" },
+            button("Save potluck sign-ups", {
+              variant: "btn--primary",
+              onclick: async () => {
+                const ids = boxes.filter((b) => b.box.checked)
+                  .map((b) => Number(b.box.value));
+                try {
+                  const result = await api.put("/sponsor/potluck", {
+                    school_id: schoolId || undefined, activity_ids: ids });
+                  potluck = result;
+                  clear(status);
+                  add(status, (result.warnings || []).length
+                    ? `Saved. ${result.warnings.join(" ")}` : "Saved.");
+                } catch (error) {
+                  clear(status);
+                  add(status, error.message);
+                }
+              },
+            }),
+            status)
+        : null);
+  }
+
+  function listOf(names) {
+    if (names.length < 2) return names.join("");
+    return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
   }
 
   async function addEntry(available) {
@@ -97,15 +165,15 @@ export async function teamsPage(host, params = []) {
     const ok = await check({
       title: "Enter a chapter team",
       body: [
-        el("p", {}, "One entry per team. A chapter bringing two kickball "
-                  + "teams enters Kickball twice, as A and B."),
+        el("p", {}, "One entry per team. A chapter bringing two basketball "
+                  + "teams enters Basketball twice, as A and B."),
         field({ id: "team-item", label: "Event", control: event, wide: true }),
         field({ id: "team-label", label: "Team", control: label, wide: true,
                 help: "A, B, and so on. Shown on the bracket." }),
         field({ id: "team-notes", label: "Notes", control: notes, wide: true,
                 help: "Anything the chair should know. Optional." }),
       ],
-      confirmLabel: "Enter the team",
+      confirmLabel: "Enter team",
     });
     if (!ok) return;
 
@@ -125,8 +193,7 @@ export async function teamsPage(host, params = []) {
   async function removeEntry(row) {
     const ok = await check({
       title: `Remove ${row.item_name} team ${row.team_label}?`,
-      body: "The chapter will not be scheduled for it. You can enter it again "
-          + "at any time before the deadline.",
+      body: "You can enter it again later.",
       confirmLabel: "Remove it", danger: true,
     });
     if (!ok) return;

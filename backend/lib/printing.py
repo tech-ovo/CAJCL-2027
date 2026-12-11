@@ -369,8 +369,7 @@ def render_packet(tx: Tx, school: dict, *, only_person: int | None = None,
 
     note = (
         '<div class="screen-note"><strong>Print view.</strong> '
-        'Use your browser&rsquo;s print command, or download the PDF. '
-        'Each attendee&rsquo;s sheet starts on its own page.</div>'
+        'Each attendee&rsquo;s sheet prints on its own page.</div>'
     )
     title = (f"Packet - {school['name']}" if whole_packet
              else f"Access sheets - {school['name']}")
@@ -523,52 +522,35 @@ def _packet_sheet(tx: Tx, school: dict, person: dict, base_url: str,
   </div>
 
   <div class="warn keep">
-    <strong>This sheet is your key.</strong> Anyone holding it can sign in as
-    {_esc(person['first_name'])}. Keep it somewhere safe, and do not photograph
-    it or post it. If it is lost, ask
-    {'a convention chair' if kind == 'Sponsor' else 'your sponsor'}
-    for a new login token &mdash; the old one stops working straight away.
+    <strong>Do not give this sheet to anyone else.</strong> If you lose it,
+    {'email state@uhsjcl.org' if kind == 'Sponsor' else 'ask your sponsor'}
+    for a new login token.
   </div>
 </section>"""
 
 
 def _paper_forms_page(tx: Tx, people: list[dict]) -> str:
-    """The forms THESE people need, not all three unconditionally.
+    """The paper forms, from the `packet_paper_forms` document (editable on
+    Settings → Printed wording). `{due}` becomes the date sheets are due
+    (`deadline.forms_due`).
 
-    A chaperone reading "Student Waiver -- every delegate. Requires a parent or
-    guardian signature" has to work out that two of the three lines are not
-    about them, which is exactly the kind of reading nobody does on a form.
-    """
-    has_delegates = any(p["person_type"] == "delegate" for p in people)
-    has_adults = any(p["person_type"] != "delegate" for p in people)
-
-    # The Convention Book's names: one Medical Form for everybody, and the
-    # CAJCL Waiver for students only.
-    lines = []
-    if has_delegates:
-        lines.append("<li><strong>CAJCL Waiver</strong> &mdash; every "
-                     "student. Signed by a parent or guardian.</li>")
-    if has_delegates or has_adults:
-        lines.append("<li><strong>Medical Form</strong> &mdash; everyone "
-                     "attending: students (signed by a parent or guardian), "
-                     "sponsors and chaperones.</li>")
-
-    count = {1: "This form is", 2: "These two forms are",
-             3: "These three forms are"}.get(len(lines), "These forms are")
-
+    Only the forms THESE people need: a packet of adults alone leaves out the
+    waiver line, which a chaperone would otherwise have to work out is not
+    about them."""
+    row = tx.one("documents.get", ("packet_paper_forms",))
+    text = row["body_md"] if row else ""
+    if not any(p["person_type"] == "delegate" for p in people):
+        text = "\n".join(line for line in text.splitlines()
+                         if "CAJCL Waiver" not in line)
+    due = settings.get_datetime(tx, "deadline.forms_due")
+    body = _markdown_ish(text).replace(
+        "{due}", _esc(clock.render_local(due, with_time=False)) if due else "the due date")
     return f"""
 <section class="sheet">
   <div class="label rail">{_esc(convention_dates(tx))}</div>
   <h1>Required paper forms</h1>
   <hr class="rule">
-  <p>{count} <strong>not</strong> completed online. Print them, sign them by
-  hand, and return them to your sponsor.</p>
-  <ul>{''.join(lines)}</ul>
-  <p>Your sponsor scans {'them' if len(lines) > 1 else 'it'} into your
-  chapter&rsquo;s private Google Drive folder and mails the signed paper with
-  the chapter&rsquo;s check. The scans are deleted after the convention.</p>
-  <p>Legibility and signatures are checked at Friday check-in, so write clearly
-  and do not leave a field blank.</p>
+  {body}
 </section>"""
 
 
@@ -625,18 +607,17 @@ def render_join_sheet(tx: Tx, school: dict,
   </div>
 
   <div class="warn keep">
-    <strong>Paper forms first.</strong> Your sponsor gives out this code only
-    after your signed paper forms are turned in: the CAJCL Waiver and the
-    Medical Form for a student, the Medical Form for an adult. They are never
-    completed online.
+    <strong>Forms first.</strong> You get this code after giving your sponsor
+    your signed forms: the CAJCL Waiver and the Medical Form for a student, the
+    Medical Form for an adult.
   </div>
 </section>"""
     # THE CONSENT GATE (2027 Convention Book): no student data before a
     # parent has signed. The sponsor enforces it by when they hand this out.
     note = (
         '<div class="screen-note"><strong>Print view.</strong> '
-        'Every copy is the same. Give one to a student only after their '
-        'signed waiver and medical form are in your hands.</div>'
+        'Every copy is the same. Give one to each person once their signed '
+        'forms are in.</div>'
     )
     return _document(f"Join sheet - {school['name']}", note + sheet, _footer(tx))
 
@@ -754,9 +735,8 @@ def render_signin_sheet(tx: Tx, item: dict, people: list[dict]) -> str:
     </div>
   </div>
 
-  <p class="small">Tick each delegate as they arrive. A name not on this list
-  is not entered &mdash; send them to the registration desk rather than turning
-  them away, because a sponsor may have added them today.</p>
+  <p class="small">Tick each delegate as they arrive. Send anyone not on this
+  list to the registration desk.</p>
 
   <table class="grid">
     <thead>
@@ -770,8 +750,7 @@ def render_signin_sheet(tx: Tx, item: dict, people: list[dict]) -> str:
   &nbsp;&nbsp; Started _________ &nbsp;&nbsp; Collected _________</p>
 </section>"""
 
-    note = ('<div class="screen-note"><strong>Print view.</strong> '
-            'Use your browser&rsquo;s print command.</div>')
+    note = '<div class="screen-note"><strong>Print view.</strong></div>'
     return _document(f"{item['name']} - sign-in sheet", note + body, _footer(tx))
 
 
@@ -836,8 +815,7 @@ def render_invoice(tx: Tx, school: dict) -> str:
         n = ctx["counts"]["delegates_cancelled_paid"]
         cancelled_note = (
             f'<p class="label">Includes {n} attendee{"" if n == 1 else "s"} who '
-            f'withdrew after payment was received. There are no refunds, so they '
-            f'remain on this invoice.</p>')
+            f'withdrew after the chapter paid. There are no refunds.</p>')
 
     body = f"""
 <div class="label rail">{_esc(convention_dates(tx))}</div>

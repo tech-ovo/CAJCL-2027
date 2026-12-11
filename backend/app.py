@@ -97,6 +97,12 @@ fat_image = (
     scaledown_window=300,
     timeout=60,
 )
+# ONE CONTAINER ANSWERS SEVERAL REQUESTS AT ONCE. Without this, every request
+# that arrived while another was in flight started a second container -- a
+# cold start of several seconds -- and a page that makes three calls on load
+# could start three. FastAPI runs each endpoint on its own thread, and the
+# database keeps one connection per thread (lib/db.py), so this is safe.
+@modal.concurrent(max_inputs=16)
 @modal.asgi_app()
 def web():
     import sys
@@ -292,6 +298,10 @@ def inspect_secret() -> str:
             totals = certamen_db.chapter_totals()
             # The write path too, as person 0 (nobody), removed straight after.
             if question:
+                # Checking an answer reads the question back WITH its answers:
+                # the read that failed in December 2026 (column misnamed).
+                if not certamen_db.question(question["id"]):
+                    raise RuntimeError("a question could not be read back by id")
                 certamen_db.record(0, 0, question["id"], True, "2000-01-01T00:00:00Z")
                 certamen_db.my_score(0)
                 certamen_db.forget_person(0)

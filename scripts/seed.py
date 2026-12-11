@@ -725,9 +725,8 @@ class Seeder:
                      entity_type="photo_category", entity_id=plush_id, ts=days_ago(1))
 
     def _seed_potluck(self, uni: int, days_ago) -> None:
-        """Three activities that need helpers, one on the schedule, and two
-        offers: an adult's (approved at once) and a delegate's (waiting on the
-        sponsor, so the roster's potluck panel has something in it)."""
+        """Three activities that need help, two on the schedule, and University
+        signed up for two of them by its sponsor."""
         with self.db.tx() as tx:
             now = days_ago(2)
             made = {}
@@ -751,20 +750,15 @@ class Seeder:
                          entity_type="potluck_activity", entity_id=made[name], ts=now)
 
             rows = [r for r in tx.all("roster.list", (uni,)) if r["status"] == "active"
-                    and r["approval"] == "approved"]
-            adult = next((r for r in rows if r["person_type"] == "adult"), None)
-            delegate = next((r for r in rows if r["person_type"] == "delegate"), None)
-            if adult:
-                tx.run("potluck.signup_add", (adult["id"], made["Registration desk"],
-                                              "approved", now, now, adult["id"]))
-            if delegate:
-                tx.run("potluck.signup_add", (delegate["id"], made["Face painting"],
-                                              "pending", now, None, None))
-                tx.audit("potluck.update",
-                         f"{delegate['first_name']} {delegate['last_name']}'s "
-                         f"activities potluck picks were saved by themselves (1 chosen).",
-                         school_id=uni, entity_type="person", entity_id=delegate["id"],
-                         changed_fields=["potluck"], ts=now)
+                    and r["adult_type"] == "sponsor"]
+            sponsor = rows[0]["id"] if rows else None
+            for name in ("Registration desk", "Face painting"):
+                tx.run("potluck.signup_add", (made[name], uni, sponsor, now))
+            tx.audit("potluck.update",
+                     "The sponsor saved the chapter's activities potluck sign-ups "
+                     "(Face painting, Registration desk).",
+                     actor_person_id=sponsor, school_id=uni, entity_type="school",
+                     entity_id=uni, changed_fields=["potluck"], ts=now)
 
     def _seed_olympika(self, days_ago) -> None:
         """The master schedule, and Olympika part-way through its preparation.

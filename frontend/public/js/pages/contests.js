@@ -44,8 +44,8 @@ function deadlineLine(data) {
   const when = localDate(data.deadline, { withTime: true });
   return el("p", { class: data.closed ? "form-note form-note--unsaved" : "form-note" },
     data.closed
-      ? `Entries closed on ${when}. Nothing can be submitted, changed or withdrawn.`
-      : `Due by ${when}, California time. You can replace or withdraw an entry until then.`);
+      ? `Entries closed on ${when}. Nothing can be submitted, changed, or withdrawn.`
+      : `Due by ${when}. You can replace or withdraw an entry until then.`);
 }
 
 function rulesBlock(contest) {
@@ -164,7 +164,7 @@ export async function contestsPage(host) {
     add(host,
       el("h1", {}, "Pre-convention contests"),
       el("p", { class: "lede" },
-        "Digital art, a modern myth, a poem and two slogans, submitted here "
+        "Digital art, a modern myth, a poem, and two slogans, submitted here "
         + "before convention. Judges see your work without your name or your "
         + "chapter."),
       deadlineLine(data));
@@ -187,8 +187,7 @@ export async function contestsPage(host) {
       el("p", { class: "small muted" },
         contest.division
           ? `Your division: ${contest.division}.`
-          : contest.division_problem,
-        contest.must_attend ? " You must attend convention to win." : ""),
+          : contest.division_problem),
       rulesBlock(contest),
       contestDeadline(contest));
 
@@ -469,7 +468,7 @@ export async function chapterContestsPage(host, params = []) {
     return el("div", { class: "panel" },
       errorSummary(errors),
       field({ id: "portfolio-link", label: "Link",
-              help: "Google Docs, Slides, Drive or Photos, shared so that anyone "
+              help: "Google Docs, Slides, Drive, or Photos, shared so that anyone "
                 + "with the link can view it.",
               required: true, control: link, wide: true }),
       boxes.length ? el("fieldset", {},
@@ -665,6 +664,6 @@ export async function contestSubmissionsPage(host) {
             { key: "updated_at", label: "Submitted",
               render: (row) => localDate(row.updated_at, { withTime: true }) },
           ], rows, { caption: "Pre-convention contest submissions" })
-        : emptyState("Nothing matches", "Try a different contest, chapter or search."));
+        : emptyState("Nothing matches", "Try a different contest, chapter, or search."));
   }
 }

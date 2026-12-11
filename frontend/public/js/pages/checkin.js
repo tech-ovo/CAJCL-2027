@@ -258,7 +258,7 @@ export async function checkinPage(host) {
           })),
         added.length ? codeList() : null,
         el("div", { class: "checkin__extras" },
-          button("Add a delegate", {
+          button("Add delegate", {
             variant: "btn--small btn--quiet",
             onclick: () => show(addView()),
           })));
@@ -286,14 +286,14 @@ export async function checkinPage(host) {
             onclick: () => show(deskView()),
           })),
         el("div", { class: "checkin__extras" },
-          button("Add a delegate", {
+          button("Add delegate", {
             variant: "btn--small btn--quiet",
             onclick: () => show(addView()),
           }),
           // Closes FIRST, then navigates. Left open, the dialog kept its modal
           // backdrop over the roster underneath, which rendered perfectly and
           // could not be touched.
-          button("Open the roster", {
+          button("Open roster", {
             variant: "btn--small btn--quiet",
             onclick: () => {
               dialog.close();

@@ -15,7 +15,7 @@ Updated December 7, 2026.
 | Feb 13–26 | Substitutions | Built: remove, then add; substitutes marked; last day Feb 26. |
 | Mar 6 / Mar 13 | Pre-convention contests; Digital Scrapbook (Mar 13, 10 AM) | Built, with a deadline per contest. Files go to the convention's Drive folder. |
 | Mar 12–13 | Convention | Check-in, Olympika, potluck, photo contest, schedule built. Still to build: name tags with volunteer assignments, event sign-ups (Open Certamen, Pandora's Box, That's Entertainment), live brackets, Graphic Arts voting, the phone view. Awards and scoring wait on the Awards Chair. |
-| Apr 12, 2027 | **Delete personal information** | Built: Settings → Retention (preview, confirm, archive, "See you next year"); daily reminder to the Presidents from a week before. |
+| May 12, 2027 | **Delete personal information** | Built: Settings → Retention (preview, confirm, archive, "See you next year"); daily reminder to the Presidents from a week before. |
 | All year | Nightly backups to Drive, kept 10 days | Built (`lib/backup.py`); restore drill in `docs/RUNBOOK.md`. |
 
 ## Not doing

@@ -49,8 +49,7 @@ export function joinCodePanel({ school, reload, print, forChair = false,
     return el("section", { class: "panel", style: `margin-bottom:${margin}` },
       el("p", { class: "label label--ink" }, "Join code"),
       el("p", { class: "muted" },
-        "This chapter has no join code yet. Make one and students can register "
-        + "themselves, without you pasting a roster first."),
+        "This chapter has no join code yet."),
       el("div", { class: "btn-row" },
         button("Make join code", {
           variant: "btn--primary",
@@ -61,9 +60,8 @@ export function joinCodePanel({ school, reload, print, forChair = false,
   // The two readers are told the same thing from where they stand. A chair is
   // not the one who approves, so "waiting for you" was wrong for them.
   const where = forChair
-    ? "They show up on the chapter's roster as waiting for the sponsor, who "
-      + "approves them."
-    : "They show up below, under Waiting for approval, until you approve them.";
+    ? "They appear on the chapter's roster under Waiting for approval."
+    : "They appear below, under Waiting for approval.";
   const approver = forChair ? "the sponsor approves them" : "you approve them";
 
   return el("section", { class: "panel", style: `margin-bottom:${margin}` },
@@ -77,23 +75,19 @@ export function joinCodePanel({ school, reload, print, forChair = false,
     el("p", { class: "small muted" },
       forChair
         ? "Send this code to the sponsor, or print the handout for them. "
-        : "Print one handout for every student who might come. ",
-      "Students go to the site, choose ",
-      el("span", { class: "term" }, "Join your chapter"),
-      ", type this code with their name, grade and Latin level, and are given "
-      + "their own login token. ", where),
-    el("p", { class: "small muted" },
-      "They can fill in all of their forms straight away, without waiting for "
-      + `approval. Until ${approver} they are marked preliminary and are left `
-      + "out of the invoice and every total."),
+        : "Give a handout to each person once their signed forms are in. ",
+      "They choose ", el("span", { class: "term" }, "Join"),
+      " on the site, type this code, and get their own login token. ", where,
+      ` Once their sheet is finished, ${approver}; until then they are not on `
+      + "the invoice."),
     open
       ? null
       : el("p", { class: "small" },
           "Joining is closed. The code is kept but admits no one until "
           + (forChair ? "it is" : "you") + " reopened."),
     el("div", { class: "btn-row" },
-      button("Print the join sheet", { variant: "btn--primary", onclick: print }),
-      button("Copy the code", {
+      button("Print join sheet", { variant: "btn--primary", onclick: print }),
+      button("Copy code", {
         onclick: async () => {
           clear(status);
           try {

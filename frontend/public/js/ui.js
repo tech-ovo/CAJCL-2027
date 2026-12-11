@@ -338,7 +338,7 @@ export function loadingRows(count = 5, what = "Loading") {
 
 /* --------------------------------------------------------------------------
  * A very small Markdown subset, matching the one the printed documents use.
- * Escapes first, then allows bold and lists. Deliberately not a library.
+ * Escapes first, then allows bold, links and lists. Deliberately not a library.
  * ----------------------------------------------------------------------- */
 
 export function renderMarkdown(text) {
@@ -359,13 +359,22 @@ export function renderMarkdown(text) {
 }
 
 function inline(text) {
+  // **bold** and [a link](https://… or #/page). Any other link target is left
+  // as plain text, so nothing written here can become a javascript: link.
   const parts = [];
   let index = 0;
-  const pattern = /\*\*(.+?)\*\*/g;
+  const pattern = /\*\*(.+?)\*\*|\[([^\]]+)\]\(((?:https?:\/\/|#\/)[^)\s]*)\)/g;
   let match;
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > index) parts.push(text.slice(index, match.index));
-    parts.push(el("strong", {}, match[1]));
+    if (match[1] !== undefined) {
+      parts.push(el("strong", {}, match[1]));
+    } else {
+      const external = match[3].startsWith("http");
+      parts.push(el("a", { href: match[3],
+                           target: external ? "_blank" : null,
+                           rel: external ? "noopener noreferrer" : null }, match[2]));
+    }
     index = match.index + match[0].length;
   }
   if (index < text.length) parts.push(text.slice(index));
@@ -378,14 +387,15 @@ function inline(text) {
 
 /**
  * A sortable, responsive table. `columns` is
- *   { key, label, num?, render?, sortable? }
+ *   { key, label, num?, center?, render?, sortable? }
  * `rowId(row)` puts a `data-id` on each row, for a page that has to find one.
  * Every cell carries data-label so the mobile row-group layout can name it.
  */
 export function table(columns, rows, { sort, onSort, rowClass, rowId, caption,
                                        scroll } = {}) {
   const head = el("tr", {}, ...columns.map((column) => {
-    const th = el("th", { class: column.num ? "num" : null, scope: "col" });
+    const th = el("th", { class: column.num ? "num" : column.center ? "center" : null,
+                          scope: "col" });
     if (column.sortable && onSort) {
       const active = sort && sort.key === column.key;
       th.setAttribute("aria-sort", active
@@ -405,7 +415,7 @@ export function table(columns, rows, { sort, onSort, rowClass, rowId, caption,
     el("tr", { class: rowClass ? rowClass(row) : null,
                "data-id": rowId ? rowId(row) : null },
       ...columns.map((column) => el("td", {
-        class: column.num ? "num" : null,
+        class: column.num ? "num" : column.center ? "center" : null,
         "data-label": column.label,
       }, column.render ? column.render(row) : row[column.key]))
     )));

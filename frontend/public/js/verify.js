@@ -107,7 +107,7 @@ export function verifyStep(host, info, onSignedIn) {
     });
 
     const emailInput = input({ type: "email", autocomplete: "email" });
-    const emailSubmit = button("Send the code", { variant: "btn--primary", type: "submit" });
+    const emailSubmit = button("Send code", { variant: "btn--primary", type: "submit" });
     const emailForm = el("form", {
       novalidate: true,
       onsubmit: async (event) => {
@@ -155,7 +155,7 @@ export function verifyStep(host, info, onSignedIn) {
       changing ? null : el("div", { class: "btn-row" },
         resend,
         info.can_change_email
-          ? button("Use a different email", {
+          ? button("Use another email", {
               onclick: () => { changing = true; error = null; notice = null; render(); },
             })
           : null),

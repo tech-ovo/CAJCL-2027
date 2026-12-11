@@ -75,7 +75,7 @@ jobs:
     if: ${{ !cancelled() && needs.migrate-and-deploy-api.result != 'failure' }}
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_again.outputs.page_url || steps.deploy_last.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -120,6 +120,13 @@ jobs:
           npm ci
           npm run build
 
+      # Speed: the site's ~50 modules become one minified, content-hashed
+      # bundle, and tokens.css + app.css one minified stylesheet inlined in
+      # index.html. Uses the esbuild that came with the arena's npm ci. The
+      # source in the repository is untouched (this checkout is thrown away).
+      - name: Bundle the JavaScript and CSS
+        run: python scripts/build_assets.py
+
       # What the public sees is decided by the database (Settings -> Site):
       # Coming soon / See you next year put the landing page at / and the full
       # site at /_admin/; Open puts the full site at /. FAILS if it cannot read
@@ -134,5 +141,20 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # GitHub sometimes cannot find the artifact it was handed a moment ago
+      # ("Fetching artifact metadata failed", Deploys #84 and #87). It is
+      # always gone a minute later, so wait and try twice more.
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+      - id: deploy_again
+        if: steps.deploy.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure' && steps.deploy_again.outcome == 'failure'
+        run: sleep 120
+      - id: deploy_last
+        if: steps.deploy.outcome == 'failure' && steps.deploy_again.outcome == 'failure'
         uses: actions/deploy-pages@v4

@@ -44,13 +44,13 @@ SELECT
   -- chair chasing somebody who cannot act. The paper is still required.
   SUM(CASE WHEN p.approval = 'approved' AND p.person_type = 'delegate' AND p.status = 'active'
             AND (fs.status = 'submitted' OR p.activity_sheet_waived = 1)
-            AND pf_w.received = 1
-            AND pf_m.received = 1
+            AND (pf_w.received = 1 OR pf_w.waived = 1)
+            AND (pf_m.received = 1 OR pf_m.waived = 1)
            THEN 1 ELSE 0 END) AS delegates_complete,
 
   SUM(CASE WHEN p.approval = 'approved' AND p.person_type = 'adult' AND p.status = 'active'
             AND (fs.status = 'submitted' OR p.adult_type = 'scl')
-            AND pf_a.received = 1
+            AND (pf_a.received = 1 OR pf_a.waived = 1)
            THEN 1 ELSE 0 END) AS adults_complete,
 
   -- Meals, for the caterer, and adult kinds, for the chairs. Counted here

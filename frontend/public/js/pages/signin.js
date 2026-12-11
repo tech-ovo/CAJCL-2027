@@ -36,6 +36,11 @@ export async function finishSignIn(host, result) {
 export const PRESIDENTS_TOKEN = "DELPRESIDENTS";
 
 export async function signInPage(host) {
+  // Already signed in: never show this page; go to their own page instead.
+  if (state.me) {
+    location.replace(landingFor(state.me));
+    return;
+  }
   let error = null;
 
   function render() {
@@ -114,9 +119,8 @@ export async function signInPage(host) {
         el("p", { class: "field__label label label--ink" }, "Your login token"),
         codeInput,
         el("p", { class: "field__help" },
-          "On your registration sheet, or shown once when you joined your "
-          + "chapter. Case does not matter, and you can paste the whole thing "
-          + "into the first box.")),
+          "On your registration sheet, or shown once when you joined. You can "
+          + "paste it into the first box.")),
       el("div", { class: "btn-row" }, submit),
       status,
     );
@@ -140,8 +144,7 @@ export async function signInPage(host) {
         el("div", { class: "rail__item" },
           el("p", { class: "label label--ink" }, "Lost your login token?"),
           el("p", { class: "small muted" },
-            "Your sponsor can issue a new one. The old one stops working the "
-            + "moment they do."))),
+            "Ask your sponsor for a new one."))),
       el("div", {},
         el("h1", {}, "Sign in"),
         el("p", { class: "lede" },
@@ -169,8 +172,7 @@ export async function signInPage(host) {
           + "or ask your school to allow it, so the code is not filtered out."),
         el("hr", { class: "hair" }),
         el("p", { class: "small muted" },
-          "Using a shared computer? Sign out when you are finished. The button "
-          + "is in the bar at the top of every page."))));
+          "Using a shared computer? Sign out when you are finished."))));
   }
 
   render();
@@ -211,7 +213,7 @@ export async function presidentPage(host) {
       error ? errorSummary([error]) : null,
       el("div", { class: "btn-row" }, send,
         el("a", { class: "btn btn--quiet", href: "#/sign-in" },
-          "Sign in with a login token"))));
+          "Sign in with login token"))));
   }
   render();
 }

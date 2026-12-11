@@ -10,6 +10,7 @@
 import * as api from "./api.js";
 import { add, el, clear, field, input, button, errorSummary, table,
          localDate } from "./ui.js";
+import { showAnnouncements } from "./main.js";
 
 export async function announcementsPanel(host) {
   const box = el("div");
@@ -30,6 +31,8 @@ export async function announcementsPanel(host) {
     let existing = { announcements: [] };
     try {
       existing = await api.get("/admin/announcements");
+      // After publishing or taking one down, this page's own banners match.
+      if (message) showAnnouncements(existing.announcements);
     } catch (error) {
       errors = [error.message];
     }
@@ -75,13 +78,12 @@ export async function announcementsPanel(host) {
             },
           }))),
       el("p", { class: "small muted", style: "margin-top:var(--space-4)" },
-        "If the server is down entirely, edit ",
+        "If the server is down, edit ",
         el("a", {
           href: "https://github.com/tech-ovo/CAJCL-2027/edit/main/frontend/public/announcement.json",
           target: "_blank", rel: "noreferrer",
         }, "announcement.json"),
-        " on GitHub and commit it. It is part of the site itself, so it shows "
-        + "even with nothing running behind it."));
+        " on GitHub and commit it."));
 
     if (existing.announcements.length) {
       add(box, el("h2", {}, "Recent announcements"),

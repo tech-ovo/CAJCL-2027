@@ -43,8 +43,7 @@ export async function auditPage(host) {
     add(host, 
       el("h1", {}, "Activity log"),
       el("p", { class: "lede" },
-        "Everything that has changed, newest first. Entries are never edited " +
-        "or deleted — the database refuses both."),
+        "Everything that has changed, newest first."),
 
       entries.length
         ? table([
@@ -91,12 +90,8 @@ export async function auditPage(host) {
         el("summary", {}, el("span", { class: "label label--ink" },
                              "Recent sign-in attempts")),
         el("p", { class: "small muted" },
-          "Kept for seven days, then deleted. Addresses are stored as a "
-          + "one-way hash, keyed with a secret that is not in the database, "
-          + "and shown here as the first twelve characters of it — enough to "
-          + "tell two places apart, and not enough to say where either is. "
-          + "Nothing here, including this site, can turn one back into an "
-          + "address."),
+          "Kept for seven days. Network addresses are scrambled: the code "
+          + "shown tells two places apart but not where either is."),
         logins.length
           ? table([
               { key: "attempted_at", label: "When",

@@ -110,6 +110,25 @@ def execute(sql: str, params: tuple = ()) -> int:
     return _run(sql, params).rowcount
 
 
+def _repair_bank(conn) -> None:
+    """Bring a bank imported by hand up to the shape this module reads.
+
+    The live bank was loaded with Turso's CSV import, which named the answers
+    column `answers_(json)`, left out power_mark_index, and made no index on
+    id. Every answer then failed ("no such column: answers"), and looking a
+    question up by id read all ~370,000 rows. Each step checks first, so this
+    costs one PRAGMA on a bank that is already right."""
+    columns = {row[1] for row in conn.execute(
+        "PRAGMA table_info(certamen_questions)").fetchall()}
+    if "answers" not in columns and "answers_(json)" in columns:
+        conn.execute('ALTER TABLE certamen_questions '
+                     'RENAME COLUMN "answers_(json)" TO answers')
+    if "power_mark_index" not in columns:
+        conn.execute("ALTER TABLE certamen_questions ADD COLUMN power_mark_index INTEGER")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_certamen_questions_id "
+                 "ON certamen_questions (id)")
+
+
 def init_schema():
     global _schema_initialized
     if _schema_initialized:
@@ -129,6 +148,7 @@ def init_schema():
                 source TEXT,
                 power_mark_index INTEGER
             )""")
+        _repair_bank(conn)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS arena_scores (
                 person_id INTEGER PRIMARY KEY,

@@ -104,7 +104,7 @@ export async function importPage(host, params = []) {
           el("h1", {}, "Paste your roster"),
           el("p", { class: "lede" },
             "One name per line. Paste straight from a spreadsheet, a document, " +
-            "or an email — tabs, commas, bullets and numbering are all handled."),
+            "or an email — tabs, commas, bullets, and numbering are all handled."),
 
           errors.length ? errorSummary(errors) : null,
 
@@ -342,14 +342,12 @@ export async function importPage(host, params = []) {
           ? el("div", { class: "banner banner--info",
                         style: "margin:1.5rem 0" },
               el("span", { class: "banner__label" }, "Print now"),
-              el("span", {}, "This is the only time these codes can be "
-                           + "printed. Nothing can recover them afterwards — "
-                           + "you would have to issue new ones."))
+              el("span", {}, "Print them now: they cannot be shown again."))
           : null,
 
         el("div", { class: "btn-row" },
           issued.length
-            ? button("Print the sheets", {
+            ? button("Print sheets", {
                 variant: "btn--primary",
                 onclick: () => openPrintView("/sponsor/packet", {
                   school_id: schoolId || undefined,

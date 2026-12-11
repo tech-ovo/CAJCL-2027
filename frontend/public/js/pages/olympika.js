@@ -92,9 +92,8 @@ export async function olympikaPage(host) {
     add(host,
       el("h1", {}, "Olympika"),
       el("p", { class: "lede" },
-        "The athletic events. Sign up for the ones you want to take part in; "
-        + "once the heats are set, your time and place appear here. The full "
-        + "program is on the Schedule page."),
+        "Sign up for the events you want to enter. Your heat and time appear "
+        + "here once they are set."),
       el("p", { class: "form-note" },
         "Signing up is not binding. If you change your mind, withdraw here "
         + "so someone else can have your place."));
@@ -105,7 +104,7 @@ export async function olympikaPage(host) {
     }
     if (!data.events.length) {
       add(host, emptyState("No events yet",
-        "The Athletics Director has not set up Olympika. Check back at convention."));
+        "Check back later."));
       return;
     }
     for (const event of data.events) add(host, section(event));
@@ -162,10 +161,10 @@ export async function olympikaPage(host) {
           event.entry.seed ? ` (seed ${event.entry.seed})` : "", "."),
         gamesTable(event.entry.games),
         renaming === event.id ? renameForm(event) : el("div", { class: "btn-row" },
-          button("Rename the team", {
+          button("Rename team", {
             onclick: () => { renaming = event.id; errors[event.id] = null; render(); },
           }),
-          button("Withdraw the team", {
+          button("Withdraw team", {
             variant: "btn--quiet btn--danger",
             onclick: () => withdraw(event, "Withdraw your team?",
                                     "The team leaves " + event.name + ". Once the bracket "
@@ -181,7 +180,7 @@ export async function olympikaPage(host) {
         + "you become its captain. Your teammates do not need to sign up."),
       field({ id: `team-name-${event.id}`, label: "Team name", control: name, wide: true }),
       el("div", { class: "btn-row" },
-        button("Sign up a team", {
+        button("Sign up team", {
           variant: "btn--primary",
           onclick: () => act(event, () => api.post(`/me/olympika/${event.id}`,
                                                    { team_name: name.value })),

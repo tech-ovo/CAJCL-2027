@@ -194,8 +194,7 @@ export async function photosPage(host) {
     }
     if (!data.categories.length) {
       add(host, emptyState("No categories yet",
-        "The Activities chair has not set up the photo contest. Check back "
-        + "at convention."));
+        "Check back at convention."));
       return;
     }
     for (const category of data.categories) add(host, section(category));
@@ -450,7 +449,7 @@ function photosTab(host, data) {
     add(results, el("p", { class: "small muted" },
       `Showing ${rows.length} of ${data.entries.length}.`));
     if (!rows.length) {
-      add(results, emptyState("Nothing matches", "Try a different category, chapter or search."));
+      add(results, emptyState("Nothing matches", "Try a different category, chapter, or search."));
       return;
     }
     for (const category of data.categories) {

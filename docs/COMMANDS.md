@@ -88,11 +88,11 @@ chair sign-in codes appear in the first window.
 
 ```
 python scripts/render_samples.py
-python scripts/list_text.py
 ```
 
-`render_samples.py` writes PDFs to `samples\`. `list_text.py` overwrites
-`docs\TEXT.md`.
+`render_samples.py` writes every PDF and the welcome email to `samples\`.
+`docs\TEXT.md` is their wording, written out by hand; update it when the
+wording changes.
 
 ## Python packages, once
 

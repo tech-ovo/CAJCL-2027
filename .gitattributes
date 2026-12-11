@@ -1,0 +1,24 @@
+# Every text file is stored and checked out with LF line endings, on every
+# machine. Without this, Git on Windows (core.autocrlf=true) warns "LF will be
+# replaced by CRLF" for each new file. GitHub Actions runs on Linux and always
+# saw LF; this only makes local checkouts match it.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary: never touched.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.db binary
+*.gz binary
+*.zip binary

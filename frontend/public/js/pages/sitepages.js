@@ -106,17 +106,16 @@ export async function sitePagesPage(host) {
     return el("section", { class: "panel", style: "margin-bottom:var(--space-5)" },
       el("h2", {}, "Publish"),
       el("p", {},
-        "Reads every Doc again (pictures included) and rebuilds the site. Do "
-        + "this after editing a Doc, or after adding, hiding or removing a "
-        + "page. Reading a Doc takes a few seconds, more with pictures. The "
-        + "change reaches the site a few minutes after that."),
+        "Reads every Doc again and rebuilds the site. Do this after editing, "
+        + "adding, hiding, or removing a page. The change is live a few "
+        + "minutes later."),
       waiting
         ? el("p", { class: "small muted" },
             `${waiting} ${waiting === 1 ? "page has" : "pages have"} not been `
             + "published yet.")
         : null,
       el("div", { class: "btn-row" },
-        button("Publish the site", {
+        button("Publish site", {
           variant: "btn--primary", onclick: publish,
           disabled: progress ? true : null })),
       progress ? el("p", { role: "status", class: "small" }, progress) : null,
@@ -235,7 +234,7 @@ export async function sitePagesPage(host) {
                 help: current
                   ? "Changing this breaks any link to the old address."
                   : "Leave empty to make it from the title. Lower-case letters, "
-                    + "numbers and hyphens: the page will be at /p/this-name.html.",
+                    + "numbers, and hyphens: the page will be at /p/this-name.html.",
                 control: slug, wide: true }),
         el("label", { class: "choice" }, inNav,
           el("span", {},

@@ -99,7 +99,11 @@ function verify(request) {
   var material = String(request.ts) + '.' + String(request.op) + '.' +
                  String(request.folderId || '') + '.' + String(request.name || '') + '.' +
                  String(request.fileId || '');
-  var computed = Utilities.computeHmacSha256Signature(material, key);
+  // UTF-8 explicitly, as Python's str.encode() does. Without the charset the
+  // signature of any name with a non-ASCII character (the em dash in "17 —
+  // University High School [HS] — Irvine") never matched: "signature rejected".
+  var computed = Utilities.computeHmacSha256Signature(material, key,
+                                                      Utilities.Charset.UTF_8);
 
   var hex = computed.map(function (byte) {
     return ('0' + (byte & 0xFF).toString(16)).slice(-2);

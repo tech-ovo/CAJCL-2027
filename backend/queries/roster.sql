@@ -34,7 +34,15 @@ SELECT p.id, p.first_name, p.middle_name, p.last_name, p.suffix,
        COALESCE(pf_w.paper_received, 0) AS waiver_paper,
        COALESCE(pf_m.paper_received, 0) AS medical_paper,
        p.attending,
-       p.pronunciation,
+       p.pronunciation, p.approved_at,
+       -- Signed in at least once (their own session, not a chair's): the
+       -- roster's "In progress" for a sheet not yet submitted. Through
+       -- idx_sessions_person.
+       EXISTS (SELECT 1 FROM sessions se
+               WHERE se.person_id = p.id
+                 AND se.impersonator_person_id IS NULL) AS has_signed_in,
+       COALESCE(pf_w.waived, 0) AS waiver_waived,
+       COALESCE(pf_m.waived, 0) AS medical_waived,
        EXISTS (SELECT 1 FROM person_roles pr
                JOIN roles r ON r.id = pr.role_id
                WHERE pr.person_id = p.id AND r.key = 'chapter_leader') AS is_chapter_leader,

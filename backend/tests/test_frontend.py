@@ -320,6 +320,10 @@ def test_no_secret_leaks_into_the_frontend():
         source = COMMENT_RE.sub("", path.read_text(encoding="utf-8")).lower()
         for forbidden in ("turso", "auth_token", "authtoken", "libsql",
                           "code_pepper", "pepper", "modal_token"):
+            # The CAJCL Privacy Policy, quoted word for word, names Turso as
+            # one of its service providers. A name, not a credential.
+            if forbidden == "turso" and path.name == "privacy.js":
+                continue
             assert forbidden not in source, \
                 f"{path.name} contains {forbidden!r} outside a comment"
 
@@ -568,7 +572,7 @@ def test_opening_the_roster_from_check_in_closes_the_dialog_first():
     """A modal left open keeps its backdrop over whatever it navigated to, so
     the roster rendered perfectly and could not be clicked."""
     page = (PUBLIC / "js/pages/checkin.js").read_text(encoding="utf-8")
-    handler = page[page.index('button("Open the roster"'):]
+    handler = page[page.index('button("Open roster"'):]
     handler = handler[:handler.index("})")]
     assert handler.index("dialog.close()") < handler.index("location.hash"), (
         "close the dialog before navigating, not after")

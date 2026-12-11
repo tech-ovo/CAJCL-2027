@@ -23,12 +23,12 @@ Irvine, March 12–13, 2027
   chapter's check, and the sponsor also uploads a scan of each to the
   chapter's private Google Drive folder (shared only with that chapter's
   sponsors and the Registration Chairs) in case the mail is lost. Nothing on
-  them is typed into the website, and the scans are deleted on April 12, 2027.
+  them is typed into the website, and the scans are deleted on May 12, 2027.
 - No student's information is entered until a parent has signed the CAJCL
   Waiver, which includes consent to this use. Sponsors hand out their
   chapter's join code only after that.
 - We do not sell anything, show advertising, or use tracking or analytics.
-- Names and contact details are deleted on **April 12, 2027**.
+- Names and contact details are deleted on **May 12, 2027**.
 
 ---
 
@@ -141,8 +141,8 @@ it.
 
 ## 8. How long we keep it
 
-- Through the convention and 30 days after, so sponsors can see results.
-- **On April 12, 2027** we delete every name, email address, phone number,
+- Through the convention and 60 days after, so sponsors can see results.
+- **On May 12, 2027** we delete every name, email address, phone number,
   login, contest file and photo. Our nightly backups (kept 10 days, in a
   private Google Drive folder) are deleted at the same time.
 - We keep only an anonymous record for CAJCL's history: the year, a person
@@ -150,9 +150,8 @@ it.
 - Chapter payment records (no student information) are kept as long as CAJCL
   keeps its financial records.
 
-**For Mr. Muth:** is 30 days after the convention the right window? Does CAJCL
-want placements kept with chapter names (which make a student guessable in a
-small chapter)?
+(CAJCL's own Privacy Policy commits to no fixed period, because event needs
+vary. The convention website's period is 60 days, decided December 2026.)
 
 ## 9. Your choices
 
